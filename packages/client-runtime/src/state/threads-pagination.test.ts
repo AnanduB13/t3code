@@ -354,18 +354,28 @@ describe("thread pagination state", () => {
   it.effect("merges an older page below the loaded window and clears the cursor", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ initialResponse: Option.some(WINDOWED_SNAPSHOT) });
-      yield* harness.awaitState((value) => Option.isSome(value.page));
+      const initial = yield* harness.awaitState((value) => Option.isSome(value.page));
 
       expect(requestOlderThreadTurns(TARGET.environmentId, THREAD_ID)).toBe(true);
       yield* harness.awaitState((value) =>
         Option.match(value.page, { onNone: () => false, onSome: (page) => page.loadingOlder }),
       );
-      yield* harness.resolveNextPage(Option.some(OLDER_PAGE));
+      yield* harness.resolveNextPage(
+        Option.some({
+          ...OLDER_PAGE,
+          thread: {
+            ...OLDER_PAGE.thread,
+            messages: [OLDER_MESSAGE, { ...RECENT_MESSAGE, text: "stale overlapping row" }],
+          },
+        }),
+      );
 
       const state = yield* harness.awaitState((value) => hasMessage(value, "message-old"));
       const thread = Option.getOrThrow(state.data);
       // Older rows land before the loaded window's rows.
       expect(thread.messages.map((entry) => entry.id)).toEqual(["message-old", "message-recent"]);
+      expect(thread.messages[1]?.text).toBe(RECENT_MESSAGE.text);
+      expect(thread.activities).toBe(Option.getOrThrow(initial.data).activities);
       expect(Option.getOrThrow(state.page)).toEqual({
         beforeCursor: null,
         hasMore: false,

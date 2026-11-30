@@ -396,39 +396,40 @@ export function applyThreadDetailEvent(
 
     // ── Messages ────────────────────────────────────────────────────
     case "thread.message-sent": {
-      const message: OrchestrationMessage = {
-        id: event.payload.messageId,
-        role: event.payload.role,
-        text: event.payload.text,
-        ...(event.payload.attachments !== undefined
-          ? { attachments: event.payload.attachments }
-          : {}),
-        ...(event.payload.context !== undefined ? { context: event.payload.context } : {}),
-        turnId: event.payload.turnId,
-        streaming: event.payload.streaming,
-        createdAt: event.payload.createdAt,
-        updatedAt: event.payload.updatedAt,
-      };
-
-      let found = false;
-      const messages = thread.messages.map((entry) => {
-        if (entry.id !== message.id) return entry;
-        found = true;
-        return {
+      const payload = event.payload;
+      // Most deltas target the newest message. Older messages can still receive
+      // updates when provider output interleaves.
+      const messages = thread.messages.slice();
+      let index = messages.length - 1;
+      while (index >= 0 && messages[index]!.id !== payload.messageId) index--;
+      if (index < 0) {
+        messages.push({
+          id: payload.messageId,
+          role: payload.role,
+          text: payload.text,
+          ...(payload.attachments !== undefined ? { attachments: payload.attachments } : {}),
+          ...(payload.context !== undefined ? { context: payload.context } : {}),
+          turnId: payload.turnId,
+          streaming: payload.streaming,
+          createdAt: payload.createdAt,
+          updatedAt: payload.updatedAt,
+        });
+      } else {
+        const entry = messages[index]!;
+        messages[index] = {
           ...entry,
-          text: message.streaming
-            ? `${entry.text}${message.text}`
-            : message.text.length > 0
-              ? message.text
+          text: payload.streaming
+            ? entry.text + payload.text
+            : payload.text.length > 0
+              ? payload.text
               : entry.text,
-          streaming: message.streaming,
-          ...(message.turnId !== undefined ? { turnId: message.turnId } : {}),
-          ...(message.streaming ? {} : { updatedAt: message.updatedAt }),
-          ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
-          ...(message.context !== undefined ? { context: message.context } : {}),
+          streaming: payload.streaming,
+          ...(payload.turnId !== undefined ? { turnId: payload.turnId } : {}),
+          ...(payload.streaming ? {} : { updatedAt: payload.updatedAt }),
+          ...(payload.attachments !== undefined ? { attachments: payload.attachments } : {}),
+          ...(payload.context !== undefined ? { context: payload.context } : {}),
         };
-      });
-      if (!found) messages.push(message);
+      }
       // Update latestTurn for assistant messages bound to a turn. A completed
       // assistant message only settles the turn once the session is no longer
       // running it — providers may emit several assistant messages per turn

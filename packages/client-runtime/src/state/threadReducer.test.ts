@@ -780,7 +780,7 @@ describe("applyThreadDetailEvent", () => {
       }
     });
 
-    it("appends text for streaming messages", () => {
+    it("appends streamed text when a newer message has already arrived", () => {
       const threadWithMessage: OrchestrationThread = {
         ...baseThread,
         messages: [
@@ -792,6 +792,15 @@ describe("applyThreadDetailEvent", () => {
             streaming: true,
             createdAt: "2026-04-01T06:00:00.000Z",
             updatedAt: "2026-04-01T06:00:00.000Z",
+          },
+          {
+            id: MessageId.make("msg-3"),
+            role: "assistant",
+            text: "A newer message",
+            turnId: TurnId.make("turn-1"),
+            streaming: false,
+            createdAt: "2026-04-01T06:01:00.000Z",
+            updatedAt: "2026-04-01T06:01:00.000Z",
           },
         ],
       };
@@ -817,7 +826,9 @@ describe("applyThreadDetailEvent", () => {
 
       expect(result.kind).toBe("updated");
       if (result.kind === "updated") {
-        expect(result.thread.messages).toHaveLength(1);
+        expect(result.thread.messages).toHaveLength(2);
+        expect(threadWithMessage.messages[0]?.text).toBe("Hello");
+        expect(result.thread.messages[1]).toBe(threadWithMessage.messages[1]);
         expect(result.thread.messages[0]?.text).toBe("Hello, world!");
       }
     });

@@ -62,6 +62,25 @@ function pageStateFromSnapshot(
       });
 }
 
+function prependOlderRows<T, K extends keyof T>(
+  older: ReadonlyArray<T>,
+  loaded: ReadonlyArray<T>,
+  key: K,
+): ReadonlyArray<T> {
+  if (older.length === 0) return loaded;
+  if (loaded.length === 0) return older;
+
+  // Bound the temporary index to the incoming page as the loaded history grows.
+  const missing = new Set(older.map((row) => row[key]));
+  for (const row of loaded) {
+    missing.delete(row[key]);
+    if (missing.size === 0) return loaded;
+  }
+  const prefix =
+    missing.size === older.length ? older : older.filter((row) => missing.has(row[key]));
+  return prefix.concat(loaded);
+}
+
 interface ThreadOlderTurnRequestRegistry {
   /**
    * Registers the live state machine for a thread. Returns the deregistration
@@ -618,25 +637,14 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       }
       const loaded = value.data.value;
       const older = snapshot.thread;
-      const mergeById = <T extends { readonly id: string }>(
-        olderRows: ReadonlyArray<T>,
-        loadedRows: ReadonlyArray<T>,
-      ): ReadonlyArray<T> => {
-        const seen = new Set(loadedRows.map((row) => row.id));
-        return [...olderRows.filter((row) => !seen.has(row.id)), ...loadedRows];
-      };
-      const seenCheckpoints = new Set(loaded.checkpoints.map((row) => row.turnId));
       merged = {
         // Thread metadata stays the loaded (newer) snapshot's; only the
         // windowed collections gain rows from the older page.
         ...loaded,
-        messages: mergeById(older.messages, loaded.messages),
-        activities: mergeById(older.activities, loaded.activities),
-        proposedPlans: mergeById(older.proposedPlans, loaded.proposedPlans),
-        checkpoints: [
-          ...older.checkpoints.filter((row) => !seenCheckpoints.has(row.turnId)),
-          ...loaded.checkpoints,
-        ],
+        messages: prependOlderRows(older.messages, loaded.messages, "id"),
+        activities: prependOlderRows(older.activities, loaded.activities, "id"),
+        proposedPlans: prependOlderRows(older.proposedPlans, loaded.proposedPlans, "id"),
+        checkpoints: prependOlderRows(older.checkpoints, loaded.checkpoints, "turnId"),
       };
       return {
         ...value,

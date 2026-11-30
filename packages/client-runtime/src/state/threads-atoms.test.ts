@@ -445,8 +445,10 @@ describe("createEnvironmentThreadStateAtoms", () => {
         error: Option.none(),
         data: Option.none(),
       });
-      expect(h.counts().opened).toBe(1);
+      const retry = yield* Queue.take(h.subscriptions);
+      expect(h.counts().opened).toBe(2);
       yield* SubscriptionRef.set(h.sessionRef, Option.some({ ...h.session }));
+      yield* Deferred.await(retry.closed);
       const next = yield* Queue.take(h.subscriptions);
       yield* Queue.offer(next.events, { kind: "snapshot", snapshot: SNAPSHOT });
       yield* Queue.offer(next.events, { kind: "synchronized" });

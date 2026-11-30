@@ -21,6 +21,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
+import * as Socket from "effect/unstable/socket/Socket";
 import { RpcClientError } from "effect/unstable/rpc";
 
 import {
@@ -499,10 +500,7 @@ describe("environment RPC", () => {
       const subscriptions = yield* Ref.make(0);
       const observedFailures = yield* Ref.make(0);
       const transportError = new RpcClientError.RpcClientError({
-        reason: new RpcClientError.RpcClientDefect({
-          message: "stream closed",
-          cause: new Error("stream closed"),
-        }),
+        reason: new Socket.SocketCloseError({ code: 1006, closeReason: "stream closed" }),
       });
       const client = {
         [WS_METHODS.subscribeTerminalEvents]: () =>

@@ -179,7 +179,7 @@ export function runStream<TTag extends EnvironmentStreamCommandRpcTag>(
 }
 
 interface SubscriptionOptions<TTag extends EnvironmentSubscriptionRpcTag> {
-  /** Reports protocol or programming defects without changing their recovery policy. */
+  /** Reports programming defects and parks protocol failures until resubscribed. */
   readonly onDefect?: (
     cause: Cause.Cause<EnvironmentRpcStreamFailure<TTag>>,
   ) => Effect.Effect<void, never, never>;
@@ -249,22 +249,28 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
                       ).pipe(Stream.ensuring(completeObservation));
                     }),
                   ).pipe(
-                    Stream.tapCause((cause) =>
-                      options?.onDefect !== undefined &&
-                      cause.reasons.some(
-                        (reason) =>
-                          reason._tag === "Die" ||
-                          (reason._tag === "Fail" &&
-                            isRpcClientError(reason.error) &&
-                            reason.error.reason._tag === "RpcClientDefect"),
-                      )
-                        ? options.onDefect(cause)
-                        : Effect.void,
-                    ),
                     Stream.catchCause((cause) => {
                       const hasOnlyExpectedFailures =
-                        cause.reasons.length > 0 &&
-                        cause.reasons.every((reason) => reason._tag === "Fail");
+                        cause.reasons.every(Cause.isFailReason) && cause.reasons.length > 0;
+                      const hasProtocolDefect = cause.reasons.some(
+                        (reason) =>
+                          reason._tag === "Fail" &&
+                          isRpcClientError(reason.error) &&
+                          reason.error.reason._tag === "RpcClientDefect",
+                      );
+                      if (
+                        options?.onDefect !== undefined &&
+                        (hasProtocolDefect || Cause.hasDies(cause))
+                      ) {
+                        const diagnostic = Stream.fromEffect(options.onDefect(cause)).pipe(
+                          Stream.drain,
+                        );
+                        // A protocol mismatch can recover on the next session or explicit
+                        // resubscription. Replaying it on a timer repeats the same defect.
+                        return hasOnlyExpectedFailures
+                          ? diagnostic
+                          : Stream.concat(diagnostic, Stream.failCause(cause));
+                      }
                       const isTransportFailure =
                         hasOnlyExpectedFailures &&
                         cause.reasons.every(
