@@ -483,11 +483,19 @@ describe("environment RPC", () => {
     }),
   );
 
-  it.effect.each(["input", "stream"] as const)(
+  it.effect.each(["input", "stream", "protocol"] as const)(
     "reports %s subscription defects and resubscribes on the next session",
     (where) =>
       Effect.gen(function* () {
-        const defect = new Error("subscription invariant failed");
+        const defect =
+          where === "protocol"
+            ? new RpcClientError.RpcClientError({
+                reason: new RpcClientError.RpcClientDefect({
+                  message: "invalid chunk",
+                  cause: "invalid chunk",
+                }),
+              })
+            : new Error("subscription invariant failed");
         let expectedFailureCount = 0;
         let inputs = 0;
         let streams = 0;
@@ -497,7 +505,11 @@ describe("environment RPC", () => {
         const firstClient = {
           [WS_METHODS.subscribeTerminalMetadata]: () => {
             streams += 1;
-            return where === "stream" ? Stream.die(defect) : Stream.never;
+            return where === "protocol"
+              ? Stream.fail(defect)
+              : where === "stream"
+                ? Stream.die(defect)
+                : Stream.never;
           },
         } as unknown as WsRpcProtocolClient;
         const secondClient = {

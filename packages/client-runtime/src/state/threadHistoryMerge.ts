@@ -105,6 +105,7 @@ export function mergeOlderHistoryIntoProjection(
   const turnItemById = new Map(projection.turnItems.map((item) => [String(item.id), item]));
   const pageKeys = new Set<string>();
   const page: OrchestrationV2ProjectedTurnItem[] = [];
+  let overlapsVisible = false;
   for (const pageRow of olderItems) {
     if (
       work &&
@@ -117,9 +118,11 @@ export function mergeOlderHistoryIntoProjection(
       continue;
     const key = projectedItemKey(pageRow);
     if (pageKeys.has(key)) continue;
-    let row = currentByKey.get(key) ?? pageRow;
+    const held = currentByKey.get(key);
+    if (held !== undefined) overlapsVisible = true;
+    let row = held ?? pageRow;
     if (
-      !currentByKey.has(key) &&
+      held === undefined &&
       (row.visibility === "local" || row.sourceThreadId === projection.thread.id)
     ) {
       const currentItem = turnItemById.get(String(row.sourceItemId));
@@ -183,7 +186,9 @@ export function mergeOlderHistoryIntoProjection(
     ];
     if (anchor.visibility === "local") turnItemById.set(String(updated.item.id), updated.item);
   } else {
-    visible = interleavePage(projection.visibleTurnItems, page, pageKeys);
+    visible = overlapsVisible
+      ? interleavePage(projection.visibleTurnItems, page, pageKeys)
+      : page.concat(projection.visibleTurnItems);
   }
   if (
     visible.length === projection.visibleTurnItems.length &&
@@ -202,8 +207,9 @@ export function mergeOlderSubagentsIntoProjection(
   projection: OrchestrationV2ThreadProjection,
   olderSubagents: ReadonlyArray<OrchestrationV2Subagent> | undefined,
 ): OrchestrationV2ThreadProjection {
+  if (!olderSubagents?.length) return projection;
   const held = new Set(projection.subagents.map((agent) => agent.id));
-  const added = olderSubagents?.filter((agent) => !held.has(agent.id)) ?? [];
+  const added = olderSubagents.filter((agent) => !held.has(agent.id));
   if (added.length === 0) return projection;
   return { ...projection, subagents: [...added, ...projection.subagents] };
 }

@@ -383,6 +383,20 @@ function subscribeDynamicMapped<TTag extends EnvironmentSubscriptionRpcTag, A>(
                       const hasOnlyExpectedFailures =
                         cause.reasons.length > 0 &&
                         cause.reasons.every((reason) => reason._tag === "Fail");
+                      // Thread detail handles protocol defects itself (including the HTTP
+                      // fallback on first open). A second timer would clear its diagnostic.
+                      if (
+                        options?.onDefect !== undefined &&
+                        hasOnlyExpectedFailures &&
+                        cause.reasons.some(
+                          (reason) =>
+                            reason._tag === "Fail" &&
+                            isRpcClientError(reason.error) &&
+                            reason.error.reason._tag === "RpcClientDefect",
+                        )
+                      ) {
+                        return Stream.empty;
+                      }
                       const isTransportFailure =
                         hasOnlyExpectedFailures &&
                         cause.reasons.every(
