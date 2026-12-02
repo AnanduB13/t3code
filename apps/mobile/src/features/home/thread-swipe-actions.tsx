@@ -45,7 +45,11 @@ import Animated, {
 import { AppText as Text } from "../../components/ui/AppText";
 import type { MessageResolver } from "../../i18n/messages";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
-import { SwipeRowActivationContext, type SwipeRowActivation } from "./swipe-row-activation";
+import {
+  SwipeRowActivationContext,
+  useSwipeRowDormant,
+  type SwipeRowActivation,
+} from "./swipe-row-activation";
 import { registerThreadDismissal } from "./thread-dismissal";
 
 const ACTION_ITEM_WIDTH = 58;
@@ -250,7 +254,7 @@ interface ThreadSwipeableProps {
   /** Omitted defaults to Delete; null removes it so gated Snooze cannot fall back to Delete. */
   readonly secondaryAction?: ThreadSwipeAction | null;
   readonly resetKey?: string;
-  readonly dormant?: boolean;
+  readonly activationKey?: string | undefined;
   readonly simultaneousWith?: ComponentProps<typeof ReanimatedSwipeable>["simultaneousWith"];
   readonly threadTitle: string;
 }
@@ -266,12 +270,15 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   const fullSwipeAction =
     props.fullSwipeAction ?? (props.secondaryAction === undefined ? "delete" : "primary");
   const close = useCallback(() => swipeableRef.current?.close(), []);
+  const dormant = useSwipeRowDormant(props.activationKey);
   const gateEnabled = use(SwipeableScrollGateContext);
   const mountedRef = useRef(true);
   const dismissalRef = useRef<{ finished: Promise<void>; restore: () => void } | null>(null);
   const pendingDismissRef = useRef<{ id: number; resolve: () => void } | null>(null);
   const dismissalIdRef = useRef(0);
   const activeTranslationRef = useRef<SharedValue<number> | null>(null);
+  const rowMayNeedReset = useRef(Platform.OS !== "android");
+  const layout = useRef({ height: 0, width: props.fullSwipeWidth });
   const content = useMemo(
     () => ({ resetKey: props.resetKey, threadKey: props.threadKey }),
     [props.resetKey, props.threadKey],
@@ -291,7 +298,9 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   const listAnimatesLayout = props.listAnimatesLayout === true;
 
   const restoreRow = useCallback(() => {
-    if (!mountedRef.current) return;
+    // A never-touched Android row has no gesture or animation to restore. Calling
+    // close() here would start native springs just to move a closed row to zero.
+    if (!mountedRef.current || !rowMayNeedReset.current) return;
     dismissalRef.current = null;
     // RN-to-UI jobs run in order, so this also resets a queued dismissal.
     runOnUI((methods: SwipeableMethods | null) => {
@@ -347,10 +356,10 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the open swipeable and resets its shared values when the row goes dormant
   useLayoutEffect(() => {
-    if (props.dormant && activeTranslationRef.current && dismissalRef.current === null) {
+    if (dormant && activeTranslationRef.current && dismissalRef.current === null) {
       restoreRow();
     }
-  }, [props.dormant, restoreRow]);
+  }, [dormant, restoreRow]);
 
   const dismiss = useCallback(
     (translation: SharedValue<number>, id: number) => {
@@ -393,10 +402,13 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this row's animated dismissal in the module-level thread dismissal registry
   useLayoutEffect(
     () =>
-      props.dormant
+      dormant
         ? undefined
         : registerThreadDismissal(props.threadKey, () => {
             if (dismissalRef.current) return dismissalRef.current;
+            rowMayNeedReset.current = true;
+            rowHeight.set(layout.current.height);
+            rowWidth.set(layout.current.width);
             const id = ++dismissalIdRef.current;
             const finished = new Promise<void>((resolve) => {
               pendingDismissRef.current = { id, resolve };
@@ -413,7 +425,16 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
             dismissalRef.current = dismissal;
             return dismissal;
           }),
-    [dismiss, fallbackTranslation, onSwipeableClose, props.dormant, props.threadKey, restoreRow],
+    [
+      dismiss,
+      fallbackTranslation,
+      onSwipeableClose,
+      dormant,
+      props.threadKey,
+      restoreRow,
+      rowHeight,
+      rowWidth,
+    ],
   );
   const dismissStyle = useAnimatedStyle(() => ({
     // Native prop updates omit undefined, leaving a collapsed height in place.
@@ -457,21 +478,19 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
     },
     [content],
   );
-  const { dormant, onSwipeableWillOpen, backgroundColor, containerStyle } = props;
+  const markInteractive = useCallback(() => {
+    rowMayNeedReset.current = true;
+  }, []);
+  const { onSwipeableWillOpen, backgroundColor, containerStyle } = props;
   const handleWillOpen = useCallback(() => {
     if (!dormant && !dismissalRef.current && swipeableRef.current) {
+      markInteractive();
       onSwipeableWillOpen?.(swipeableRef.current);
     }
-  }, [dormant, onSwipeableWillOpen]);
+  }, [dormant, onSwipeableWillOpen, markInteractive]);
   const handleSwipeableClose = useCallback(() => {
     if (swipeableRef.current) onSwipeableClose?.(swipeableRef.current);
   }, [onSwipeableClose]);
-  const { fontScale } = useWindowDimensions();
-  const fullActionsHeight = fullActionStackHeight(useScaledTextRole("micro").lineHeight, fontScale);
-  const [measuredRowHeight, setMeasuredRowHeight] = useState(0);
-  const compactActions =
-    props.compactActions === true ||
-    (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
   const { secondaryAction, threadTitle } = props;
   // Swipeable calls this on every render; returning the previous element while nothing it shows
   // changed keeps a selection change from re-rendering the hidden actions.
@@ -487,8 +506,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
       methods,
       actionStyle,
       backgroundColor,
-      compactActions,
-      measuredRowHeight,
+      props.compactActions,
       fullSwipeAction,
       fullSwipeThreshold,
       handleFullSwipeArmedChange,
@@ -511,8 +529,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
       >
         <ThreadSwipeActions
           backgroundColor={backgroundColor}
-          compact={compactActions}
-          rowHeight={measuredRowHeight}
+          compact={props.compactActions === true}
           fullSwipeAction={fullSwipeAction}
           fullSwipeThreshold={fullSwipeThreshold}
           onFullSwipeArmedChange={handleFullSwipeArmedChange}
@@ -538,13 +555,19 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
   );
 
   return (
-    <View style={collapsedInList ? COLLAPSED_ROW_STYLE : undefined}>
+    <View
+      style={collapsedInList ? COLLAPSED_ROW_STYLE : undefined}
+      onTouchStart={Platform.OS === "android" ? markInteractive : undefined}
+      onFocus={Platform.OS === "android" ? markInteractive : undefined}
+    >
       <Animated.View style={dismissStyle}>
         <View
-          onLayout={({ nativeEvent: { layout } }) => {
-            rowHeight.set(layout.height);
-            setMeasuredRowHeight(layout.height);
-            rowWidth.set(layout.width);
+          onLayout={({ nativeEvent }) => {
+            layout.current = nativeEvent.layout;
+            if (rowMayNeedReset.current) {
+              rowHeight.set(nativeEvent.layout.height);
+              rowWidth.set(nativeEvent.layout.width);
+            }
           }}
         >
           <ReanimatedSwipeable
@@ -553,7 +576,7 @@ export function ThreadSwipeable(props: ThreadSwipeableProps) {
             childrenContainerStyle={childrenContainerStyle}
             containerStyle={swipeableContainerStyle}
             dragOffsetFromRight={-8}
-            enabled={!props.dormant && !isDismissing && props.enabled !== false && gateEnabled}
+            enabled={!dormant && !isDismissing && props.enabled !== false && gateEnabled}
             enableTrackpadTwoFingerGesture={props.enableTrackpadSwipe ?? true}
             // Reject vertical pans via patched RNGH failOffsetY; simultaneous trackpad scrolls otherwise open rows on horizontal drift.
             failOffsetY={FAIL_OFFSET_Y}
@@ -809,17 +832,21 @@ function ThreadSwipeActions(props: {
   readonly fullSwipeThreshold: number;
   readonly onFullSwipeArmedChange: (armed: boolean) => void;
   readonly primaryAction: ThreadSwipeAction;
-  readonly rowHeight: number;
   readonly secondaryAction: ThreadSwipeSecondaryAction | null;
   readonly translation: SharedValue<number>;
 }) {
   const { fullSwipeThreshold, onFullSwipeArmedChange, secondaryAction, translation } = props;
+  const [measuredRowHeight, setMeasuredRowHeight] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const fullActionsHeight = fullActionStackHeight(useScaledTextRole("micro").lineHeight, fontScale);
+  const compactActions =
+    props.compact || (measuredRowHeight > 0 && measuredRowHeight < fullActionsHeight);
   const fullSwipeIsPrimary = props.fullSwipeAction === "primary" || secondaryAction === null;
   const actionsWidth = swipeActionsWidth(secondaryAction !== null);
   useAnimatedReaction(
     () => -translation.value >= fullSwipeThreshold,
     (armed, previous) => {
-      if (armed !== previous) {
+      if (armed && armed !== previous) {
         runOnJS(onFullSwipeArmedChange)(armed);
       }
     },
@@ -828,6 +855,7 @@ function ThreadSwipeActions(props: {
 
   return (
     <View
+      onLayout={(event) => setMeasuredRowHeight(event.nativeEvent.layout.height)}
       style={{
         backgroundColor: props.backgroundColor,
         flexDirection: "row",
@@ -839,7 +867,7 @@ function ThreadSwipeActions(props: {
         accessibilityLabel={props.primaryAction.accessibilityLabel}
         actionsWidth={actionsWidth}
         tone={props.primaryAction.destructive === true ? "danger" : "primary"}
-        compact={props.compact}
+        compact={compactActions}
         entryRange={
           secondaryAction === null
             ? [8, ACTION_ITEM_WIDTH * 0.72]
@@ -849,7 +877,7 @@ function ThreadSwipeActions(props: {
         icon={props.primaryAction.icon}
         label={props.primaryAction.label}
         onPress={props.primaryAction.onPress}
-        rowHeight={props.rowHeight}
+        rowHeight={measuredRowHeight}
         stretchesOnFullSwipe={fullSwipeIsPrimary}
         translation={props.translation}
       />
@@ -858,14 +886,14 @@ function ThreadSwipeActions(props: {
           accessibilityLabel={secondaryAction.accessibilityLabel}
           actionsWidth={actionsWidth}
           tone={secondaryAction.tone}
-          compact={props.compact}
+          compact={compactActions}
           entryRange={[8, ACTION_ITEM_WIDTH * 0.72]}
           fullSwipeThreshold={props.fullSwipeThreshold}
           icon={secondaryAction.icon}
           label={secondaryAction.label}
           menu={secondaryAction.menu}
           onPress={secondaryAction.onPress}
-          rowHeight={props.rowHeight}
+          rowHeight={measuredRowHeight}
           stretchesOnFullSwipe={!fullSwipeIsPrimary}
           translation={props.translation}
         />
