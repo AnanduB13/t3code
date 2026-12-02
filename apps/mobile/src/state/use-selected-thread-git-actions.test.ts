@@ -23,7 +23,8 @@ const state = vi.hoisted(() => ({
   afterGitAction: undefined as (() => void) | undefined,
   statusRefreshes: 0,
   readRefs: vi.fn(),
-  cachedRefs: [] as VcsListRefsResult["refs"],
+  branchListAtom: vi.fn(() => "branches"),
+  refresh: vi.fn(),
 }));
 
 vi.mock("react", () => ({
@@ -50,10 +51,10 @@ vi.mock("./use-selected-thread-worktree", () => ({
   }),
 }));
 vi.mock("./queries", () => ({
-  useBranches: () => ({ data: { refs: state.cachedRefs }, refresh: () => {} }),
+  branchListAtom: state.branchListAtom,
 }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
-vi.mock("./atom-registry", () => ({ appAtomRegistry: {} }));
+vi.mock("./atom-registry", () => ({ appAtomRegistry: { refresh: state.refresh } }));
 vi.mock("./use-remote-environment-registry", () => ({
   environmentConnectedAtom: () => null,
   setPendingConnectionError: () => {},
@@ -140,6 +141,16 @@ describe("thread Git mutation permissions", () => {
     state.results = [];
     state.afterGitAction = undefined;
     state.statusRefreshes = 0;
+  });
+
+  it("opens thread actions without fetching branches and invalidates the picker after checkout", async () => {
+    state.scopes.add(AuthOrchestrationOperateScope);
+    state.branchListAtom.mockClear();
+    state.refresh.mockClear();
+    const actions = useSelectedThreadGitActions();
+    expect(state.branchListAtom).not.toHaveBeenCalled();
+    await actions.onCheckoutSelectedThreadBranch("feature");
+    expect(state.refresh).toHaveBeenCalledWith("branches");
   });
 
   it.each([false, true])(
@@ -246,19 +257,8 @@ describe("automatic feature branch refs", () => {
     totalCount: 0,
   };
 
-  it.each([false, true])("awaits fresh refs before naming, cached: %s", async (cached) => {
+  it("awaits fresh refs before naming a branch", async () => {
     const request = Promise.withResolvers<VcsListRefsResult>();
-    state.cachedRefs = cached
-      ? [
-          {
-            name: "old-branch",
-            isRemote: false,
-            current: false,
-            isDefault: false,
-            worktreePath: null,
-          },
-        ]
-      : [];
     state.readRefs.mockReturnValue(request.promise.then(AsyncResult.success));
     let settled = false;
     const refresh = useSelectedThreadGitActions()

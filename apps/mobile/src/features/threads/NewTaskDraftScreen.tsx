@@ -523,7 +523,7 @@ export function NewTaskDraftScreen(props: {
     setProject,
   ]);
 
-  const { loadBranches } = flow;
+  const { branchesLoading, loadBranches } = flow;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests the selected project's branch list from the server once per project
   useEffect(() => {
     if (!selectedProject) {
@@ -535,8 +535,8 @@ export function NewTaskDraftScreen(props: {
       return;
     }
     loadedBranchesProjectKeyRef.current = projectKey;
-    loadBranches();
-  }, [loadBranches, selectedProject]);
+    if (!branchesLoading) loadBranches();
+  }, [branchesLoading, loadBranches, selectedProject]);
 
   const selectedEnvironmentLabel =
     flow.environments.find(

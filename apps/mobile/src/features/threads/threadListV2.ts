@@ -870,24 +870,20 @@ export function buildThreadListV2Items(input: {
   const orderedActive = workingShelfEnabled
     ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
     : applyPendingThreadOrder(sortThreadsForListV2(active), "active", pending);
-  const orderedWorking = sortWorkingThreadsBySend(working);
-  const orderedSnoozed = [...snoozed].sort(
-    (left, right) =>
-      parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
-  );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  const selectedRow = (rows: EnvironmentThreadShell[]) =>
+    selectedThreadKey === null
+      ? []
+      : rows.filter((thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey);
   const visibleWorking =
-    input.workingShelfExpanded === true
-      ? orderedWorking
-      : orderedWorking.filter(
-          (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
-        );
+    input.workingShelfExpanded === true ? sortWorkingThreadsBySend(working) : selectedRow(working);
   const visibleSnoozed =
     input.snoozedShelfExpanded === true
-      ? orderedSnoozed
-      : orderedSnoozed.filter(
-          (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
-        );
+      ? snoozed.sort(
+          (left, right) =>
+            parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
+        )
+      : selectedRow(snoozed);
   const orderedSettled = sortSettledThreadsReusingLast(settled);
   const listedSettled =
     input.isListedSettled === undefined
@@ -938,7 +934,7 @@ export function buildThreadListV2Items(input: {
       isLast: false,
     });
   }
-  const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
+  const workingShelfHeaderIndex = working.length > 0 ? items.length : null;
   for (const thread of visibleWorking) {
     items.push({
       thread,
@@ -949,7 +945,7 @@ export function buildThreadListV2Items(input: {
       isLast: false,
     });
   }
-  const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
+  const snoozedShelfHeaderIndex = snoozed.length > 0 ? items.length : null;
   for (const thread of visibleSnoozed) {
     items.push({
       thread,
@@ -979,9 +975,9 @@ export function buildThreadListV2Items(input: {
     items,
     hiddenSettledCount: Math.max(0, settledTotal - pagedSettled.length),
     listedSettledThreads: listedSettled,
-    workingCount: orderedWorking.length,
+    workingCount: working.length,
     workingShelfHeaderIndex,
-    snoozedCount: orderedSnoozed.length,
+    snoozedCount: snoozed.length,
     snoozedShelfHeaderIndex,
     settledCount: settledTotal,
     settledShelfHeaderIndex,

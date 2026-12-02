@@ -16,7 +16,6 @@ describe("offline pull request cache", () => {
   async function sqliteDatabase() {
     const { DatabaseSync } = await import("node:sqlite");
     const sqlite = new DatabaseSync(":memory:");
-    sqlite.exec("PRAGMA user_version = 1");
     const database = {
       execAsync: async (sql: string) => {
         sqlite.exec(sql);
@@ -35,8 +34,23 @@ describe("offline pull request cache", () => {
       },
     };
     openDatabaseAsync.mockResolvedValueOnce(database);
-    return sqlite;
+    return database;
   }
+
+  it.effect("opens an initialized database without acquiring the schema write lock", () =>
+    Effect.gen(function* () {
+      const handle = yield* Effect.promise(sqliteDatabase);
+      const database = yield* MobileDatabase.make;
+      yield* database.saveCache(environmentId, "pull-request", "v1:list", 1, "cached");
+      const transaction = vi.spyOn(handle, "withExclusiveTransactionAsync");
+      openDatabaseAsync.mockResolvedValueOnce({ ...handle, closeAsync: async () => {} });
+      const reopened = yield* MobileDatabase.make;
+      expect(yield* reopened.loadCache(environmentId, "pull-request", "v1:list")).toEqual(
+        Option.some("cached"),
+      );
+      expect(transaction).not.toHaveBeenCalled();
+    }),
+  );
 
   it.effect("restores saved records and clears them with the environment", () =>
     Effect.gen(function* () {

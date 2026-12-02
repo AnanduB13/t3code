@@ -150,7 +150,6 @@ export function resolveSidebarThreadProviders(input: {
     addCandidate(stack[index]);
   }
 
-  const allEntries = [...providerEntryByInstanceId.values()];
   const result: SidebarThreadProviderDisplay[] = [];
 
   for (const instanceId of candidateIds) {
@@ -168,7 +167,8 @@ export function resolveSidebarThreadProviders(input: {
     if (driverKind === null) continue;
 
     const showInstanceBadge =
-      providerEntry !== null && shouldShowInstanceBadge(providerEntry, allEntries);
+      providerEntry !== null &&
+      shouldShowInstanceBadge(providerEntry, providerEntryByInstanceId.values());
     const displayName =
       providerEntry?.displayName ??
       (isRuntimeInstance ? thread.runtime?.providerName : null) ??

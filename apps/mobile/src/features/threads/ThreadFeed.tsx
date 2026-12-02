@@ -295,7 +295,6 @@ import {
   useThreadChipIcons,
 } from "../../state/entities";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
@@ -712,6 +711,7 @@ function isMediaAttachment(attachment: ChatAttachment): boolean {
 }
 
 function MessageAttachmentFile(props: {
+  readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId;
   readonly attachment: ChatFileAttachment;
   readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -723,7 +723,6 @@ function MessageAttachmentFile(props: {
   const messages = useMessages();
   const sourceIdentifier = useId();
   const navigation = useNavigation();
-  const { selectedThread } = useThreadSelection();
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     refresh: true,
     reportFailure: false,
@@ -819,7 +818,7 @@ function MessageAttachmentFile(props: {
         })
       : navigation.navigate("ThreadAttachment", {
           environmentId: String(props.environmentId),
-          ...(selectedThread ? { threadId: String(selectedThread.id) } : {}),
+          threadId: String(props.threadId),
           attachmentId: attachment.id,
           name: attachment.name,
           mimeType: attachment.mimeType,
@@ -1155,6 +1154,7 @@ function UserMessageVideo(props: {
 
 /** A message's files as its bubble shows them; a guest's waiting message uses it too. */
 function MessageAttachmentList(props: {
+  readonly threadId: ThreadId;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly environmentId: EnvironmentId;
   readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -1173,6 +1173,7 @@ function MessageAttachmentList(props: {
       />
     ) : isFileAttachment(attachment) ? (
       <MessageAttachmentFile
+        threadId={props.threadId}
         key={attachment.id}
         environmentId={props.environmentId}
         attachment={attachment}
@@ -1710,6 +1711,7 @@ function OpenSenderThreadButton(props: {
 
 /** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
 function ThreadAutomationMessageRow(props: {
+  readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId;
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
@@ -1787,6 +1789,7 @@ function ThreadAutomationMessageRow(props: {
           <View className="px-3.5 pb-2.5">
             <MarkdownImageAvailableWidthContext value={props.contentMaxWidth}>
               <UserMessageContent
+                threadId={props.threadId}
                 text={props.text}
                 environmentId={props.environmentId}
                 context={props.context}
@@ -2038,6 +2041,7 @@ function renderFeedEntry(
         bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
         renderAttachments={(attachments) => (
           <MessageAttachmentList
+            threadId={props.threadId}
             attachments={attachments}
             environmentId={props.environmentId}
             onPressPreview={props.onPressPreview}
@@ -2318,6 +2322,7 @@ function renderFeedEntry(
       const rowId = `automation:${message.id}`;
       return (
         <ThreadAutomationMessageRow
+          threadId={props.threadId}
           environmentId={props.environmentId}
           text={presentation.text}
           context={message.context}
@@ -2433,6 +2438,7 @@ function renderFeedEntry(
                 );
                 return (
                   <MessageAttachmentFile
+                    threadId={props.threadId}
                     key={file.id}
                     environmentId={props.environmentId}
                     attachment={
@@ -2544,6 +2550,7 @@ function renderFeedEntry(
                           />
                         ) : isFileAttachment(attachment) ? (
                           <MessageAttachmentFile
+                            threadId={props.threadId}
                             key={attachment.id}
                             environmentId={props.environmentId}
                             attachment={attachment}
@@ -2569,6 +2576,7 @@ function renderFeedEntry(
                         bubbleColor={userBubbleColor}
                       >
                         <UserMessageContent
+                          threadId={props.threadId}
                           text={renderedText}
                           environmentId={props.environmentId}
                           context={message.context}
@@ -2698,6 +2706,7 @@ function renderFeedEntry(
           </MarkdownImageAvailableWidthContext>
         ) : null}
         <MessageAttachmentList
+          threadId={props.threadId}
           attachments={attachments}
           environmentId={props.environmentId}
           onPressPreview={props.onPressPreview}
@@ -2790,6 +2799,7 @@ function TurnDiffStat(props: {
 }
 
 type UserMessageContentProps = {
+  readonly threadId: ThreadId;
   readonly text: string;
   readonly environmentId: EnvironmentId;
   readonly context?: OrchestrationMessageContext;
@@ -2805,7 +2815,6 @@ function UserMessageContent(props: UserMessageContentProps) {
   const [selected, setSelected] = useState<{ contextId: string; label: string } | null>(null);
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
-  const { selectedThread } = useThreadSelection();
   const liveText = useLiveThreadLinkLabels(
     props.text,
     props.environmentId,
@@ -2835,7 +2844,7 @@ function UserMessageContent(props: UserMessageContentProps) {
     if (document) {
       navigation.navigate("ThreadAttachment", {
         environmentId: String(props.environmentId),
-        ...(selectedThread ? { threadId: String(selectedThread.id) } : {}),
+        threadId: String(props.threadId),
         attachmentId: document.attachmentId,
         name: document.name,
         mimeType: document.mimeType,

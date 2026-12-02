@@ -105,7 +105,7 @@ export function createSidebarSortingStrategy(input: {
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
-  const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
+  let indices: Map<string, number> | undefined;
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] | null = [];
 
@@ -115,6 +115,9 @@ export function createSidebarSortingStrategy(input: {
     if (active?.kind !== "thread" || !over || !rects[0]) return [];
     const target = resolveSidebarDropTarget(items, active.key, sidebarListItemId(over));
     if (!target) return [];
+    const itemIndices = (indices ??= new Map(
+      items.map((item, index) => [sidebarListItemId(item), index]),
+    ));
     const groups: Record<SidebarSection, ThreadItem[]> = {
       pinned: [],
       active: [],
@@ -195,7 +198,7 @@ export function createSidebarSortingStrategy(input: {
     marker("settled-header");
     section("settled");
     const heights = projected.map((item) => {
-      const index = indices.get(sidebarListItemId(item));
+      const index = itemIndices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
       const fallback =
         item.kind === "thread" &&
@@ -230,7 +233,7 @@ export function createSidebarSortingStrategy(input: {
         top += shelfSpace;
         shelfSpace = 0;
       }
-      const index = indices.get(sidebarListItemId(item));
+      const index = itemIndices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
       if (index !== undefined && rect) result[index] = { ...stationary, y: top - rect.top };
       top += heights[projectedIndex]! + 1;

@@ -24,7 +24,7 @@ import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { AsyncResult } from "effect/reactivity";
 
-import { useBranches } from "./queries";
+import { branchListAtom } from "./queries";
 import { threadEnvironment } from "./threads";
 import { vcsActionManager, vcsEnvironment } from "./vcs";
 import { uuidv4 } from "../lib/uuid";
@@ -90,7 +90,6 @@ export function useSelectedThreadGitActions() {
     cwd: selectedThreadGitRootCwd,
     query: null,
   };
-  const branchState = useBranches(branchTarget);
   const updateThreadGitContext = async (
     thread: NonNullable<typeof selectedThread>,
     nextState: {
@@ -249,7 +248,8 @@ export function useSelectedThreadGitActions() {
     const updateResult = input.nextThreadState
       ? await updateThreadGitContext(input.thread, input.nextThreadState)
       : AsyncResult.success(undefined);
-    branchState.refresh();
+    const branches = branchListAtom(branchTarget);
+    if (branches !== null) appAtomRegistry.refresh(branches);
     await refreshSelectedThreadGitStatus({ quiet: true, cwd: input.cwd });
     return AsyncResult.isFailure(updateResult)
       ? AsyncResult.failure(updateResult.cause)
