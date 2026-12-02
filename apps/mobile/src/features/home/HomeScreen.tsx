@@ -160,10 +160,9 @@ interface HomeScreenProps {
 }
 
 const ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT = 72;
-// Rows away from the viewport skip their swipe actions (see
-// swipe-row-activation), so render further ahead: a fast fling then reaches
-// rows that are already built instead of rows still being rebuilt.
-const THREAD_LIST_V2_DRAW_DISTANCE = 1_000;
+// Android mounts a native gesture handler per buffered row. Keep a few rows
+// ready for scrolling without building a second screenful on each filter change.
+const THREAD_LIST_V2_DRAW_DISTANCE = Platform.OS === "android" ? 288 : 1_000;
 
 function HomeTopContentSpacer() {
   return <View className="h-4" />;

@@ -35,7 +35,7 @@ type OverlayFrame = {
 };
 
 export type AndroidAnchoredMenuProps = {
-  readonly actions: readonly MenuAction[];
+  readonly actions: readonly MenuAction[] | (() => readonly MenuAction[]);
   readonly title?: string;
   readonly onPressAction?: MenuComponentProps["onPressAction"];
   readonly renderLeadingAction?: (action: MenuAction) => ReactNode;
@@ -62,7 +62,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
       {anchor && (
         <OpenAnchoredMenu
           anchor={anchor}
-          actions={props.actions}
+          actions={typeof props.actions === "function" ? props.actions() : props.actions}
           title={props.title}
           onPressAction={props.onPressAction}
           renderLeadingAction={props.renderLeadingAction}
@@ -102,10 +102,11 @@ function MenuTrigger({
 }
 
 function OpenAnchoredMenu(
-  props: Pick<
-    AndroidAnchoredMenuProps,
-    "actions" | "title" | "onPressAction" | "renderLeadingAction"
-  > & { readonly anchor: AnchorSnapshot; readonly close: () => void },
+  props: Pick<AndroidAnchoredMenuProps, "title" | "onPressAction" | "renderLeadingAction"> & {
+    readonly actions: readonly MenuAction[];
+    readonly anchor: AnchorSnapshot;
+    readonly close: () => void;
+  },
 ) {
   const { anchor, close } = props;
   const { scale, menuWidth: desiredMenuWidth, menuItemHeight } = useAndroidControlSizing();

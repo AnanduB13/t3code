@@ -52,25 +52,24 @@ it("keeps closed row menus off the keyboard subscription and delivers the opened
   const root = createRoot(container);
   using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
   const choose = vi.fn();
+  const buildActions = vi.fn((index: number) => [{ id: String(index), title: "Select" }]);
   act(() =>
     root.render(
       Array.from({ length: 30 }, (_, index) => (
-        <AndroidAnchoredMenu
-          key={index}
-          actions={[{ id: String(index), title: "Select" }]}
-          onPressAction={choose}
-        >
+        <AndroidAnchoredMenu key={index} actions={() => buildActions(index)} onPressAction={choose}>
           {(open) => <button onClick={open}>Row {index}</button>}
         </AndroidAnchoredMenu>
       )),
     ),
   );
+  expect(buildActions).not.toHaveBeenCalled();
   expect(keyboard.read).not.toHaveBeenCalled();
   act(() => container.querySelectorAll("button")[12]!.click());
   const selection = Array.from(container.querySelectorAll("button")).find(
     (button) => button.textContent === "Select",
   );
   expect(selection).toBeDefined();
+  expect(buildActions.mock.calls.every(([index]) => index === 12)).toBe(true);
   act(() => selection!.click());
   expect(choose).toHaveBeenCalledWith({ nativeEvent: { event: "12" } });
   expect(container.textContent).not.toContain("Select");

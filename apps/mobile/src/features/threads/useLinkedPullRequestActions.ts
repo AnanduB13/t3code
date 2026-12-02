@@ -25,13 +25,11 @@ import { useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import type { MenuProps } from "../../components/ui/Menu.types";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-
-type MenuAction = MenuProps["actions"][number];
 
 export function useLinkedPullRequestActions(input: {
   readonly thread: EnvironmentThreadShell | null;

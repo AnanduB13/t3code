@@ -996,8 +996,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     ],
     [gt, snoozePresets],
   );
-  const reorderMenuItems = useMemo<MenuAction[]>(
-    () =>
+  const menuActions = useCallback((): MenuAction[] => {
+    const reorderMenuItems: MenuAction[] =
       props.reorderSupported === true
         ? [
             { id: "arrange", title: gt("Arrange threads…"), image: "line.3.horizontal" },
@@ -1014,52 +1014,40 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               attributes: { disabled: props.canMoveDown !== true },
             } satisfies MenuAction,
           ]
-        : [],
-    [gt, props.canMoveDown, props.canMoveUp, props.reorderSupported],
-  );
-  const pinMenuItems = useMemo<MenuAction[]>(
-    () =>
-      props.pinningSupported
-        ? [
-            thread.pinnedAt != null
-              ? {
-                  id: "unpin",
-                  title: gt("Unpin", { $context: "verb, thread action" }),
-                  image: "pin.slash",
-                }
-              : { id: "pin", title: gt("Pin", { $context: "verb, thread action" }), image: "pin" },
-          ]
-        : [],
-    [gt, props.pinningSupported, thread.pinnedAt],
-  );
-  const autoSettleMenuItems = useMemo<MenuAction[]>(
-    () =>
-      props.autoSettleOptOutSupported
-        ? [
-            {
-              id: "auto-settle",
-              title: gt("Auto-settle behavior"),
-              image: "timer",
-              subactions: [
-                {
-                  id: "auto-settle:enabled",
-                  title: gt("Follow settings"),
-                  state: thread.autoSettleDisabledAt == null ? "on" : "off",
-                },
-                {
-                  id: "auto-settle:disabled",
-                  title: gt("Never", { $context: "never auto-settle this thread" }),
-                  state: thread.autoSettleDisabledAt == null ? "off" : "on",
-                },
-              ],
-            } satisfies MenuAction,
-          ]
-        : [],
-    [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
-  );
-  const canTurnIntoProject = canTurnThreadIntoProject(thread);
-  const titleMenuItems = useMemo<MenuAction[]>(
-    () => [
+        : [];
+    const pinMenuItems: MenuAction[] = props.pinningSupported
+      ? [
+          thread.pinnedAt != null
+            ? {
+                id: "unpin",
+                title: gt("Unpin", { $context: "verb, thread action" }),
+                image: "pin.slash",
+              }
+            : { id: "pin", title: gt("Pin", { $context: "verb, thread action" }), image: "pin" },
+        ]
+      : [];
+    const autoSettleMenuItems: MenuAction[] = props.autoSettleOptOutSupported
+      ? [
+          {
+            id: "auto-settle",
+            title: gt("Auto-settle behavior"),
+            image: "timer",
+            subactions: [
+              {
+                id: "auto-settle:enabled",
+                title: gt("Follow settings"),
+                state: thread.autoSettleDisabledAt == null ? "on" : "off",
+              },
+              {
+                id: "auto-settle:disabled",
+                title: gt("Never", { $context: "never auto-settle this thread" }),
+                state: thread.autoSettleDisabledAt == null ? "off" : "on",
+              },
+            ],
+          } satisfies MenuAction,
+        ]
+      : [];
+    const titleMenuItems: MenuAction[] = [
       {
         id: "rename",
         title: gt("Rename", { $context: "verb, thread action" }),
@@ -1073,7 +1061,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         m,
       ),
       { id: "mark-unread", title: gt("Mark unread"), image: "envelope.badge" },
-      ...(canTurnIntoProject
+      ...(canTurnThreadIntoProject(thread)
         ? [
             {
               id: "turn-into-project",
@@ -1083,17 +1071,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             } satisfies MenuAction,
           ]
         : []),
-    ],
-    [
-      canTurnIntoProject,
-      gt,
-      m,
-      props.titleRegenerationSupported,
-      thread.runtime,
-      isRegeneratingTitle,
-    ],
-  );
-  const menuActions = useMemo<MenuAction[]>(() => {
+    ];
     const nested = Platform.OS === "ios";
     const localized = (action: MenuAction): MenuAction => ({ ...action, title: m(action.title) });
     const direct: MenuAction[] = [
@@ -1189,19 +1167,22 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       m,
     );
   }, [
-    autoSettleMenuItems,
     canShareWithGuest,
     canUnsettle,
-    pinMenuItems,
+    gt,
+    isRegeneratingTitle,
+    m,
+    props.autoSettleOptOutSupported,
+    props.canMoveDown,
+    props.canMoveUp,
+    props.pinningSupported,
+    props.reorderSupported,
     props.settlementSupported,
-    reorderMenuItems,
+    props.titleRegenerationSupported,
     snoozePresetActions,
     snoozedRow,
-    gt,
-    m,
     swipeActions.secondary,
-    thread.branch,
-    titleMenuItems,
+    thread,
   ]);
   const handleMenuAction = useCallback(
     ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
