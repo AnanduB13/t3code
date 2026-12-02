@@ -1,21 +1,21 @@
-import { useMemo } from "react";
-
-import { useSelectedThreadDetail } from "./use-thread-detail";
+import * as Option from "effect/Option";
 import { useThreadSelection } from "./use-thread-selection";
 import { resolvePreferredThreadWorktreePath } from "../features/terminal/terminalLaunchContext";
 
 export function useSelectedThreadWorktree() {
-  const { selectedThread, selectedThreadProject } = useThreadSelection();
-  const selectedThreadDetail = useSelectedThreadDetail();
+  return selectedThreadWorktree(useThreadSelection());
+}
 
-  const selectedThreadWorktreePath = useMemo(
-    () =>
-      resolvePreferredThreadWorktreePath({
-        threadShellWorktreePath: selectedThread?.worktreePath ?? null,
-        threadDetailWorktreePath: selectedThreadDetail?.worktreePath ?? null,
-      }),
-    [selectedThread?.worktreePath, selectedThreadDetail?.worktreePath],
-  );
+export function selectedThreadWorktree({
+  selectedThread,
+  selectedThreadProject,
+  selectedThreadDetailState,
+}: ReturnType<typeof useThreadSelection>) {
+  const selectedThreadDetail = Option.getOrNull(selectedThreadDetailState.data);
+  const selectedThreadWorktreePath = resolvePreferredThreadWorktreePath({
+    threadShellWorktreePath: selectedThread?.worktreePath ?? null,
+    threadDetailWorktreePath: selectedThreadDetail?.worktreePath ?? null,
+  });
 
   return {
     selectedThreadWorktreePath,

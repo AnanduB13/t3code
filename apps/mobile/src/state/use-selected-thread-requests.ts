@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ApprovalRequestId,
+  type OrchestrationThread,
   type ProviderApprovalDecision,
   type UserInputQuestion,
 } from "@t3tools/contracts";
@@ -31,8 +32,7 @@ import {
   type PendingUserInputDraftAnswer,
 } from "../lib/threadActivity";
 import { appAtomRegistry } from "./atom-registry";
-import { useSelectedThreadDetail } from "./use-thread-detail";
-import { useThreadSelection } from "./use-thread-selection";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useAtomCommand } from "./use-atom-command";
 
 const userInputDraftsByRequestKeyAtom = Atom.make<
@@ -77,7 +77,10 @@ function setUserInputDraftCustomAnswer(
   });
 }
 
-export function useSelectedThreadRequests() {
+export function useSelectedThreadRequests(
+  selectedThreadShell: Pick<EnvironmentThreadShell, "id" | "environmentId"> | null,
+  activities: OrchestrationThread["activities"] | undefined,
+) {
   const respondToApproval = useAtomCommand(
     threadEnvironment.respondToApproval,
     "thread approval response",
@@ -90,8 +93,6 @@ export function useSelectedThreadRequests() {
     threadEnvironment.dismissUserInput,
     "thread user input dismissal",
   );
-  const { selectedThread: selectedThreadShell } = useThreadSelection();
-  const selectedThread = useSelectedThreadDetail();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
   const [respondingApprovalId, setRespondingApprovalId] = useState<ApprovalRequestId | null>(null);
   const userInputResponsesInFlight = useRef(new Set<string>());
@@ -100,8 +101,8 @@ export function useSelectedThreadRequests() {
   );
 
   const { approvals: activePendingApprovals, userInputs: activePendingUserInputs } = useMemo(
-    () => derivePendingRequests(selectedThread?.activities ?? []),
-    [selectedThread?.activities],
+    () => derivePendingRequests(activities ?? []),
+    [activities],
   );
   const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInput = activePendingUserInputs[0] ?? null;
@@ -110,7 +111,7 @@ export function useSelectedThreadRequests() {
   const preparationCounts = useAtomValue(questionAttachmentPreparationAtom);
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
   useEffect(() => {
-    if (!selectedThreadShell || !selectedThread) return;
+    if (!selectedThreadShell || !activities) return;
     const prefix = questionAttachmentDraftPrefix(
       selectedThreadShell.environmentId,
       selectedThreadShell.id,
@@ -138,7 +139,7 @@ export function useSelectedThreadRequests() {
       }
     }
     if (changed) appAtomRegistry.set(questionAttachmentPreparationAtom, counts);
-  }, [activePendingUserInputs, attachmentDrafts, selectedThread, selectedThreadShell]);
+  }, [activePendingUserInputs, attachmentDrafts, activities, selectedThreadShell]);
   const activePendingUserInputDrafts =
     activePendingUserInput && selectedThreadShell
       ? Object.fromEntries(

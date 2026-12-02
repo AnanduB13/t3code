@@ -49,38 +49,38 @@ vi.mock("./entities", () => ({
 }));
 vi.mock("./threads", () => ({ threadEnvironment: {} }));
 vi.mock("./use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
-vi.mock("./use-thread-selection", () => ({
-  useThreadSelection: () => ({
-    selectedThread: { environmentId: "environment-1", id: "thread-1" },
-  }),
-}));
-vi.mock("./use-thread-detail", () => ({
-  useSelectedThreadDetail: () => ({
-    activities: [
-      {
-        id: "request-activity",
-        kind: "user-input.requested",
-        createdAt: "2026-09-08T00:00:00Z",
-        payload: {
-          requestId: "request-1",
-          questions: ["first", "second"].map((id) => ({
-            id,
-            header: id,
-            question: `Attach ${id} file`,
-            options: [],
-            allowCustomAnswer: true,
-          })),
-        },
-      },
-    ],
-  }),
-}));
-
-import { ApprovalRequestId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  ApprovalRequestId,
+  EnvironmentId,
+  EventId,
+  ThreadId,
+  type OrchestrationThreadActivity,
+} from "@t3tools/contracts";
 import { questionAttachmentDraftKey } from "./question-attachments";
 import { useSelectedThreadRequests } from "./use-selected-thread-requests";
 
 const environmentId = EnvironmentId.make("environment-1");
+const thread = { environmentId, id: ThreadId.make("thread-1") };
+const activities: OrchestrationThreadActivity[] = [
+  {
+    id: EventId.make("request-activity"),
+    tone: "info",
+    summary: "Input requested",
+    turnId: null,
+    kind: "user-input.requested",
+    createdAt: "2026-09-08T00:00:00Z",
+    payload: {
+      requestId: "request-1",
+      questions: ["first", "second"].map((id) => ({
+        id,
+        header: id,
+        question: `Attach ${id} file`,
+        options: [],
+        allowCustomAnswer: true,
+      })),
+    },
+  },
+];
 const key = (question: string) =>
   questionAttachmentDraftKey(
     environmentId,
@@ -90,7 +90,7 @@ const key = (question: string) =>
   );
 function submitButtonMarkup() {
   function Probe() {
-    const { activePendingUserInputAnswers } = useSelectedThreadRequests();
+    const { activePendingUserInputAnswers } = useSelectedThreadRequests(thread, activities);
     return <button disabled={activePendingUserInputAnswers === null}>Submit answers</button>;
   }
   return renderToStaticMarkup(<Probe />);

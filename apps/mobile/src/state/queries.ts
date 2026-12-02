@@ -192,24 +192,22 @@ export function useThreadDetail(
   };
 }
 
-export function useBranches(input: {
-  readonly environmentId: EnvironmentId | null;
-  readonly cwd: string | null;
-  readonly query?: string | null;
-}) {
+export function branchListAtom(input: VcsRefTarget) {
   const query = input.query?.trim() ?? "";
-  return useEnvironmentQuery(
-    input.environmentId !== null && input.cwd !== null
-      ? vcsEnvironment.listRefs({
-          environmentId: input.environmentId,
-          input: {
-            cwd: input.cwd,
-            ...(query.length > 0 ? { query } : {}),
-            limit: VCS_REF_LIST_LIMIT,
-          },
-        })
-      : null,
-  );
+  return input.environmentId !== null && input.cwd !== null
+    ? vcsEnvironment.listRefs({
+        environmentId: input.environmentId,
+        input: {
+          cwd: input.cwd,
+          ...(query.length > 0 ? { query } : {}),
+          limit: VCS_REF_LIST_LIMIT,
+        },
+      })
+    : null;
+}
+
+export function useBranches(input: VcsRefTarget) {
+  return useEnvironmentQuery(branchListAtom(input));
 }
 
 export function usePaginatedBranches(target: VcsRefTarget) {

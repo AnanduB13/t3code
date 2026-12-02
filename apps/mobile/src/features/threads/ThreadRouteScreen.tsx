@@ -42,7 +42,8 @@ import {
 } from "@t3tools/shared/projectScripts";
 import { Alert, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useWorkspaceState } from "../../state/workspace";
+import { useAtomValue } from "@effect/atom-react";
+import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentShellState } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
@@ -55,11 +56,7 @@ import { LoadingScreen } from "../../components/LoadingScreen";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
-import {
-  useRemoteConnections,
-  useRemoteConnectionStatus,
-  useRemoteEnvironmentRuntime,
-} from "../../state/use-remote-environment-registry";
+import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { useKnownTerminalSessions } from "../../state/use-terminal-session";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
@@ -76,10 +73,8 @@ import { terminalDebugLog } from "../terminal/terminalDebugLog";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
-import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
+import { useThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
-import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { threadEnvironment } from "../../state/threads";
 import { threadOutboxManager } from "../../state/thread-outbox";
@@ -254,8 +249,7 @@ function ThreadUnavailableScreen(props: {
 }
 
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
-  const { state: workspaceState } = useWorkspaceState();
-  const { connectionState } = useRemoteConnectionStatus();
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const threadSelection = useThreadSelection();
   const { selectedThread, selectedThreadDetailState } = threadSelection;
   const params = props.route.params;
@@ -264,10 +258,9 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
   const routeEnvironmentShellState = useEnvironmentShellState(environmentId);
-  const { onReconnectEnvironment } = useRemoteConnections();
+  const onReconnectEnvironment = useAtomCommand(environmentCatalog.retryNow, "environment retry");
   const navigation = useNavigation();
-  const routeConnectionState =
-    routeEnvironmentRuntime?.connectionState ?? (environmentId ? "available" : connectionState);
+  const routeConnectionState = routeEnvironmentRuntime?.connectionState ?? "available";
   const routeThreadKey =
     environmentId !== null && threadIdRaw !== null
       ? scopedThreadKey(environmentId, ThreadId.make(threadIdRaw))
@@ -291,7 +284,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   }
 
   const stillHydrating = threadRouteIsHydrating({
-    isLoadingConnections: workspaceState.isLoadingConnections,
+    isLoadingConnections: !catalog.isReady,
     connectionState: routeConnectionState,
     shellStatus: routeEnvironmentShellState.status,
     shellHasError: Option.isSome(routeEnvironmentShellState.error),
@@ -331,8 +324,7 @@ function ThreadRouteContent(
   const headerColor = themeVariables["--color-header"];
   const { fileInspector, layout, panes, showAuxiliaryPane, toggleAuxiliaryPane } =
     useAdaptiveWorkspaceLayout();
-  const { connectionState } = useRemoteConnectionStatus();
-  const { onReconnectEnvironment } = useRemoteConnections();
+  const onReconnectEnvironment = useAtomCommand(environmentCatalog.retryNow, "environment retry");
   const {
     selectedThread,
     selectedThreadCreation,
@@ -355,11 +347,10 @@ function ThreadRouteContent(
       },
     };
   }, [selectedThread, selectedThreadDetailState]);
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
-  const composer = useThreadComposerState();
-  const gitState = useSelectedThreadGitState();
-  const gitActions = useSelectedThreadGitActions();
-  const requests = useSelectedThreadRequests();
+  const composer = useThreadComposerState(props.threadSelection);
+  const gitActions = useThreadGitActions(props.threadSelection);
+  const { selectedThreadCwd } = gitActions;
+  const requests = useSelectedThreadRequests(selectedThread, selectedThreadDetail?.activities);
   const updateThreadReadStatus = useAtomCommand(
     threadEnvironment.updateMetadata,
     "sync thread read status",
@@ -498,8 +489,7 @@ function ThreadRouteContent(
     }, [props.renderInspector]),
   );
   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
-  const routeConnectionState =
-    routeEnvironmentRuntime?.connectionState ?? (environmentId ? "available" : connectionState);
+  const routeConnectionState = routeEnvironmentRuntime?.connectionState ?? "available";
   const routeConnectionError = routeEnvironmentRuntime?.connectionError ?? null;
   const selectedThreadWithDraftSettings = useMemo(
     () =>
@@ -862,7 +852,7 @@ function ThreadRouteContent(
     onOpenGitInspector: fileInspector.supported ? handleOpenGitInspector : undefined,
     currentBranch: selectedThread?.branch ?? null,
     gitStatus: gitStatus.data,
-    gitOperationLabel: gitState.gitOperationLabel,
+    gitOperationLabel: gitActionProgress.phase === "running" ? gitActionProgress.label : null,
     canOpenTerminal: Boolean(selectedThreadProject?.workspaceRoot),
     canOpenFiles: Boolean(selectedThreadProject?.workspaceRoot),
     projectScripts: selectedThreadProject
@@ -909,6 +899,16 @@ function ThreadRouteContent(
       }),
     );
   }, [navigation, routeThreadIdentity, selectedThreadCreation, selectedThreadProject]);
+  // Setup only distinguishes the first prompt from a follow-up.
+  const setupPromptCount = useMemo(() => {
+    let count = 0;
+    for (const entry of composer.selectedThreadFeed) {
+      if (entry.type !== "message" || entry.message.role !== "user") continue;
+      count += 1;
+      if (count === 2) break;
+    }
+    return count;
+  }, [composer.selectedThreadFeed]);
   const worktreeSetup = useWorktreeSetup({
     environmentId: selectedThread?.environmentId ?? null,
     threadId: selectedThread?.id ?? null,
@@ -918,9 +918,7 @@ function ThreadRouteContent(
       selectedThreadCreation.outcome == null,
     turnStarted: selectedThreadDetail?.latestTurn?.startedAt != null,
     followUpSent:
-      composer.selectedThreadFeed.filter(
-        (entry) => entry.type === "message" && entry.message.role === "user",
-      ).length +
+      setupPromptCount +
         composer.selectedThreadQueuedMessages.length +
         composer.selectedThreadPendingOutboxMessages.length >
       1,
@@ -1063,9 +1061,7 @@ function ThreadRouteContent(
             selectedThreadDetail?.activities.some(
               (activity) => activity.kind === "worktree-setup",
             ) &&
-            composer.selectedThreadFeed.filter(
-              (entry) => entry.type === "message" && entry.message.role === "user",
-            ).length <= 1
+            setupPromptCount <= 1
               ? composer.activeWorkStartedAt
               : null
           }

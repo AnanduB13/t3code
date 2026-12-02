@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect } from "react";
 
 import { EnvironmentProject, EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -12,10 +12,11 @@ import {
   dedupeRemoteBranchesWithLocalMatches,
   sanitizeFeatureBranchName,
 } from "@t3tools/shared/git";
+import * as Option from "effect/Option";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/unstable/reactivity";
 
-import { useBranches } from "../state/queries";
+import { branchListAtom } from "../state/queries";
 import { threadEnvironment } from "../state/threads";
 import { vcsActionManager, vcsEnvironment } from "../state/vcs";
 import { uuidv4 } from "../lib/uuid";
@@ -24,9 +25,13 @@ import { setPendingConnectionError } from "./use-remote-environment-registry";
 import { useAtomCommand } from "./use-atom-command";
 import { showGitActionResult } from "./use-vcs-action-state";
 import { useThreadSelection } from "./use-thread-selection";
-import { useSelectedThreadWorktree } from "./use-selected-thread-worktree";
+import { selectedThreadWorktree } from "./use-selected-thread-worktree";
 
 export function useSelectedThreadGitActions() {
+  return useThreadGitActions(useThreadSelection());
+}
+
+export function useThreadGitActions(selection: ReturnType<typeof useThreadSelection>) {
   const updateThreadMetadata = useAtomCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -35,8 +40,8 @@ export function useSelectedThreadGitActions() {
   const createRef = useAtomCommand(vcsEnvironment.createRef, { reportFailure: false });
   const createWorktree = useAtomCommand(vcsEnvironment.createWorktree, { reportFailure: false });
   const pull = useAtomCommand(vcsEnvironment.pull, { reportFailure: false });
-  const { selectedThread, selectedThreadProject } = useThreadSelection();
-  const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
+  const { selectedThread, selectedThreadProject } = selection;
+  const { selectedThreadCwd, selectedThreadWorktreePath } = selectedThreadWorktree(selection);
   const runStackedAction = useAtomCommand(
     vcsActionManager.runStackedAction({
       environmentId: selectedThread?.environmentId ?? null,
@@ -46,15 +51,10 @@ export function useSelectedThreadGitActions() {
   );
 
   const selectedThreadGitRootCwd = selectedThreadProject?.workspaceRoot ?? null;
-  const branchTarget = useMemo(
-    () => ({
-      environmentId: selectedThread?.environmentId ?? null,
-      cwd: selectedThreadGitRootCwd,
-      query: null,
-    }),
-    [selectedThread?.environmentId, selectedThreadGitRootCwd],
-  );
-  const branchState = useBranches(branchTarget);
+  const branches = branchListAtom({
+    environmentId: selectedThread?.environmentId ?? null,
+    cwd: selectedThreadGitRootCwd,
+  });
   const updateThreadGitContext = useCallback(
     async (
       thread: NonNullable<typeof selectedThread>,
@@ -75,21 +75,18 @@ export function useSelectedThreadGitActions() {
     [updateThreadMetadata],
   );
 
+  const gitEnvironmentId = selectedThreadProject?.environmentId ?? null;
   const refreshSelectedThreadGitStatus = useCallback(
     async (options?: { readonly quiet?: boolean; readonly cwd?: string | null }) => {
-      if (!selectedThread || !selectedThreadProject) {
-        return null;
-      }
-
       const cwd = options?.cwd ?? selectedThreadCwd;
-      if (!cwd) {
+      if (!gitEnvironmentId || !cwd) {
         return null;
       }
 
-      const target = { environmentId: selectedThread.environmentId, cwd };
+      const target = { environmentId: gitEnvironmentId, cwd };
       const execute = () =>
         refreshStatus({
-          environmentId: selectedThread.environmentId,
+          environmentId: gitEnvironmentId,
           input: { cwd },
         });
       const result = options?.quiet
@@ -112,15 +109,12 @@ export function useSelectedThreadGitActions() {
       setPendingConnectionError(null);
       return result.value;
     },
-    [refreshStatus, selectedThread, selectedThreadCwd, selectedThreadProject],
+    [refreshStatus, gitEnvironmentId, selectedThreadCwd],
   );
 
   useEffect(() => {
-    if (!selectedThread || !selectedThreadProject) {
-      return;
-    }
     void refreshSelectedThreadGitStatus({ quiet: true });
-  }, [refreshSelectedThreadGitStatus, selectedThread, selectedThreadProject]);
+  }, [refreshSelectedThreadGitStatus]);
 
   const runSelectedThreadGitMutation = useCallback(
     async <T, E>(
@@ -165,11 +159,13 @@ export function useSelectedThreadGitActions() {
   );
 
   const refreshSelectedThreadBranches = useCallback(async (): Promise<ReadonlyArray<VcsRef>> => {
-    branchState.refresh();
-    return dedupeRemoteBranchesWithLocalMatches(branchState.data?.refs ?? []).filter(
+    if (!branches) return [];
+    const current = Option.getOrNull(AsyncResult.value(appAtomRegistry.get(branches)));
+    appAtomRegistry.refresh(branches);
+    return dedupeRemoteBranchesWithLocalMatches(current?.refs ?? []).filter(
       (branch) => !branch.isRemote,
     );
-  }, [branchState]);
+  }, [branches]);
 
   const syncSelectedThreadBranchState = useCallback(
     async (input: {
@@ -186,11 +182,11 @@ export function useSelectedThreadGitActions() {
           return AsyncResult.failure(updateResult.cause);
         }
       }
-      branchState.refresh();
+      if (branches) appAtomRegistry.refresh(branches);
       await refreshSelectedThreadGitStatus({ quiet: true, cwd: input.cwd });
       return AsyncResult.success(undefined);
     },
-    [branchState, refreshSelectedThreadGitStatus, updateThreadGitContext],
+    [branches, refreshSelectedThreadGitStatus, updateThreadGitContext],
   );
 
   const onCheckoutSelectedThreadBranch = useCallback(
@@ -375,6 +371,7 @@ export function useSelectedThreadGitActions() {
   );
 
   return {
+    selectedThreadCwd,
     refreshSelectedThreadGitStatus,
     refreshSelectedThreadBranches,
     onCheckoutSelectedThreadBranch,

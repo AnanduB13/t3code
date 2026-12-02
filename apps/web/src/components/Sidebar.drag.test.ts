@@ -790,6 +790,29 @@ describe("sidebar drag projection", () => {
     expect(result.get(sidebarMarkerId("snoozed-header"))).toEqual({ ...stationary, y: 83 });
     expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(46);
   });
+
+  it("uses defaultCardHeight when promoting a slim row into an empty card section", () => {
+    const items = [
+      pinnedHeader,
+      divider,
+      marker("active-placeholder"),
+      settledHeader,
+      marker("settled-placeholder"),
+      thread("s", "settled"),
+    ];
+    const result = preview(
+      {
+        items,
+        settledOrder: [],
+        settledExpanded: true,
+        defaultCardHeight: 64,
+      },
+      "s",
+      sidebarMarkerId("active-placeholder"),
+    );
+    // Settled header shifts down by the 64px chat card height instead of 82px.
+    expect(result.get(sidebarMarkerId("settled-header"))).toEqual({ ...stationary, y: 64 });
+  });
 });
 
 describe("lifted card clearance", () => {

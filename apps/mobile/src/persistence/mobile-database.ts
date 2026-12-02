@@ -255,6 +255,7 @@ const makeAvailable = Effect.gen(function* () {
       const schema = await database.getFirstAsync<{ readonly user_version: number }>(
         "PRAGMA user_version",
       );
+      if ((schema?.user_version ?? 0) >= DATABASE_SCHEMA_VERSION) return;
       await database.withExclusiveTransactionAsync(async (transaction) => {
         await transaction.execAsync(`
               CREATE TABLE IF NOT EXISTS client_cache (
@@ -277,11 +278,9 @@ const makeAvailable = Effect.gen(function* () {
               );
             `);
       });
-      if ((schema?.user_version ?? 0) < DATABASE_SCHEMA_VERSION) {
-        const migrated = await migrateLegacyFileCaches(database);
-        if (migrated) {
-          await database.execAsync(`PRAGMA user_version = ${DATABASE_SCHEMA_VERSION};`);
-        }
+      const migrated = await migrateLegacyFileCaches(database);
+      if (migrated) {
+        await database.execAsync(`PRAGMA user_version = ${DATABASE_SCHEMA_VERSION};`);
       }
     },
     catch: databaseError("migrate"),

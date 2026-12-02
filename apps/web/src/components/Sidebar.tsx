@@ -185,7 +185,9 @@ import {
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
   resolveSidebarRowAccessibility,
+  resolveSidebarThreadProviders,
   type SidebarDropVerb,
+  type SidebarThreadProviderDisplay,
   resolveSidebarThreadStatus,
   searchSidebarThreads,
   shouldCreateNewThreadInCurrentProject,
@@ -228,11 +230,9 @@ import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "./ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
-import { getTriggerDisplayModelLabel } from "./chat/providerIconUtils";
 import {
   deriveProviderEntriesByEnvironment,
   resolveDefaultProviderModelSelection,
-  shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../providerInstances";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -379,10 +379,7 @@ function SidebarThreadTooltip({
   projectDisplayName,
   environmentLabel,
   environmentMachine,
-  providerEntry,
-  showInstanceBadge,
-  modelInstanceId,
-  modelLabel,
+  providers,
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
@@ -392,10 +389,7 @@ function SidebarThreadTooltip({
   projectDisplayName: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
-  providerEntry: ProviderInstanceEntry | null;
-  showInstanceBadge: boolean;
-  modelInstanceId: string;
-  modelLabel: string;
+  providers: readonly SidebarThreadProviderDisplay[];
   branchMismatch: {
     threadBranch: string;
     currentBranch: string;
@@ -403,7 +397,6 @@ function SidebarThreadTooltip({
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
 }) {
-  const driverKind = providerEntry?.driverKind ?? null;
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
   return (
     <TooltipPopup side="right" align="start" sideOffset={4} variant="glass">
@@ -442,27 +435,21 @@ function SidebarThreadTooltip({
               </div>
             </div>
           ) : null}
-          {driverKind ? (
-            <div className="flex min-w-0 items-center gap-2">
+          {providers.map((provider) => (
+            <div key={provider.instanceId} className="flex min-w-0 items-center gap-2">
               <ProviderInstanceIcon
-                driverKind={driverKind}
-                displayName={
-                  providerEntry?.displayName ?? thread.session?.providerName ?? modelInstanceId
-                }
-                accentColor={providerEntry?.accentColor}
+                driverKind={provider.driverKind}
+                displayName={provider.displayName}
+                accentColor={provider.accentColor}
                 // Initials would swallow a size-3 glyph: accent dot, name in label.
-                showBadge={showInstanceBadge && providerEntry?.accentColor !== undefined}
+                showBadge={provider.showInstanceBadge && provider.accentColor !== undefined}
                 badgeContent="none"
                 badgeClassName="h-2 min-w-2 px-0"
                 iconClassName="size-3 shrink-0 grayscale opacity-60"
               />
-              <div className="min-w-0 truncate text-foreground/75">
-                {showInstanceBadge && providerEntry
-                  ? `${modelLabel} · ${providerEntry.displayName}`
-                  : modelLabel}
-              </div>
+              <div className="min-w-0 truncate text-foreground/75">{provider.tooltipLabel}</div>
             </div>
-          ) : null}
+          ))}
           {terminalStatus ? (
             <div className="flex min-w-0 items-center gap-2">
               <TerminalIcon
@@ -765,11 +752,33 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   composer: ComposerThreadDraftState;
   project: ProjectFaviconProject | null;
   projectDisplayName: string | null;
+  currentEnvironmentId: string | null;
+  environmentLabel: string | null;
+  environmentMachine: EnvironmentMachineKind;
+  providerEntryByInstanceId: ReadonlyMap<string, ProviderInstanceEntry>;
   isActive: boolean;
   onNavigate: (draftId: DraftId) => void;
   onDiscard: (draftId: DraftId) => void;
 }) {
   const { composer, draftId, onDiscard, onNavigate, session } = props;
+  const isChatDraft = session.projectId === GENERAL_CHATS_PROJECT_ID;
+  const draftModelSelection =
+    (composer.activeProvider ? composer.modelSelectionByProvider[composer.activeProvider] : null) ??
+    Object.values(composer.modelSelectionByProvider).find((selection) => selection !== undefined) ??
+    null;
+  const draftProviders = useMemo(
+    () =>
+      draftModelSelection
+        ? resolveSidebarThreadProviders({
+            modelSelection: draftModelSelection,
+            session: null,
+            providerEntryByInstanceId: props.providerEntryByInstanceId,
+          })
+        : [],
+    [draftModelSelection, props.providerEntryByInstanceId],
+  );
+  const isRemote = session.environmentId !== props.currentEnvironmentId;
+  const showDeviceIcon = isChatDraft && (isRemote || props.environmentLabel !== null);
   const promptPreview =
     replaceComposerContextReferences(composer.prompt, (occurrence) => occurrence.label)
       .trim()
@@ -789,7 +798,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
     statusLabel: "Unsent draft",
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName: isChatDraft ? null : props.projectDisplayName,
     isActive: props.isActive,
   });
   const handleActivate = useCallback(() => onNavigate(draftId), [draftId, onNavigate]);
@@ -830,15 +839,58 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         onKeyDown={handleKeyDown}
       >
         <span className="sr-only">{preview}</span>
-        <div className="relative z-10 h-[4.875rem] px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)">
+        <div
+          className={cn(
+            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            isChatDraft ? "h-[3.75rem]" : "h-[4.875rem]",
+          )}
+        >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
-            {props.project ? (
-              <ProjectFavicon project={props.project} className="size-4 shrink-0" />
-            ) : null}
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
-              {props.projectDisplayName}
-            </span>
+            {isChatDraft ? (
+              <>
+                {draftProviders.length > 0 ? (
+                  <span className="inline-flex min-w-0 shrink-0 items-center gap-1">
+                    {draftProviders.map((provider) => (
+                      <span key={provider.instanceId} className="inline-flex shrink-0 items-center">
+                        <ProviderInstanceIcon
+                          driverKind={provider.driverKind}
+                          displayName={provider.displayName}
+                          accentColor={provider.accentColor}
+                          showBadge={provider.showInstanceBadge}
+                          iconClassName="size-3.5 opacity-80"
+                          badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
+                        />
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <MessageSquareIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-sidebar-muted-foreground/70"
+                  />
+                )}
+                {showDeviceIcon ? (
+                  <span className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70">
+                    <EnvironmentMachineIcon
+                      aria-hidden
+                      kind={props.environmentMachine}
+                      className="size-3.5"
+                    />
+                  </span>
+                ) : null}
+                <span className="flex-1" />
+              </>
+            ) : (
+              <>
+                {props.project ? (
+                  <ProjectFavicon project={props.project} className="size-4 shrink-0" />
+                ) : null}
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
+                  {props.projectDisplayName}
+                </span>
+              </>
+            )}
             <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end">
               <Tooltip>
                 <TooltipTrigger
@@ -857,7 +909,13 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               </Tooltip>
             </span>
           </div>
-          <div aria-hidden className="mt-0.5 truncate text-sm font-medium text-foreground/90">
+          <div
+            aria-hidden
+            className={cn(
+              "truncate text-sm font-medium text-foreground/90",
+              isChatDraft ? "mt-1" : "mt-0.5",
+            )}
+          >
             {preview}
           </div>
         </div>
@@ -879,6 +937,10 @@ interface SidebarDraftRowData {
 const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   projectByKey: ReadonlyMap<string, EnvironmentProject>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
+  currentEnvironmentId: string | null;
+  environmentLabelById: ReadonlyMap<string, string>;
+  environmentMachineById: ReadonlyMap<string, EnvironmentMachineKind>;
+  providerEntriesByEnvironment: ReadonlyMap<string, ReadonlyMap<string, ProviderInstanceEntry>>;
   scopedProjectKeys: ReadonlySet<string> | null;
   routeDraftId: string | null;
   onNavigateToDraft: (draftId: DraftId) => void;
@@ -974,6 +1036,13 @@ const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             composer={composer}
             project={props.projectByKey.get(projectKey) ?? null}
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
+            currentEnvironmentId={props.currentEnvironmentId}
+            environmentLabel={props.environmentLabelById.get(session.environmentId) ?? null}
+            environmentMachine={props.environmentMachineById.get(session.environmentId) ?? "server"}
+            providerEntryByInstanceId={
+              props.providerEntriesByEnvironment.get(session.environmentId) ??
+              EMPTY_PROVIDER_ENTRIES
+            }
             isActive={draftId === props.routeDraftId}
             onNavigate={props.onNavigateToDraft}
             onDiscard={handleDiscard}
@@ -1252,36 +1321,37 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   });
   const prStatus = prStatusIndicator(pr, linkedPullRequestStatus?.sourceControlProvider);
 
-  const modelInstanceId = thread.session?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
-  const driverKind = providerEntry?.driverKind ?? null;
-  const showInstanceBadge =
-    providerEntry !== null &&
-    shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());
-  const selectedModel = providerEntry?.models.find(
-    (model) => model.slug === thread.modelSelection.model,
+  const isChatThread = thread.projectId === GENERAL_CHATS_PROJECT_ID;
+  const threadProviders = useMemo(
+    () =>
+      resolveSidebarThreadProviders({
+        modelSelection: thread.modelSelection,
+        session: thread.session,
+        providerEntryByInstanceId: props.providerEntryByInstanceId,
+      }),
+    [props.providerEntryByInstanceId, thread.modelSelection, thread.session],
   );
-  const modelLabel = selectedModel
-    ? getTriggerDisplayModelLabel(selectedModel)
-    : thread.modelSelection.model;
+  const primaryProvider = threadProviders[0] ?? null;
+  const effectiveProject = isChatThread ? null : props.project;
+  const effectiveProjectDisplayName = isChatThread ? null : props.projectDisplayName;
 
   // The local environment is "this machine" and needs no marker; every other
   // one gets its machine glyph. With no local environment (the hosted app)
   // that is every thread, which is the point: the glyph is what tells rows on
   // different machines apart.
   const isRemote = thread.environmentId !== props.currentEnvironmentId;
+  // Chat cards carry no project name or branch, so the top metadata strip
+  // always surfaces the thread's device glyph right after its AI icon(s).
+  const showChatDeviceIcon = isRemote || props.environmentLabel !== null;
 
   const detailsTooltip = (
     <SidebarThreadTooltip
       thread={thread}
-      project={props.project}
-      projectDisplayName={props.projectDisplayName}
+      project={effectiveProject}
+      projectDisplayName={effectiveProjectDisplayName}
       environmentLabel={props.environmentLabel}
       environmentMachine={props.environmentMachine}
-      providerEntry={providerEntry}
-      showInstanceBadge={showInstanceBadge}
-      modelInstanceId={modelInstanceId}
-      modelLabel={modelLabel}
+      providers={threadProviders}
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
@@ -1519,7 +1589,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: topStatus?.label ?? null,
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName: effectiveProjectDisplayName,
     isActive: props.isActive,
   });
 
@@ -1685,16 +1755,31 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             }
           >
             {accessibleTitle}
-            {/* Settled history recedes: dimmed favicon at rest, restored on
+            {/* Settled history recedes: dimmed icon at rest, restored on
               hover so the tail stays scannable when you're hunting. */}
             <span
               className={cn(
-                "shrink-0 transition-opacity",
+                "inline-flex shrink-0 items-center transition-opacity",
                 (!props.isActive || variantAction === "unsettle") &&
                   "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
               )}
             >
-              {props.project ? <ProjectFavicon project={props.project} className="size-4" /> : null}
+              {isChatThread ? (
+                primaryProvider ? (
+                  <ProviderInstanceIcon
+                    driverKind={primaryProvider.driverKind}
+                    displayName={primaryProvider.displayName}
+                    accentColor={primaryProvider.accentColor}
+                    showBadge={primaryProvider.showInstanceBadge}
+                    iconClassName="size-4"
+                    badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
+                  />
+                ) : (
+                  <MessageSquareIcon aria-hidden className="size-4 text-sidebar-muted-foreground" />
+                )
+              ) : props.project ? (
+                <ProjectFavicon project={props.project} className="size-4" />
+              ) : null}
             </span>
             {draftIndicator}
             {title}
@@ -1816,8 +1901,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
       className={cn(
-        // Matches the h-[4.875rem] content box; the py-0.5 padding is added on top.
-        "list-none py-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_78px]",
+        // Matches the card content box height; the py-0.5 padding is added on top.
+        "list-none py-0.5 [content-visibility:auto]",
+        isChatThread ? "[contain-intrinsic-size:auto_60px]" : "[contain-intrinsic-size:auto_78px]",
         sortable?.isDragging && "relative z-20",
       )}
     >
@@ -1841,23 +1927,79 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           }
         >
           {accessibleTitle}
-          <div className="relative z-10 h-[4.875rem] px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)">
+          <div
+            className={cn(
+              "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+              isChatThread ? "h-[3.75rem]" : "h-[4.875rem]",
+            )}
+          >
             <div className="flex h-5 min-w-0 items-center gap-1.5">
               {draftIndicator}
-              {props.project ? (
-                <ProjectFavicon project={props.project} className="size-4 shrink-0" />
-              ) : null}
-              {props.projectDisplayName ? (
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-secondary-label text-xs",
-                    shouldRecede ? "font-normal" : "font-medium",
-                  )}
-                >
-                  {props.projectDisplayName}
-                </span>
+              {isChatThread ? (
+                <>
+                  <span aria-hidden className="inline-flex min-w-0 shrink-0 items-center gap-1">
+                    {threadProviders.length > 0 ? (
+                      threadProviders.map((provider) => (
+                        <span
+                          key={provider.instanceId}
+                          className="inline-flex shrink-0 items-center"
+                        >
+                          <ProviderInstanceIcon
+                            driverKind={provider.driverKind}
+                            displayName={provider.displayName}
+                            accentColor={provider.accentColor}
+                            showBadge={provider.showInstanceBadge}
+                            iconClassName={cn(
+                              "size-3.5 transition-opacity",
+                              shouldRecede
+                                ? "opacity-60 group-hover/sidebar-row:opacity-90"
+                                : "opacity-80 group-hover/sidebar-row:opacity-100",
+                            )}
+                            badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
+                          />
+                        </span>
+                      ))
+                    ) : (
+                      <MessageSquareIcon
+                        aria-hidden
+                        className="size-3.5 shrink-0 text-sidebar-muted-foreground/70"
+                      />
+                    )}
+                  </span>
+                  {showChatDeviceIcon ? (
+                    <span
+                      aria-hidden
+                      className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70"
+                    >
+                      <EnvironmentMachineIcon
+                        aria-hidden
+                        kind={props.environmentMachine}
+                        className="size-3.5"
+                      />
+                    </span>
+                  ) : null}
+                  {terminalStatusIcon}
+                  {prBadge}
+                  <span className="flex-1" />
+                </>
               ) : (
-                <span className="flex-1" />
+                <>
+                  {props.project ? (
+                    <ProjectFavicon project={props.project} className="size-4 shrink-0" />
+                  ) : null}
+                  {props.projectDisplayName ? (
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-secondary-label text-xs",
+                        shouldRecede ? "font-normal" : "font-medium",
+                      )}
+                    >
+                      {props.projectDisplayName}
+                    </span>
+                  ) : (
+                    <span className="flex-1" />
+                  )}
+                </>
               )}
               {pinIndicator}
               {/* The visible state owns this slot's width: status at rest,
@@ -2004,60 +2146,58 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
                 </span>
               ) : null}
             </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-secondary-label text-xs">
-              {/* Always the branch. The plan step used to take this slot while
-                  working, but it truncated to a half-sentence and dropped the
-                  branch, so the row lost its most stable identifier. */}
-              {thread.branch ? (
-                <>
-                  <ThreadWorktreeIndicator thread={thread} />
-                  <span className="flex min-w-0 flex-1 text-muted-foreground/40">
-                    <MiddleTruncate value={thread.branch} showTitle={false} />
+            {!isChatThread ? (
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-secondary-label text-xs">
+                {/* Always the branch. The plan step used to take this slot while
+                    working, but it truncated to a half-sentence and dropped the
+                    branch, so the row lost its most stable identifier. */}
+                {thread.branch ? (
+                  <>
+                    <ThreadWorktreeIndicator thread={thread} />
+                    <span className="flex min-w-0 flex-1 text-muted-foreground/40">
+                      <MiddleTruncate value={thread.branch} showTitle={false} />
+                    </span>
+                  </>
+                ) : (
+                  <span className="flex-1" />
+                )}
+                {terminalStatusIcon}
+                {prBadge}
+                {diff ? (
+                  <span className="shrink-0 font-mono">
+                    <span className="text-diff-addition-foreground">+{diff.insertions}</span>{" "}
+                    <span className="text-diff-deletion-foreground">−{diff.deletions}</span>
                   </span>
-                </>
-              ) : (
-                <span className="flex-1" />
-              )}
-              {terminalStatusIcon}
-              {prBadge}
-              {diff ? (
-                <span className="shrink-0 font-mono">
-                  <span className="text-diff-addition-foreground">+{diff.insertions}</span>{" "}
-                  <span className="text-diff-deletion-foreground">−{diff.deletions}</span>
+                ) : null}
+                <span
+                  aria-hidden
+                  className="pointer-events-none ml-auto inline-flex shrink-0 items-center gap-1"
+                >
+                  {isRemote ? (
+                    <span className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70">
+                      <EnvironmentMachineIcon
+                        aria-hidden
+                        kind={props.environmentMachine}
+                        className="size-3.5"
+                      />
+                    </span>
+                  ) : null}
+                  {primaryProvider ? (
+                    <span className="inline-flex shrink-0 items-center">
+                      <ProviderInstanceIcon
+                        driverKind={primaryProvider.driverKind}
+                        displayName={primaryProvider.displayName}
+                        accentColor={primaryProvider.accentColor}
+                        showBadge={primaryProvider.showInstanceBadge}
+                        // Glyph dims, badge stays saturated; offset matches the composer trigger.
+                        iconClassName="size-3.5 opacity-60"
+                        badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
+                      />
+                    </span>
+                  ) : null}
                 </span>
-              ) : null}
-              <span
-                aria-hidden
-                className="pointer-events-none ml-auto inline-flex shrink-0 items-center gap-1"
-              >
-                {isRemote ? (
-                  <span className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70">
-                    <EnvironmentMachineIcon
-                      aria-hidden
-                      kind={props.environmentMachine}
-                      className="size-3.5"
-                    />
-                  </span>
-                ) : null}
-                {driverKind ? (
-                  <span className="inline-flex shrink-0 items-center">
-                    <ProviderInstanceIcon
-                      driverKind={driverKind}
-                      displayName={
-                        providerEntry?.displayName ??
-                        thread.session?.providerName ??
-                        modelInstanceId
-                      }
-                      accentColor={providerEntry?.accentColor}
-                      showBadge={showInstanceBadge}
-                      // Glyph dims, badge stays saturated; offset matches the composer trigger.
-                      iconClassName="size-3.5 opacity-60"
-                      badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
-                    />
-                  </span>
-                ) : null}
-              </span>
-            </div>
+              </div>
+            ) : null}
           </div>
           {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
         </TooltipTrigger>
@@ -2093,10 +2233,13 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
   const { thread } = props;
+  const isChatThread = thread.projectId === GENERAL_CHATS_PROJECT_ID;
+  const effectiveProject = isChatThread ? null : props.project;
+  const effectiveProjectDisplayName = isChatThread ? null : props.projectDisplayName;
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: null,
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName: effectiveProjectDisplayName,
     isActive: props.isRouteActive,
   });
   const threadRef = useMemo(
@@ -2127,17 +2270,16 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
     activeThreadBranch: thread.branch,
     currentGitBranch: visibleGitStatus?.refName ?? null,
   });
-  const modelInstanceId = thread.session?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
-  const showInstanceBadge =
-    providerEntry !== null &&
-    shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());
-  const selectedModel = providerEntry?.models.find(
-    (model) => model.slug === thread.modelSelection.model,
+  const threadProviders = useMemo(
+    () =>
+      resolveSidebarThreadProviders({
+        modelSelection: thread.modelSelection,
+        session: thread.session,
+        providerEntryByInstanceId: props.providerEntryByInstanceId,
+      }),
+    [props.providerEntryByInstanceId, thread.modelSelection, thread.session],
   );
-  const modelLabel = selectedModel
-    ? getTriggerDisplayModelLabel(selectedModel)
-    : thread.modelSelection.model;
+  const primaryProvider = threadProviders[0] ?? null;
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
     threadId: thread.id,
@@ -2190,7 +2332,23 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
             />
           }
         >
-          {props.project ? (
+          {isChatThread ? (
+            primaryProvider ? (
+              <ProviderInstanceIcon
+                driverKind={primaryProvider.driverKind}
+                displayName={primaryProvider.displayName}
+                accentColor={primaryProvider.accentColor}
+                showBadge={primaryProvider.showInstanceBadge}
+                iconClassName="size-4 shrink-0"
+                badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs"
+              />
+            ) : (
+              <MessageSquareIcon
+                aria-hidden
+                className="size-4 shrink-0 text-sidebar-muted-foreground"
+              />
+            )
+          ) : props.project ? (
             <ProjectFavicon project={props.project} className="size-4 shrink-0" />
           ) : null}
           <span className="flex min-w-0 flex-1 flex-col">
@@ -2213,14 +2371,11 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
         </TooltipTrigger>
         <SidebarThreadTooltip
           thread={thread}
-          project={props.project}
-          projectDisplayName={props.projectDisplayName}
+          project={effectiveProject}
+          projectDisplayName={effectiveProjectDisplayName}
           environmentLabel={props.environmentLabel}
           environmentMachine={props.environmentMachine}
-          providerEntry={providerEntry}
-          showInstanceBadge={showInstanceBadge}
-          modelInstanceId={modelInstanceId}
-          modelLabel={modelLabel}
+          providers={threadProviders}
           branchMismatch={branchMismatch}
           terminalStatus={terminalStatus}
           terminalProcessCount={runningTerminalIds.length}
@@ -3759,6 +3914,7 @@ export default function Sidebar() {
       createSidebarSortingStrategy({
         items: sidebarListItems,
         boundaryLabelHeight: SIDEBAR_DRAG_LABEL_HEIGHT,
+        defaultCardHeight: sidebarMode === "chats" ? 64 : 82,
         settledOrder: draggedSettledOrder,
         settledExpanded: settledShelfExpanded,
         settledVisibleCount,
@@ -3771,6 +3927,7 @@ export default function Sidebar() {
       settledShelfExpanded,
       settledVisibleCount,
       sidebarListItems,
+      sidebarMode,
       snoozedThreads.length,
     ],
   );
@@ -4887,10 +5044,14 @@ export default function Sidebar() {
               }
               onNewProject={openAddProjectCommandPalette}
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
+              newThreadDisabled={
+                sidebarMode === "chats"
+                  ? isCreatingGeneralChat || !canCreateGeneralChat
+                  : projects.length === 0
+              }
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
-              showNewThreadInProjectHint={projectGroups.length > 1}
+              showNewThreadInProjectHint={sidebarMode === "projects" && projectGroups.length > 1}
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={(value) => {
@@ -5020,8 +5181,7 @@ export default function Sidebar() {
                         // row: every other thread is a full card. Density comes
                         // from users (or the auto rules) actually parking work,
                         // not from the sidebar second-guessing what still matters.
-                        const isCard =
-                          sidebarMode !== "chats" && (section === "active" || section === "pinned");
+                        const isCard = section === "active" || section === "pinned";
                         const rowVariant = isCard ? "card" : "slim";
                         return (
                           <SidebarThreadRow
@@ -5144,7 +5304,11 @@ export default function Sidebar() {
                           key="draft-sessions"
                           projectByKey={projectByKey}
                           projectDisplayNameByKey={projectDisplayNameByKey}
-                          scopedProjectKeys={scopedProjectKeys}
+                          currentEnvironmentId={primaryEnvironmentId}
+                          environmentLabelById={environmentLabelById}
+                          environmentMachineById={environmentMachineById}
+                          providerEntriesByEnvironment={providerEntriesByEnvironment}
+                          scopedProjectKeys={visibleProjectKeys}
                           routeDraftId={routeDraftIdForRows}
                           onNavigateToDraft={navigateToDraft}
                         />,

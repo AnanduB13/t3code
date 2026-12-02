@@ -159,6 +159,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
   const stateChangeCount = yield* Ref.make(0);
   const retryCount = yield* Ref.make(0);
   const subscriptionCount = yield* Ref.make(0);
+  const subscriptionStarts = yield* Queue.unbounded<void>();
   const loaderCalls = yield* Ref.make(0);
   const lastSubscribeAfterSequence = yield* Ref.make<number | undefined>(undefined);
   const lastRequestCompletionMarker = yield* Ref.make<boolean | undefined>(undefined);
@@ -191,6 +192,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
         Ref.updateAndGet(subscriptionCount, (count) => count + 1).pipe(
           Effect.andThen(Ref.set(lastSubscribeAfterSequence, input.afterSequence)),
           Effect.andThen(Ref.set(lastRequestCompletionMarker, input.requestCompletionMarker)),
+          Effect.andThen(Queue.offer(subscriptionStarts, undefined)),
           Effect.as(streamFrom(inputs)),
         ),
       ),
@@ -279,6 +281,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
     stateChangeCount,
     retryCount,
     subscriptionCount,
+    subscriptionStarts,
     loaderCalls,
     lastSubscribeAfterSequence,
     lastRequestCompletionMarker,
@@ -1035,15 +1038,13 @@ describe("EnvironmentThreads", () => {
           value.data.value.title === "Latest title",
       );
 
+      yield* Queue.take(harness.subscriptionStarts);
       yield* Queue.offer(harness.wakeups, "application-active");
       const synchronizing = yield* awaitThreadState(
         harness.observed,
         (value) => value.status === "synchronizing" && Option.isSome(value.data),
       );
-      for (let attempt = 0; attempt < 100; attempt += 1) {
-        if ((yield* Ref.get(harness.subscriptionCount)) >= 2) break;
-        yield* Effect.yieldNow;
-      }
+      yield* Queue.take(harness.subscriptionStarts);
 
       expect(synchronizing.status).toBe("synchronizing");
       expect(yield* Ref.get(harness.subscriptionCount)).toBe(2);
@@ -1059,17 +1060,20 @@ describe("EnvironmentThreads", () => {
       expect(Option.getOrThrow(live.data).title).toBe("Latest title");
 
       yield* Queue.offer(harness.wakeups, "application-active-probe");
-      for (let attempt = 0; attempt < 100; attempt += 1) {
-        if ((yield* Ref.get(harness.subscriptionCount)) >= 3) break;
-        yield* Effect.yieldNow;
-      }
+      yield* Queue.take(harness.subscriptionStarts);
       expect(yield* Ref.get(harness.subscriptionCount)).toBe(3);
+
+      yield* Queue.offer(harness.wakeups, "application-active-resume");
+      yield* Queue.take(harness.subscriptionStarts);
+      expect(yield* Ref.get(harness.subscriptionCount)).toBe(4);
+      expect(yield* Ref.get(harness.lastSubscribeAfterSequence)).toBe(CACHED_SNAPSHOT_SEQUENCE + 1);
+      expect(yield* Ref.get(harness.loaderCalls)).toBe(0);
 
       yield* Queue.offer(harness.wakeups, "application-active-reconnect");
       for (let attempt = 0; attempt < 10; attempt += 1) {
         yield* Effect.yieldNow;
       }
-      expect(yield* Ref.get(harness.subscriptionCount)).toBe(3);
+      expect(yield* Ref.get(harness.subscriptionCount)).toBe(4);
     }),
   );
 

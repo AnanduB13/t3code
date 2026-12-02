@@ -1922,12 +1922,16 @@ export async function clearComposerDraftsEnvironment(environmentId: EnvironmentI
   await releaseUnusedComposerAttachmentFiles(removedAttachments);
 }
 
+const draftByKeyAtom = Atom.family((key: string | null) =>
+  Atom.make((get) => (key ? get(composerDraftsAtom)[key] : null) ?? EMPTY_DRAFT),
+);
+
 export function useComposerDraft(draftKey: string | null): ComposerDraft {
-  const drafts = useAtomValue(composerDraftsAtom);
+  const draft = useAtomValue(draftByKeyAtom(draftKey));
   useEffect(() => {
     ensureComposerDraftsLoaded();
   }, []);
-  return draftKey ? normalizeDraft(drafts[draftKey]) : EMPTY_DRAFT;
+  return draft;
 }
 
 export function useStickyComposerModelSelection(): ModelSelection | null {

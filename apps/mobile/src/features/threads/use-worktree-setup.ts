@@ -3,7 +3,7 @@ import {
   findRecordedWorktreeSetup,
   resolveVisibleWorktreeSetup,
 } from "@t3tools/client-runtime/worktree-setup";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useEnvironmentQuery } from "../../state/query";
 import { vcsEnvironment } from "../../state/vcs";
 
@@ -19,9 +19,10 @@ export function useWorktreeSetup(input: {
   const key = JSON.stringify([input.environmentId, input.threadId]);
   const [held, setHeld] = useState<{ key: string; snapshot: WorktreeSetupSnapshot } | null>(null);
   const live = held?.key === key ? held.snapshot : null;
-  const recorded = input.threadId
-    ? findRecordedWorktreeSetup(input.activities, input.threadId)
-    : null;
+  const recorded = useMemo(
+    () => (input.threadId ? findRecordedWorktreeSetup(input.activities, input.threadId) : null),
+    [input.activities, input.threadId],
+  );
   const latest = resolveVisibleWorktreeSetup({
     live,
     recorded,

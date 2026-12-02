@@ -25,6 +25,7 @@ import {
   orderItemsByPreferredIds,
   resolveProjectStatusIndicator,
   resolveSidebarRowAccessibility,
+  resolveSidebarThreadProviders,
   resolveSidebarThreadStatus,
   resolveThreadStatusPill,
   resolveWorkingStartedAt,
@@ -57,9 +58,11 @@ import {
   EnvironmentId,
   OrchestrationLatestTurn,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
+import type { ProviderInstanceEntry } from "../providerInstances";
 
 import {
   DEFAULT_INTERACTION_MODE,
@@ -2709,4 +2712,178 @@ describe("navigation after parking a thread", () => {
       ).toBe(expected);
     },
   );
+});
+
+describe("resolveSidebarThreadProviders", () => {
+  const makeProviderEntry = (
+    overrides: Partial<ProviderInstanceEntry> & {
+      readonly instanceId: ProviderInstanceId;
+      readonly driverKind: ProviderDriverKind;
+      readonly displayName: string;
+    },
+  ): ProviderInstanceEntry => ({
+    isDefault: true,
+    enabled: true,
+    installed: true,
+    isAvailable: true,
+    status: "ready",
+    models: [],
+    snapshot: {} as ProviderInstanceEntry["snapshot"],
+    ...overrides,
+  });
+
+  const claudeEntry = makeProviderEntry({
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    driverKind: ProviderDriverKind.make("claudeAgent"),
+    displayName: "Claude",
+    models: [
+      {
+        slug: "claude-opus-4-6",
+        name: "Claude Opus 4.6",
+        shortName: "Opus 4.6",
+        isCustom: false,
+        capabilities: null,
+      },
+    ],
+  });
+
+  const codexEntry = makeProviderEntry({
+    instanceId: ProviderInstanceId.make("codex"),
+    driverKind: ProviderDriverKind.make("codex"),
+    displayName: "Codex",
+    models: [
+      {
+        slug: "gpt-5.4",
+        name: "GPT-5.4",
+        shortName: "GPT-5.4",
+        isCustom: false,
+        capabilities: null,
+      },
+    ],
+  });
+
+  it("resolves a single provider with its formatted model label", () => {
+    const map = new Map<string, ProviderInstanceEntry>([
+      [claudeEntry.instanceId, claudeEntry],
+      [codexEntry.instanceId, codexEntry],
+    ]);
+
+    expect(
+      resolveSidebarThreadProviders({
+        modelSelection: {
+          instanceId: claudeEntry.instanceId,
+          model: "claude-opus-4-6",
+        },
+        session: {
+          providerInstanceId: claudeEntry.instanceId,
+          providerName: "claudeAgent",
+        },
+        providerEntryByInstanceId: map,
+      }),
+    ).toEqual([
+      {
+        instanceId: "claudeAgent",
+        driverKind: "claudeAgent",
+        displayName: "Claude",
+        accentColor: undefined,
+        showInstanceBadge: false,
+        tooltipLabel: "Opus 4.6",
+      },
+    ]);
+  });
+
+  it("returns both distinct providers when the session and model selection differ", () => {
+    const map = new Map<string, ProviderInstanceEntry>([
+      [claudeEntry.instanceId, claudeEntry],
+      [codexEntry.instanceId, codexEntry],
+    ]);
+
+    expect(
+      resolveSidebarThreadProviders({
+        modelSelection: {
+          instanceId: codexEntry.instanceId,
+          model: "gpt-5.4",
+        },
+        session: {
+          providerInstanceId: claudeEntry.instanceId,
+          providerName: "claudeAgent",
+        },
+        providerEntryByInstanceId: map,
+      }),
+    ).toEqual([
+      {
+        instanceId: "claudeAgent",
+        driverKind: "claudeAgent",
+        displayName: "Claude",
+        accentColor: undefined,
+        showInstanceBadge: false,
+        tooltipLabel: "Claude",
+      },
+      {
+        instanceId: "codex",
+        driverKind: "codex",
+        displayName: "Codex",
+        accentColor: undefined,
+        showInstanceBadge: false,
+        tooltipLabel: "GPT-5.4",
+      },
+    ]);
+  });
+
+  it("shows instance badges and names when multiple instances share a driver", () => {
+    const claudeWork = makeProviderEntry({
+      instanceId: ProviderInstanceId.make("claude_work"),
+      driverKind: ProviderDriverKind.make("claudeAgent"),
+      displayName: "Claude Work",
+      accentColor: "#f97316",
+      isDefault: false,
+      models: claudeEntry.models,
+    });
+    const map = new Map<string, ProviderInstanceEntry>([
+      [claudeEntry.instanceId, claudeEntry],
+      [claudeWork.instanceId, claudeWork],
+    ]);
+
+    expect(
+      resolveSidebarThreadProviders({
+        modelSelection: {
+          instanceId: claudeWork.instanceId,
+          model: "claude-opus-4-6",
+        },
+        session: null,
+        providerEntryByInstanceId: map,
+      }),
+    ).toEqual([
+      {
+        instanceId: "claude_work",
+        driverKind: "claudeAgent",
+        displayName: "Claude Work",
+        accentColor: "#f97316",
+        showInstanceBadge: true,
+        tooltipLabel: "Opus 4.6 · Claude Work",
+      },
+    ]);
+  });
+
+  it("falls back to the built-in driver slug when provider metadata is not loaded", () => {
+    expect(
+      resolveSidebarThreadProviders({
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("codex"),
+          model: "gpt-5.4",
+        },
+        session: null,
+        providerEntryByInstanceId: new Map(),
+      }),
+    ).toEqual([
+      {
+        instanceId: "codex",
+        driverKind: "codex",
+        displayName: "codex",
+        accentColor: undefined,
+        showInstanceBadge: false,
+        tooltipLabel: "gpt-5.4",
+      },
+    ]);
+  });
 });

@@ -15,10 +15,18 @@ export function MaterialProjectPicker(props: {
   readonly selectedProjectKey: string | null;
   readonly onProjectChange: (projectKey: string | null) => void;
 }) {
-  const { scale, smallIconSize } = useAndroidControlSizing();
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
+  const { scale, iconSize, smallIconSize } = useAndroidControlSizing();
+  const projectsByActionId = useMemo(
+    () =>
+      new Map<string, HomeListFilterMenuProject>(
+        props.projects.map((project) => [`project:${project.key}`, project] as const),
+      ),
+    [props.projects],
   );
+  const selectedProject =
+    props.selectedProjectKey === null
+      ? undefined
+      : projectsByActionId.get(`project:${props.selectedProjectKey}`);
   const label = selectedProject?.label ?? "All projects";
   const actions = useMemo<MenuAction[]>(
     () => [
@@ -45,21 +53,17 @@ export function MaterialProjectPicker(props: {
           props.onProjectChange(null);
           return;
         }
-        const project = props.projects.find(
-          (candidate) => nativeEvent.event === `project:${candidate.key}`,
-        );
+        const project = projectsByActionId.get(nativeEvent.event);
         if (project) props.onProjectChange(project.key);
       }}
       renderLeadingAction={(action) => {
-        const project = props.projects.find(
-          (candidate) => action.id === `project:${candidate.key}`,
-        );
+        const project = action.id === undefined ? undefined : projectsByActionId.get(action.id);
         return project?.environmentId ? (
           <ProjectFavicon
             environmentId={project.environmentId}
             faviconPath={project.faviconPath}
             projectTitle={project.label}
-            size={20}
+            size={iconSize}
             workspaceRoot={project.workspaceRoot}
           />
         ) : null;

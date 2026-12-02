@@ -293,6 +293,36 @@ function makeThread(
 }
 
 describe("buildThreadFeed", () => {
+  it("interleaves work with messages by instant and preserves input order for ties", () => {
+    const sameInstant = "2026-04-01T01:00:00.000Z";
+    const message = (id: string, createdAt: string) => ({
+      id: MessageId.make(id),
+      role: "user" as const,
+      text: id,
+      turnId: null,
+      streaming: false,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const feed = buildThreadFeed({
+      messages: [
+        message("later", "2026-04-01T01:00:01.000Z"),
+        message("first", "2026-04-01T06:30:00.000+05:30"),
+        message("second", sameInstant),
+      ],
+      activities: [
+        makeActivity({
+          id: EventId.make("tool"),
+          kind: "tool.completed",
+          summary: "Read files",
+          createdAt: sameInstant,
+          payload: { itemType: "file_read", status: "completed" },
+        }),
+      ],
+    });
+    expect(feed.map((entry) => entry.id)).toEqual(["first", "second", "tool", "later"]);
+  });
+
   it("reuses unchanged feed and presentation rows during an assistant text update", () => {
     const completedTurnId = TurnId.make("completed-turn");
     const activeTurnId = TurnId.make("active-turn");

@@ -25,6 +25,28 @@ describe("mobile database legacy cache migration", () => {
     ),
   );
 
+  it.effect(
+    "opens an initialized database without acquiring an exclusive migration transaction",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const withExclusiveTransactionAsync = vi.fn();
+          openDatabaseAsync.mockResolvedValueOnce({
+            execAsync: vi.fn().mockResolvedValue(undefined),
+            getFirstAsync: vi
+              .fn()
+              .mockResolvedValueOnce({ user_version: 1 })
+              .mockResolvedValueOnce(null),
+            withExclusiveTransactionAsync,
+            closeAsync: vi.fn().mockResolvedValue(undefined),
+          });
+          const database = yield* make;
+          yield* database.loadPreferencesJson;
+          expect(withExclusiveTransactionAsync).not.toHaveBeenCalled();
+        }),
+      ),
+  );
+
   it("maps legacy thread records to their SQLite identity", () => {
     const payload = JSON.stringify({
       schemaVersion: 2,

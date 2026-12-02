@@ -99,14 +99,19 @@ export function HomeRouteScreen() {
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const [selectedProjectKey, setSelectedProjectKey] = useState<string | null>(null);
   const deferredSelectedProjectKey = useDeferredValue(selectedProjectKey);
+  const projectScopes = useMemo(
+    () =>
+      buildHomeProjectScopes({
+        projects,
+        environmentId: selectedEnvironmentId,
+        projectGroupingMode: listOptions.projectGroupingMode,
+      }),
+    [projects, selectedEnvironmentId, listOptions.projectGroupingMode],
+  );
   const projectFilterOptions = useMemo(
     () =>
       sortHomeProjectScopes({
-        scopes: buildHomeProjectScopes({
-          projects,
-          environmentId: selectedEnvironmentId,
-          projectGroupingMode: listOptions.projectGroupingMode,
-        }),
+        scopes: projectScopes,
         threads,
         pendingTasks,
         projectSortOrder: listOptions.projectSortOrder,
@@ -117,14 +122,7 @@ export function HomeRouteScreen() {
         label: scope.title,
         workspaceRoot: scope.representative.workspaceRoot,
       })),
-    [
-      listOptions.projectGroupingMode,
-      listOptions.projectSortOrder,
-      pendingTasks,
-      projects,
-      selectedEnvironmentId,
-      threads,
-    ],
+    [projectScopes, threads, pendingTasks, listOptions.projectSortOrder],
   );
   useEffect(() => {
     if (homeMode === "chats") {
@@ -374,9 +372,8 @@ export function HomeRouteScreen() {
           }}
           onStartNewTask={startNewItem}
           pendingTasks={pendingTasks}
-          projectGroupingMode={listOptions.projectGroupingMode}
+          projectScopes={projectScopes}
           projects={projects}
-          projectSortOrder={listOptions.projectSortOrder}
           savedConnectionsById={savedConnectionsById}
           searchQuery={deferredSearchQuery}
           selectedEnvironmentId={selectedEnvironmentId}

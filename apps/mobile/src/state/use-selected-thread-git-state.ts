@@ -7,11 +7,12 @@ import { useEnvironmentQuery } from "./query";
 import { sourceControlEnvironment } from "./sourceControl";
 import { useVcsActionState } from "./use-vcs-action-state";
 import { useThreadSelection } from "./use-thread-selection";
-import { useSelectedThreadWorktree } from "./use-selected-thread-worktree";
+import { selectedThreadWorktree } from "./use-selected-thread-worktree";
 
 export function useSelectedThreadGitState() {
-  const { selectedThread, selectedThreadProject } = useThreadSelection();
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const selection = useThreadSelection();
+  const { selectedThread, selectedThreadProject } = selection;
+  const { selectedThreadCwd } = selectedThreadWorktree(selection);
 
   const selectedThreadGitTarget = useMemo(
     () => ({

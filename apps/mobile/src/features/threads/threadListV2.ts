@@ -540,9 +540,11 @@ export function buildThreadListV2Items(input: {
           }),
         );
   const query = input.searchQuery.trim().toLocaleLowerCase();
-  const projectKeys = input.projectRefs
-    ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
-    : null;
+  const singleProject = input.projectRefs?.length === 1 ? input.projectRefs[0] : undefined;
+  const projectKeys =
+    !singleProject && input.projectRefs
+      ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
+      : null;
 
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
@@ -552,6 +554,12 @@ export function buildThreadListV2Items(input: {
   for (const thread of input.threads) {
     // Callers pass live shells. The server stamps settledOverride for the tail.
     if (input.environmentId !== null && thread.environmentId !== input.environmentId) continue;
+    if (
+      singleProject &&
+      (thread.projectId !== singleProject.projectId ||
+        thread.environmentId !== singleProject.environmentId)
+    )
+      continue;
     if (projectKeys !== null && !projectKeys.has(`${thread.environmentId}:${thread.projectId}`)) {
       continue;
     }
@@ -596,31 +604,38 @@ export function buildThreadListV2Items(input: {
   }
 
   const orderedActive = applyPendingThreadOrder(sortThreadsForListV2(active), "active", pending);
-  const orderedSnoozed = [...snoozed].sort(
-    (left, right) =>
-      parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
-  );
-  const selectedThreadKey = input.selectedThreadKey ?? null;
+  const selectedThreadKey = input.selectedThreadKey;
+  const isSelected = (thread: EnvironmentThreadShell) =>
+    `${thread.environmentId}:${thread.id}` === selectedThreadKey;
   const visibleSnoozed =
     input.snoozedShelfExpanded === true
-      ? orderedSnoozed
-      : orderedSnoozed.filter(
-          (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
-        );
-  const orderedSettled = sortSettledThreads(settled);
+      ? snoozed.sort(
+          (left, right) =>
+            parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
+        )
+      : selectedThreadKey == null
+        ? []
+        : snoozed.filter(isSelected);
+
   const settledLimit = input.settledLimit ?? Number.POSITIVE_INFINITY;
+  const selectedSettled = selectedThreadKey == null ? undefined : settled.find(isSelected);
+  // Collapsed shelves with no selection need only the count. A selected row
+  // outside the first page still counts as visible for pagination.
+  const orderedSettled =
+    input.settledShelfExpanded !== false || selectedSettled !== undefined
+      ? sortSettledThreads(settled)
+      : settled;
   const pagedSettled =
     orderedSettled.length > settledLimit ? orderedSettled.slice(0, settledLimit) : orderedSettled;
-  const selectedSettled = orderedSettled
-    .slice(pagedSettled.length)
-    .find((thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey);
-  if (selectedSettled !== undefined) pagedSettled.push(selectedSettled);
+  if (selectedSettled !== undefined && !pagedSettled.includes(selectedSettled)) {
+    pagedSettled.push(selectedSettled);
+  }
   const visibleSettled =
     input.settledShelfExpanded !== false
       ? pagedSettled
-      : pagedSettled.filter(
-          (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
-        );
+      : selectedSettled === undefined
+        ? []
+        : [selectedSettled];
 
   const items: ThreadListV2Item[] = [];
   for (const thread of applyPendingThreadOrder(
@@ -645,7 +660,7 @@ export function buildThreadListV2Items(input: {
       isLast: false,
     });
   }
-  const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
+  const snoozedShelfHeaderIndex = snoozed.length > 0 ? items.length : null;
   for (const thread of visibleSnoozed) {
     items.push({
       thread,
@@ -672,7 +687,7 @@ export function buildThreadListV2Items(input: {
   return {
     items,
     hiddenSettledCount: orderedSettled.length - pagedSettled.length,
-    snoozedCount: orderedSnoozed.length,
+    snoozedCount: snoozed.length,
     snoozedShelfHeaderIndex,
     settledCount: orderedSettled.length,
     settledShelfHeaderIndex,

@@ -132,7 +132,7 @@ export function computeThreadMoveAvailability(input: {
 }): Map<string, ThreadMoveAvailability> {
   const result = new Map<string, ThreadMoveAvailability>();
   // A reorder in flight locks the whole list until its receipt lands.
-  if (input.pendingOrder != null) return result;
+  if (input.pendingOrder != null || input.ordered.length === 0) return result;
   const rows = input.ordered;
   const orderedIds = rows.map(rowId);
   const indexById = new Map(orderedIds.map((id, index) => [id, index] as const));

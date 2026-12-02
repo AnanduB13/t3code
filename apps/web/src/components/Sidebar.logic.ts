@@ -7,8 +7,14 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import type { ContextMenuItem, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  type ContextMenuItem,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
 import type { AsyncResult } from "effect/unstable/reactivity";
 import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import {
@@ -21,9 +27,11 @@ import {
   toSortableTimestamp,
   type ThreadSortInput,
 } from "../lib/threadSort";
+import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../providerInstances";
 import type { SidebarThreadSummary, Thread } from "../types";
 import { cn } from "../lib/utils";
 import { isLatestTurnSettled } from "../session-logic";
+import { getTriggerDisplayModelLabel } from "./chat/providerIconUtils";
 
 export function shouldNavigateAfterThreadPark(input: {
   readonly threadKey: string;
@@ -56,6 +64,97 @@ export function resolveSidebarRowAccessibility(input: {
     label: [input.title, input.statusLabel, input.projectDisplayName].filter(Boolean).join(", "),
     current: input.isActive ? "page" : undefined,
   };
+}
+
+const isProviderDriverKind = Schema.is(ProviderDriverKind);
+
+export interface SidebarThreadProviderDisplay {
+  readonly instanceId: string;
+  readonly driverKind: ProviderDriverKind;
+  readonly displayName: string;
+  readonly accentColor: string | undefined;
+  readonly showInstanceBadge: boolean;
+  readonly tooltipLabel: string;
+}
+
+/**
+ * Resolve every distinct AI provider instance associated with a thread for
+ * sidebar icons and hover details. Preserves the active session's instance
+ * first, then any distinct model-selection instance so multi-agent / switched
+ * threads surface every participating provider without duplicates.
+ */
+export function resolveSidebarThreadProviders(input: {
+  readonly modelSelection: Pick<SidebarThreadSummary["modelSelection"], "instanceId" | "model">;
+  readonly session: Pick<
+    NonNullable<SidebarThreadSummary["session"]>,
+    "providerInstanceId" | "providerName"
+  > | null;
+  readonly providerEntryByInstanceId: ReadonlyMap<string, ProviderInstanceEntry>;
+}): readonly SidebarThreadProviderDisplay[] {
+  const { modelSelection, session, providerEntryByInstanceId } = input;
+  const candidateIds: string[] = [];
+  const addCandidate = (candidate: string | null | undefined) => {
+    if (!candidate || candidateIds.includes(candidate)) return;
+    candidateIds.push(candidate);
+  };
+
+  addCandidate(session?.providerInstanceId);
+  addCandidate(modelSelection.instanceId);
+  if (!session?.providerInstanceId && session?.providerName) {
+    addCandidate(session.providerName);
+  }
+
+  const allEntries = [...providerEntryByInstanceId.values()];
+  const result: SidebarThreadProviderDisplay[] = [];
+
+  for (const instanceId of candidateIds) {
+    const providerEntry = providerEntryByInstanceId.get(instanceId) ?? null;
+    const isSessionInstance =
+      instanceId === session?.providerInstanceId ||
+      (!session?.providerInstanceId && instanceId === session?.providerName);
+    const driverKind =
+      providerEntry?.driverKind ??
+      (isProviderDriverKind(instanceId)
+        ? instanceId
+        : isSessionInstance && session?.providerName && isProviderDriverKind(session.providerName)
+          ? session.providerName
+          : null);
+    if (driverKind === null) continue;
+
+    const showInstanceBadge =
+      providerEntry !== null && shouldShowInstanceBadge(providerEntry, allEntries);
+    const displayName =
+      providerEntry?.displayName ??
+      (isSessionInstance ? session?.providerName : null) ??
+      instanceId;
+
+    const isModelSelectionInstance = instanceId === modelSelection.instanceId;
+    const selectedModel = isModelSelectionInstance
+      ? providerEntry?.models.find((model) => model.slug === modelSelection.model)
+      : undefined;
+    const modelLabel = isModelSelectionInstance
+      ? selectedModel
+        ? getTriggerDisplayModelLabel(selectedModel)
+        : modelSelection.model
+      : null;
+    const tooltipLabel =
+      modelLabel && modelLabel.length > 0
+        ? showInstanceBadge && providerEntry
+          ? `${modelLabel} · ${providerEntry.displayName}`
+          : modelLabel
+        : displayName;
+
+    result.push({
+      instanceId,
+      driverKind,
+      displayName,
+      accentColor: providerEntry?.accentColor,
+      showInstanceBadge,
+      tooltipLabel,
+    });
+  }
+
+  return result;
 }
 
 // Visible sidebar rows are prewarmed into the thread-detail cache so opening a

@@ -4,6 +4,7 @@ import type * as Stream from "effect/Stream";
 
 export type ConnectionWakeup =
   | "application-active"
+  | "application-active-resume"
   | "application-active-probe"
   | "application-active-reconnect"
   | "credentials-changed";
@@ -11,13 +12,14 @@ export type ConnectionWakeup =
 export function isApplicationActiveWakeup(reason: ConnectionWakeup): boolean {
   return (
     reason === "application-active" ||
+    reason === "application-active-resume" ||
     reason === "application-active-probe" ||
     reason === "application-active-reconnect"
   );
 }
 
 export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
-  return reason === "application-active" || reason === "application-active-probe";
+  return isApplicationActiveWakeup(reason) && reason !== "application-active-reconnect";
 }
 
 export class ConnectionWakeups extends Context.Service<

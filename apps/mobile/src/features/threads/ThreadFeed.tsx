@@ -182,7 +182,6 @@ import {
 } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { usePreparedConnection } from "../../state/session";
-import { useThreadSelection } from "../../state/use-thread-selection";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import {
@@ -373,6 +372,7 @@ function isFileAttachment(attachment: ChatAttachment): attachment is ChatFileAtt
 }
 
 function MessageAttachmentFile(props: {
+  readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId;
   readonly attachment: ChatFileAttachment;
   readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -380,7 +380,6 @@ function MessageAttachmentFile(props: {
 }) {
   const sourceIdentifier = useId();
   const navigation = useNavigation();
-  const { selectedThread } = useThreadSelection();
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     refresh: true,
     reportFailure: false,
@@ -518,7 +517,7 @@ function MessageAttachmentFile(props: {
                 })
               : navigation.navigate("ThreadAttachment", {
                   environmentId: String(props.environmentId),
-                  ...(selectedThread ? { threadId: String(selectedThread.id) } : {}),
+                  threadId: String(props.threadId),
                   attachmentId: attachment.id,
                   name: attachment.name,
                   mimeType: attachment.mimeType,
@@ -1364,6 +1363,7 @@ function renderFeedEntry(
   info: { item: PendingThreadFeedEntry; index: number },
   props: Pick<
     ThreadFeedProps,
+    | "threadId"
     | "environmentId"
     | "onUseArtifactTemplate"
     | "skills"
@@ -1612,6 +1612,7 @@ function renderFeedEntry(
                     />
                   ) : isFileAttachment(attachment) ? (
                     <MessageAttachmentFile
+                      threadId={props.threadId}
                       key={attachment.id}
                       environmentId={props.environmentId}
                       attachment={attachment}
@@ -1629,6 +1630,7 @@ function renderFeedEntry(
                 value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
               >
                 <UserMessageContent
+                  threadId={props.threadId}
                   text={renderedText}
                   environmentId={props.environmentId}
                   context={message.context}
@@ -1730,6 +1732,7 @@ function renderFeedEntry(
             />
           ) : isFileAttachment(attachment) ? (
             <MessageAttachmentFile
+              threadId={props.threadId}
               key={attachment.id}
               environmentId={props.environmentId}
               attachment={attachment}
@@ -1781,6 +1784,7 @@ function renderFeedEntry(
 }
 
 type UserMessageContentProps = {
+  readonly threadId: ThreadId;
   readonly text: string;
   readonly environmentId: EnvironmentId;
   readonly context?: OrchestrationMessageContext;
@@ -1794,7 +1798,6 @@ type UserMessageContentProps = {
 function UserMessageContent(props: UserMessageContentProps) {
   const [selected, setSelected] = useState<{ contextId: string; label: string } | null>(null);
   const navigation = useNavigation();
-  const { selectedThread } = useThreadSelection();
   const text = replaceComposerContextReferences(props.text, (ref) => {
     const available = props.context?.records.some((record) => record.contextId === ref.contextId);
     return `[${ref.label}${available ? "" : " (unavailable)"}](t3-context://v1/${ref.kind}/${ref.contextId})`;
@@ -1814,7 +1817,7 @@ function UserMessageContent(props: UserMessageContentProps) {
     if (document) {
       navigation.navigate("ThreadAttachment", {
         environmentId: String(props.environmentId),
-        ...(selectedThread ? { threadId: String(selectedThread.id) } : {}),
+        threadId: String(props.threadId),
         attachmentId: document.attachmentId,
         name: document.name,
         mimeType: document.mimeType,
@@ -2764,6 +2767,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       >
         <ThreadMediaVisibility>
           {renderFeedEntry(info, {
+            threadId: props.threadId,
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
             onEditPendingMessage: props.onEditPendingMessage,

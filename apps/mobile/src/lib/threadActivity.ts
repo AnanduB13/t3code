@@ -235,13 +235,14 @@ export type ThreadFeedLatestTurn = Pick<
 type ThreadFeedActivityGroup = Extract<ThreadFeedEntry, { readonly type: "activity-group" }>;
 
 // These keys are immutable inputs. Weak caches release old histories with their source data.
+type TimedEntry<E extends RawThreadFeedEntry> = { readonly entry: E; readonly timestamp: number };
 const activityEntriesCache = new WeakMap<
   ReadonlyArray<OrchestrationThreadActivity>,
-  ReadonlyArray<Extract<RawThreadFeedEntry, { readonly type: "activity" }>>
+  ReadonlyArray<TimedEntry<Extract<RawThreadFeedEntry, { readonly type: "activity" }>>>
 >();
 const messageEntriesCache = new WeakMap<
   OrchestrationThread["messages"][number],
-  Extract<RawThreadFeedEntry, { readonly type: "message" }>
+  TimedEntry<Extract<RawThreadFeedEntry, { readonly type: "message" }>>
 >();
 const activityGroupsCache = new WeakMap<ThreadFeedActivity, ThreadFeedActivityGroup>();
 const presentedActivityGroupsCache = new WeakMap<
@@ -1543,7 +1544,9 @@ function isEmptyMessage(entry: RawThreadFeedEntry): boolean {
   return !hasText && !hasAttachments;
 }
 
-function groupAdjacentActivities(entries: ReadonlyArray<RawThreadFeedEntry>): ThreadFeedEntry[] {
+function groupAdjacentActivities(
+  entries: ReadonlyArray<TimedEntry<RawThreadFeedEntry>>,
+): ThreadFeedEntry[] {
   const grouped: ThreadFeedEntry[] = [];
   let firstActivityEntry: Extract<RawThreadFeedEntry, { readonly type: "activity" }> | null = null;
   let openGroupActivities: ThreadFeedActivity[] = [];
@@ -1571,7 +1574,7 @@ function groupAdjacentActivities(entries: ReadonlyArray<RawThreadFeedEntry>): Th
     openGroupActivities = [];
   };
 
-  for (const entry of entries) {
+  for (const { entry } of entries) {
     // Skip empty messages so they don't break activity grouping.
     if (isEmptyMessage(entry)) {
       continue;
@@ -2417,42 +2420,43 @@ export function buildThreadFeed(
     : loadedMessages;
   const oldestLoadedMessageCreatedAt =
     options?.loadedMessages !== undefined ? (loadedMessages[0]?.createdAt ?? null) : null;
-  const activityEntries = getThreadFeedActivityEntries(thread.activities).filter(
-    (entry) =>
-      oldestLoadedMessageCreatedAt === null || entry.createdAt >= oldestLoadedMessageCreatedAt,
-  );
+  const activityEntries = getThreadFeedActivityEntries(thread.activities);
+  const visibleActivities =
+    oldestLoadedMessageCreatedAt === null
+      ? activityEntries
+      : activityEntries.filter(({ entry }) => entry.createdAt >= oldestLoadedMessageCreatedAt);
   const foldedAnswerMessageIds = new Set(
-    activityEntries.flatMap((entry) =>
+    visibleActivities.flatMap(({ entry }) =>
       entry.activity.workEntry.questionAnswer
         ? [`async-answer:${entry.activity.workEntry.questionAnswer.requestId}`]
         : [],
     ),
   );
-  const entries = Arr.sortWith(
-    [
-      ...messages
-        .filter((message) => message.role !== "user" || !foldedAnswerMessageIds.has(message.id))
-        .map((message) => {
-          let entry = messageEntriesCache.get(message);
-          if (!entry) {
-            entry = { type: "message", id: message.id, createdAt: message.createdAt, message };
-            messageEntriesCache.set(message, entry);
-          }
-          return entry;
-        }),
-      ...activityEntries,
-    ],
-    (s) => new Date(s.createdAt),
-    Order.Date,
-  );
-
+  const entries: Array<TimedEntry<RawThreadFeedEntry>> = [];
+  for (const message of messages) {
+    if (message.role === "user" && foldedAnswerMessageIds.has(message.id)) continue;
+    let entry = messageEntriesCache.get(message);
+    if (!entry) {
+      entry = {
+        timestamp: Date.parse(message.createdAt),
+        entry: { type: "message", id: message.id, createdAt: message.createdAt, message },
+      };
+      messageEntriesCache.set(message, entry);
+    }
+    entries.push(entry);
+  }
+  for (const activity of visibleActivities) entries.push(activity);
+  entries.sort((left, right) => Order.Number(left.timestamp, right.timestamp));
   return groupAdjacentActivities(entries);
 }
 
 function getThreadFeedActivityEntries(activities: ReadonlyArray<OrchestrationThreadActivity>) {
   const cached = activityEntriesCache.get(activities);
   if (cached) return cached;
-  const entries = deriveWorkLogEntries(activities).map(toThreadFeedActivityEntry);
+  const entries = deriveWorkLogEntries(activities).map((activity) => ({
+    entry: toThreadFeedActivityEntry(activity),
+    timestamp: Date.parse(activity.createdAt),
+  }));
   activityEntriesCache.set(activities, entries);
   return entries;
 }
