@@ -27,7 +27,7 @@ import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triag
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
 
-import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
+import { useProjects, useServerConfigs } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
@@ -82,11 +82,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { type VcsRef } from "@t3tools/client-runtime/state/vcs";
-import {
-  buildHomeProjectScopes,
-  sortHomeProjectScopes,
-  type HomeProjectScope,
-} from "../home/homeThreadList";
+import { buildHomeProjectScopes, type HomeProjectScope } from "../home/homeThreadList";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   resolveNewTaskDraftWorkspace,
@@ -234,23 +230,17 @@ export function NewTaskFlowProvider(
 ) {
   const projects = useProjects();
   const messages = useMessages();
-  const threads = useThreadShells();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const groupingSettings = useMobileProjectGroupingSettings();
 
-  const projectScopes = sortHomeProjectScopes({
-    scopes: buildHomeProjectScopes(
-      {
-        projects,
-        environmentId: null,
-        projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
-      },
-      messages,
-    ),
-    threads,
-    pendingTasks: [],
-    projectSortOrder: "updated_at",
-  });
+  const projectScopes = buildHomeProjectScopes(
+    {
+      projects,
+      environmentId: null,
+      projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
+    },
+    messages,
+  );
 
   const flowKey = props.flowKey ?? INACTIVE_FLOW_KEY;
   const storedFlowState = useAtomValue(newTaskFlowStateAtom(flowKey));

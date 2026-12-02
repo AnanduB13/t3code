@@ -7,6 +7,7 @@ import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePrefere
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AdaptiveWorkspaceContext,
+  HomeModeContext,
   WorkspacePaneStateContext,
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -973,8 +974,8 @@ function AdaptiveWorkspaceLayoutContent(
     setHomeMode,
   });
   const contextValue = useMemo(
-    () => ({ ...actions, layout, nativeInspectorWidth, workspacePageWidth, homeMode }),
-    [actions, layout, nativeInspectorWidth, workspacePageWidth, homeMode],
+    () => ({ ...actions, layout, nativeInspectorWidth, workspacePageWidth }),
+    [actions, layout, nativeInspectorWidth, workspacePageWidth],
   );
   const sidebarToggleable = layout.usesSplitView && !primarySidebarPinned && !workspacePage;
   const paneState = useMemo(
@@ -1001,20 +1002,22 @@ function AdaptiveWorkspaceLayoutContent(
         projectGroupingMode={projectGroupingMode}
         savedFilters={props.savedThreadListFilters}
       >
-        <AdaptiveWorkspaceContext value={contextValue}>
-          <WorkspacePaneStateContext value={paneState}>
-            <NativeWorkspaceInspectorContext
-              value={{
-                // Without a column the sheet shows it; the hidden native column must not mount it too.
-                content: fileInspector.supported ? workspaceInspector?.content : undefined,
-                visible: inspectorColumnTargetWidth > 0,
-              }}
-            >
-              {props.children}
-              {inspectorSheet}
-            </NativeWorkspaceInspectorContext>
-          </WorkspacePaneStateContext>
-        </AdaptiveWorkspaceContext>
+        <HomeModeContext value={homeMode}>
+          <AdaptiveWorkspaceContext value={contextValue}>
+            <WorkspacePaneStateContext value={paneState}>
+              <NativeWorkspaceInspectorContext
+                value={{
+                  // Without a column the sheet shows it; the hidden native column must not mount it too.
+                  content: fileInspector.supported ? workspaceInspector?.content : undefined,
+                  visible: inspectorColumnTargetWidth > 0,
+                }}
+              >
+                {props.children}
+                {inspectorSheet}
+              </NativeWorkspaceInspectorContext>
+            </WorkspacePaneStateContext>
+          </AdaptiveWorkspaceContext>
+        </HomeModeContext>
       </HomeListOptionsProvider>
     );
   }
@@ -1197,19 +1200,21 @@ function AdaptiveWorkspaceLayoutContent(
       projectGroupingMode={projectGroupingMode}
       savedFilters={props.savedThreadListFilters}
     >
-      <AdaptiveWorkspaceContext value={contextValue}>
-        <WorkspacePaneStateContext value={paneState}>
-          <WindowHingeContext value={windowHinge}>
-            {usesPresentationHost ? (
-              <WorkspaceColumnsRendererContext value={renderColumns}>
-                {props.children}
-              </WorkspaceColumnsRendererContext>
-            ) : (
-              renderColumns(props.children)
-            )}
-          </WindowHingeContext>
-        </WorkspacePaneStateContext>
-      </AdaptiveWorkspaceContext>
+      <HomeModeContext value={homeMode}>
+        <AdaptiveWorkspaceContext value={contextValue}>
+          <WorkspacePaneStateContext value={paneState}>
+            <WindowHingeContext value={windowHinge}>
+              {usesPresentationHost ? (
+                <WorkspaceColumnsRendererContext value={renderColumns}>
+                  {props.children}
+                </WorkspaceColumnsRendererContext>
+              ) : (
+                renderColumns(props.children)
+              )}
+            </WindowHingeContext>
+          </WorkspacePaneStateContext>
+        </AdaptiveWorkspaceContext>
+      </HomeModeContext>
     </HomeListOptionsProvider>
   );
 }

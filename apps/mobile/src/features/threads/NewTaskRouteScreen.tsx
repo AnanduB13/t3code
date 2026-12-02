@@ -18,6 +18,8 @@ import { isGeneralChatsProjectId } from "@t3tools/client-runtime/general-chats";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import { LegendList } from "@legendapp/list/react-native";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
@@ -26,7 +28,8 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import { useProjects, useServerConfigs } from "../../state/entities";
+import { sortHomeProjectScopes } from "../home/homeThreadList";
+import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import type { WorkspaceState } from "../../state/workspaceModel";
@@ -194,7 +197,14 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const screenTitle = incomingShare ? gt("Start a task") : gt("Choose project");
   const projectEmptyState = deriveProjectEmptyState(catalogState, m);
   const serverConfigs = useServerConfigs();
-  const listScopes = pickableProjectGroups(projectScopes).filter(
+  const threads = useThreadShells();
+  const sortedScopes = sortHomeProjectScopes({
+    scopes: projectScopes,
+    threads,
+    pendingTasks: [],
+    projectSortOrder: "updated_at",
+  });
+  const listScopes = pickableProjectGroups(sortedScopes).filter(
     (scope) =>
       !scope.projects.every(
         (project) =>
@@ -320,15 +330,117 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     });
   }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
 
+  const header = (
+    <NewTaskHeader
+      title={screenTitle}
+      subtitle={incomingShareSubtitle}
+      canAddProject={catalogState.hasReadyEnvironment}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+    />
+  );
+  const androidChatsRow =
+    Platform.OS === "android" && canStartChat && listScopes.length > 0 ? (
+      <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
+        <NavigationRow
+          className="bg-grouped-card"
+          title={gt("Chats")}
+          subtitle={gt("Start a chat without a project")}
+          disabled={!canStartChat}
+          onPress={startGeneralChat}
+          leading={
+            <SymbolView
+              name="text.bubble"
+              size={22}
+              tintColorClassName="accent-icon-muted"
+              type="monochrome"
+            />
+          }
+        />
+      </View>
+    ) : null;
+  if (Platform.OS === "android" && visibleScopes.length > 0) {
+    return (
+      <View collapsable={false} className="flex-1 bg-sheet">
+        {header}
+        <ScreenContent>
+          <LegendList
+            renderScrollComponent={NativeScrollView}
+            estimatedItemSize={72}
+            extraData={[
+              chooseProject,
+              selectedEnvironmentId,
+              connectedEnvironmentIds,
+              gt,
+              reservedDestinationProject,
+              visibleScopes.length,
+            ]}
+            data={visibleScopes}
+            keyExtractor={(scope) => scope.key}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              width: "100%",
+              maxWidth: 720,
+              alignSelf: "center",
+              padding: 16,
+              paddingBottom: Math.max(insets.bottom, 18) + 18,
+            }}
+            ListHeaderComponent={
+              androidChatsRow ? <View className="mb-2">{androidChatsRow}</View> : undefined
+            }
+            renderItem={({ item: scope, index }) => {
+              const selectionTarget = getProjectScopeSelectionTarget(
+                scope,
+                selectedEnvironmentId,
+                connectedEnvironmentIds,
+              );
+              const hasMultipleProjects = scope.projects.length > 1;
+              return (
+                <View
+                  className={cn(
+                    "overflow-hidden bg-grouped-card",
+                    index === 0 && "rounded-t-[28px]",
+                    index === visibleScopes.length - 1 && "rounded-b-[28px]",
+                  )}
+                >
+                  <NavigationRow
+                    className="bg-grouped-card"
+                    title={scope.title}
+                    subtitle={
+                      hasMultipleProjects
+                        ? gt("{count, plural, other {{count} workspaces}}", {
+                            count: scope.projects.length,
+                          })
+                        : selectionTarget.workspaceRoot
+                    }
+                    subtitleNumberOfLines={1}
+                    subtitleEllipsizeMode="middle"
+                    disabled={reservedDestinationProject !== null}
+                    onPress={() => chooseProject(selectionTarget)}
+                    leading={
+                      <ProjectFavicon
+                        environmentId={scope.representative.environmentId}
+                        faviconPath={scope.representative.faviconPath}
+                        projectIcon={scope.representative.projectIcon}
+                        size={24}
+                        projectTitle={scope.representative.title}
+                        workspaceRoot={scope.representative.workspaceRoot}
+                      />
+                    }
+                  />
+                </View>
+              );
+            }}
+          />
+        </ScreenContent>
+      </View>
+    );
+  }
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <NewTaskHeader
-        title={screenTitle}
-        subtitle={incomingShareSubtitle}
-        canAddProject={catalogState.hasReadyEnvironment}
-        searchText={searchText}
-        onSearchTextChange={setSearchText}
-      />
+      {header}
 
       <ScreenContent>
         <ScrollView
@@ -349,23 +461,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         >
           {canStartChat && listScopes.length > 0 ? (
             Platform.OS === "android" ? (
-              <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
-                <NavigationRow
-                  className="bg-grouped-card"
-                  title={gt("Chats")}
-                  subtitle={gt("Start a chat without a project")}
-                  disabled={!canStartChat}
-                  onPress={startGeneralChat}
-                  leading={
-                    <SymbolView
-                      name="text.bubble"
-                      size={22}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  }
-                />
-              </View>
+              androidChatsRow
             ) : (
               <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
                 <Pressable
@@ -502,36 +598,6 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   selectedEnvironmentId,
                   connectedEnvironmentIds,
                 );
-                if (Platform.OS === "android") {
-                  return (
-                    <NavigationRow
-                      className="bg-grouped-card"
-                      key={scope.key}
-                      title={scope.title}
-                      subtitle={
-                        hasMultipleProjects
-                          ? gt("{count, plural, other {{count} workspaces}}", {
-                              count: scope.projects.length,
-                            })
-                          : selectionTarget.workspaceRoot
-                      }
-                      subtitleNumberOfLines={1}
-                      subtitleEllipsizeMode="middle"
-                      disabled={reservedDestinationProject !== null}
-                      onPress={() => chooseProject(selectionTarget)}
-                      leading={
-                        <ProjectFavicon
-                          environmentId={scope.representative.environmentId}
-                          faviconPath={scope.representative.faviconPath}
-                          projectIcon={scope.representative.projectIcon}
-                          size={24}
-                          projectTitle={scope.representative.title}
-                          workspaceRoot={scope.representative.workspaceRoot}
-                        />
-                      }
-                    />
-                  );
-                }
                 return (
                   <View
                     key={scope.key}

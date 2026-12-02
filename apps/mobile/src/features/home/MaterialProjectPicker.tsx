@@ -18,9 +18,14 @@ export function MaterialProjectPicker(props: {
 }) {
   const gt = useGT();
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
+  const projectByAction = useMemo(
+    () => new Map(props.projects.map((project) => [`project:${project.key}`, project])),
+    [props.projects],
   );
+  const selectedProject =
+    props.selectedProjectKey === null
+      ? undefined
+      : projectByAction.get(`project:${props.selectedProjectKey}`);
   const label = selectedProject?.label ?? gt("All projects");
   const actions = useMemo<MenuAction[]>(
     () => [
@@ -47,15 +52,11 @@ export function MaterialProjectPicker(props: {
           props.onProjectChange(null);
           return;
         }
-        const project = props.projects.find(
-          (candidate) => nativeEvent.event === `project:${candidate.key}`,
-        );
+        const project = projectByAction.get(nativeEvent.event);
         if (project) props.onProjectChange(project.key);
       }}
       renderLeadingAction={(action) => {
-        const project = props.projects.find(
-          (candidate) => action.id === `project:${candidate.key}`,
-        );
+        const project = action.id === undefined ? undefined : projectByAction.get(action.id);
         return project?.environmentId ? (
           <ProjectFavicon
             environmentId={project.environmentId}

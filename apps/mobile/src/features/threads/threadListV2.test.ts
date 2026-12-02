@@ -29,6 +29,7 @@ import {
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { m } from "../../i18n/messages";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -40,6 +41,7 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2SwipeActions,
   resolveThreadListV2SnoozePresets,
+  createThreadListSnoozeMenu,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2WokeAt,
@@ -93,6 +95,22 @@ describe("resolveThreadListV2SnoozeMenuSelection", () => {
 });
 
 describe("resolveThreadListV2SnoozePresets", () => {
+  it("shares menu labels across rows using the same presets and minute", () => {
+    const menus = createThreadListSnoozeMenu(m);
+    const input = {
+      secondary: "snooze",
+      now: NOW,
+      presets: [{ kind: "after", minutes: 60 }],
+    } as const;
+    const first = menus(input);
+    expect(menus(input)).toBe(first);
+    expect(menus({ ...input, presets: [] })).toEqual([]);
+    expect(menus({ ...input, secondary: null })).toEqual([]);
+    expect(menus({ ...input, now: "2026-06-02T00:01:00.000Z" })[0]?.snoozedUntil).toBe(
+      "2026-06-02T01:01:00.000Z",
+    );
+  });
+
   it("reads preset times from the list minute, not the clock at first render", () => {
     using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
     vi.useFakeTimers({ now: new Date(2026, 4, 8, 10) });

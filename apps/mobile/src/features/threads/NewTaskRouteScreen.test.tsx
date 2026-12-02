@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act } from "react";
+import { act, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -43,6 +43,22 @@ const harness = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("../../native/NativeScrollViewMarker", () => ({ NativeScrollView: () => null }));
+vi.mock("@legendapp/list/react-native", () => ({
+  LegendList: <Item,>(props: {
+    data: readonly Item[];
+    ListHeaderComponent?: ReactNode;
+    keyExtractor: (item: Item) => string;
+    renderItem: (info: { item: Item; index: number }) => ReactNode;
+  }) => (
+    <>
+      {props.ListHeaderComponent}
+      {props.data.map((item, index) => (
+        <Fragment key={props.keyExtractor(item)}>{props.renderItem({ item, index })}</Fragment>
+      ))}
+    </>
+  ),
+}));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -96,6 +112,7 @@ vi.mock("../../components/ProjectFavicon", () => ({ ProjectFavicon: () => null }
 vi.mock("../connection/environmentStatusText", () => ({ runtimeConnectionErrorText: () => null }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [regular, scratch],
+  useThreadShells: () => [],
   useServerConfigs: () => new Map([[environmentId, { scratchWorkspaceRoot: "/scratch" }]]),
 }));
 vi.mock("./useStartGeneralChat", () => ({ useStartGeneralChat: () => harness.startGeneralChat }));
@@ -146,4 +163,6 @@ it("offers standalone chats in place of No project", () => {
   act(() => row("Chats")!.click());
 
   expect(harness.startGeneralChat).toHaveBeenCalledTimes(1);
+  act(() => row("app")!.click());
+  expect(harness.setProject).toHaveBeenCalledWith(regular);
 });

@@ -161,7 +161,7 @@ export function isListedSettledThread(
 export function unloadedOlderSettledCount(input: {
   readonly olderSettled: (environmentId: EnvironmentId) => OlderSettled | null;
   readonly scopes: ReadonlyArray<OlderSettledScope>;
-  /** Every row the client holds in scope, in any section. */
+  /** Local rows in any section. Rows outside the scopes are ignored. */
   readonly threads: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly source: OlderSettledRow;
@@ -176,10 +176,11 @@ export function unloadedOlderSettledCount(input: {
     } else {
       for (const projectId of scope.projectIds) unloaded += older.counts.get(projectId) ?? 0;
     }
+    const projectIds = scope.projectIds === null ? null : new Set(scope.projectIds);
     for (const thread of input.threads) {
       if (
         thread.environmentId === scope.environmentId &&
-        (scope.projectIds === null || scope.projectIds.includes(thread.source.projectId)) &&
+        (projectIds === null || projectIds.has(thread.source.projectId)) &&
         isOlderSettledThreadShell(thread.source, older.beforeMs)
       ) {
         unloaded -= 1;

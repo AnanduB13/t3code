@@ -393,6 +393,23 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
+  it.effect("tries once on a long mobile resume while the network still reports offline", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ networkStatus: "offline" });
+      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "offline" && state.attempt === 1,
+      );
+      yield* harness.wake("application-active-long");
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
+    }),
+  );
+
   it.effect("explicit retry connects while the network still reports offline", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({

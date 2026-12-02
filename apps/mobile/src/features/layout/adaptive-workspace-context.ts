@@ -48,7 +48,6 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
   readonly nativeInspectorWidth: number;
   /** Android split: the width a workspace page (Usage) opens at; null without columns. */
   readonly workspacePageWidth?: number | null;
-  readonly homeMode: MobileHomeMode;
 }
 
 /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
@@ -79,6 +78,12 @@ const compactFileInspector = deriveFileInspectorPaneLayout({
   layout: compactLayout,
   viewportWidth: 0,
 });
+export const HomeModeContext = createContext<MobileHomeMode>("projects");
+
+export function useHomeMode() {
+  return use(HomeModeContext);
+}
+
 export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutValue>({
   layout: compactLayout,
   startNewTask: () => undefined,
@@ -93,7 +98,6 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
   setAuxiliaryPaneWidth: () => undefined,
   nativeInspectorWidth: 0,
   setNativeInspectorWidth: () => undefined,
-  homeMode: "projects",
   setHomeMode: () => undefined,
 });
 export const WorkspacePaneStateContext = createContext<WorkspacePaneStateValue>({

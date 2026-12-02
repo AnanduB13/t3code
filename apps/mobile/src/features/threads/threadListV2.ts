@@ -99,6 +99,27 @@ export function resolveThreadListV2SnoozePresets(
     : [];
 }
 
+/** Rows in the same environment share the same localized snooze menu for the list minute. */
+export function createThreadListSnoozeMenu(resolve: MessageResolver) {
+  const defaults: ReadonlyArray<SnoozePresetSetting> = [];
+  const cache = new WeakMap<
+    ReadonlyArray<SnoozePresetSetting>,
+    {
+      now: string;
+      menu: ReadonlyArray<SnoozePreset>;
+    }
+  >();
+  return (input: Parameters<typeof resolveThreadListV2SnoozePresets>[0]) => {
+    if (input.secondary === null) return [];
+    const key = input.presets ?? defaults;
+    const cached = cache.get(key);
+    if (cached?.now === input.now) return cached.menu;
+    const menu = resolveThreadListV2SnoozePresets(input, resolve);
+    cache.set(key, { now: input.now, menu });
+    return menu;
+  };
+}
+
 function presetOptions(presets: ReadonlyArray<SnoozePresetSetting> | undefined) {
   return presets ? { presets } : {};
 }
