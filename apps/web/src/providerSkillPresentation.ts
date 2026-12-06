@@ -23,16 +23,16 @@ export function formatProviderSkillInstallSource(
 ): string | null {
   const normalizedPath = skill.path.replaceAll("\\", "/");
   if (normalizedPath.includes("/.codex/plugins/") || normalizedPath.includes("/.agents/plugins/")) {
-    return resolve(msg("App", { $context: "skill install source" }));
+    return resolve(msg({ context: "skill install source" })`App`);
   }
 
   const scope = skill.scope?.trim().toLowerCase();
-  if (scope === "system") return resolve(msg("System", { $context: "skill install source" }));
+  if (scope === "system") return resolve(msg({ context: "skill install source" })`System`);
   if (scope === "project" || scope === "workspace" || scope === "local") {
-    return resolve(msg("Project", { $context: "skill install source" }));
+    return resolve(msg({ context: "skill install source" })`Project`);
   }
   if (scope === "user" || scope === "personal") {
-    return resolve(msg("Personal", { $context: "skill install source" }));
+    return resolve(msg({ context: "skill install source" })`Personal`);
   }
   return scope ? titleCaseWords(scope) : null;
 }

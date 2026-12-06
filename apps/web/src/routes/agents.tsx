@@ -18,7 +18,7 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -138,7 +138,7 @@ function TaskRunView({
   );
 }
 
-const RUN_LABEL = msg("Run", { $context: "noun, one execution of a scheduled task" });
+const RUN_LABEL = msg({ context: "noun, one execution of a scheduled task" })`Run`;
 
 function runLabelFromTimestamp(value: string, resolve: MessageResolver = resolveNow): string {
   const date = new Date(value);
@@ -235,7 +235,7 @@ function HermesEnvironmentWorkspace({
   const { environment, environments } = useAgentEnvironment();
   const setEnvironmentId = useAgentsSidebarStore((state) => state.setEnvironmentId);
   const showOverview = useAgentsSidebarStore((state) => state.showOverview);
-  const deviceLabel = environment?.label ?? gt("this computer");
+  const deviceLabel = environment?.label ?? gt`this computer`;
   const deviceConnected = environment?.connection.phase === "connected";
   const storedSessionId = useAgentsSidebarStore((state) => state.selectedSessionId);
   const setSelectedId = useAgentsSidebarStore((state) => state.setSelectedSessionId);
@@ -278,7 +278,7 @@ function HermesEnvironmentWorkspace({
     error: status.error,
   });
   const connected = deviceConnected && connectionState === "connected";
-  const timezone = status.data?.timezone ?? gt("server local time");
+  const timezone = status.data?.timezone ?? gt`server local time`;
   const endpoint = status.data?.endpoint ?? "http://127.0.0.1:8642";
   const sessions = useEnvironmentQuery(
     environmentId && connected
@@ -433,8 +433,8 @@ function HermesEnvironmentWorkspace({
     }
     if (!isAtomCommandInterrupted(result)) {
       showError(
-        gt("Couldn’t save scheduled task"),
-        commandError(result, gt("The scheduler rejected the schedule.")),
+        gt`Couldn’t save scheduled task`,
+        commandError(result, gt`The scheduler rejected the schedule.`),
       );
     }
     return false;
@@ -446,9 +446,7 @@ function HermesEnvironmentWorkspace({
     if (
       action === "delete" &&
       !window.confirm(
-        gt("Delete “{name}”? Its previous result sessions will remain in history.", {
-          name: job.name,
-        }),
+        gt`Delete “${{ name: job.name }}”? Its previous result sessions will remain in history.`,
       )
     )
       return;
@@ -472,13 +470,13 @@ function HermesEnvironmentWorkspace({
     } else if (!isAtomCommandInterrupted(result)) {
       showError(
         action === "pause"
-          ? gt("Couldn’t pause scheduled task")
+          ? gt`Couldn’t pause scheduled task`
           : action === "resume"
-            ? gt("Couldn’t resume scheduled task")
+            ? gt`Couldn’t resume scheduled task`
             : action === "run"
-              ? gt("Couldn’t run scheduled task")
-              : gt("Couldn’t delete scheduled task"),
-        commandError(result, gt("The scheduler could not complete that action.")),
+              ? gt`Couldn’t run scheduled task`
+              : gt`Couldn’t delete scheduled task`,
+        commandError(result, gt`The scheduler could not complete that action.`),
       );
     }
   };
@@ -494,15 +492,15 @@ function HermesEnvironmentWorkspace({
     }
     if (!isAtomCommandInterrupted(result)) {
       showError(
-        gt("Couldn’t start a Hermes chat"),
-        commandError(result, gt("The session could not be created.")),
+        gt`Couldn’t start a Hermes chat`,
+        commandError(result, gt`The session could not be created.`),
       );
     }
   };
 
   const handleRename = async () => {
     if (!environmentId || !selectedSession) return;
-    const title = window.prompt(gt("Rename this Hermes chat"), sessionTitle(selectedSession, m));
+    const title = window.prompt(gt`Rename this Hermes chat`, sessionTitle(selectedSession, m));
     if (title === null || !title.trim()) return;
     const result = await updateSession({
       environmentId,
@@ -510,10 +508,7 @@ function HermesEnvironmentWorkspace({
     });
     if (AsyncResult.isSuccess(result)) sessions.refresh();
     else if (!isAtomCommandInterrupted(result)) {
-      showError(
-        gt("Couldn’t rename chat"),
-        commandError(result, gt("Hermes rejected the new title.")),
-      );
+      showError(gt`Couldn’t rename chat`, commandError(result, gt`Hermes rejected the new title.`));
     }
   };
 
@@ -529,8 +524,8 @@ function HermesEnvironmentWorkspace({
       sessions.refresh();
     } else if (!isAtomCommandInterrupted(result)) {
       showError(
-        gt("Couldn’t fork chat"),
-        commandError(result, gt("Hermes could not branch this conversation.")),
+        gt`Couldn’t fork chat`,
+        commandError(result, gt`Hermes could not branch this conversation.`),
       );
     }
   };
@@ -539,9 +534,7 @@ function HermesEnvironmentWorkspace({
     if (!environmentId || !selectedSession) return;
     if (
       !window.confirm(
-        gt("Delete “{name}”? This cannot be undone.", {
-          name: sessionTitle(selectedSession, m),
-        }),
+        gt`Delete “${{ name: sessionTitle(selectedSession, m) }}”? This cannot be undone.`,
       )
     )
       return;
@@ -555,8 +548,8 @@ function HermesEnvironmentWorkspace({
       sessions.refresh();
     } else if (!isAtomCommandInterrupted(result)) {
       showError(
-        gt("Couldn’t delete chat"),
-        commandError(result, gt("Hermes could not delete this conversation.")),
+        gt`Couldn’t delete chat`,
+        commandError(result, gt`Hermes could not delete this conversation.`),
       );
     }
   };
@@ -574,8 +567,8 @@ function HermesEnvironmentWorkspace({
     } else if (!isAtomCommandInterrupted(result)) {
       setDraft(message);
       showError(
-        gt("Hermes couldn’t complete the request"),
-        commandError(result, gt("The task failed.")),
+        gt`Hermes couldn’t complete the request`,
+        commandError(result, gt`The task failed.`),
       );
     }
   };
@@ -614,7 +607,7 @@ function HermesEnvironmentWorkspace({
             </Button>
           ) : null}
           <select
-            aria-label={gt("Computer for scheduled tasks and agents")}
+            aria-label={gt`Computer for scheduled tasks and agents`}
             className="h-7 min-w-0 max-w-48 rounded-md border bg-background px-2 text-sm"
             value={environmentId ?? ""}
             disabled={taskMutation !== null || sending || taskDialogOpen}
@@ -626,13 +619,13 @@ function HermesEnvironmentWorkspace({
             }}
           >
             {!environment ? (
-              <option value={environmentId ?? ""}>{gt("Choose a computer")}</option>
+              <option value={environmentId ?? ""}>{gt`Choose a computer`}</option>
             ) : null}
             {environments.map((entry) => (
               <option key={entry.environmentId} value={entry.environmentId}>
                 {entry.connection.phase === "connected"
                   ? entry.label
-                  : gt("{label} (disconnected)", { label: entry.label })}
+                  : gt`${{ label: entry.label }} (disconnected)`}
               </option>
             ))}
           </select>
@@ -779,7 +772,7 @@ function HermesEnvironmentWorkspace({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={section === "tasks" ? gt("Refresh tasks") : gt("Refresh chats")}
+                  aria-label={section === "tasks" ? gt`Refresh tasks` : gt`Refresh chats`}
                   onClick={() => {
                     sessions.refresh();
                     cronJobs.refresh();
@@ -803,13 +796,13 @@ function HermesEnvironmentWorkspace({
                       >
                         <span className="block truncate text-sm font-medium">{task.name}</span>
                         <span className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
-                          {gt(
-                            "{schedule} · {count, plural, one {{count} run} other {{count} runs}}",
+                          {gt`${{ schedule: task.job?.scheduleDisplay ?? gt`Past task` }} · ${plural(
+                            { count: task.runs.length },
                             {
-                              schedule: task.job?.scheduleDisplay ?? gt("Past task"),
-                              count: task.runs.length,
+                              one: part`${{ count: task.runs.length }} run`,
+                              other: part`${{ count: task.runs.length }} runs`,
                             },
-                          )}
+                          )}`}
                         </span>
                       </button>
                     ))
@@ -827,9 +820,13 @@ function HermesEnvironmentWorkspace({
                           {sessionTitle(session, m)}
                         </span>
                         <span className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
-                          {gt("{count, plural, one {{count} message} other {{count} messages}}", {
-                            count: session.messageCount,
-                          })}
+                          {gt`${plural(
+                            { count: session.messageCount },
+                            {
+                              one: part`${{ count: session.messageCount }} message`,
+                              other: part`${{ count: session.messageCount }} messages`,
+                            },
+                          )}`}
                           {session.lastActive ? (
                             <>· {formatRelativeTimeLabel(session.lastActive, undefined, m)}</>
                           ) : null}
@@ -861,7 +858,7 @@ function HermesEnvironmentWorkspace({
                       className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none md:hidden"
                       value={selectedTaskId ?? ""}
                       onChange={(event) => setSelectedTaskId(event.target.value)}
-                      aria-label={gt("Scheduled task")}
+                      aria-label={gt`Scheduled task`}
                     >
                       {visibleTasks.map((task) => (
                         <option key={task.id} value={task.id}>
@@ -872,13 +869,13 @@ function HermesEnvironmentWorkspace({
                     <div className="hidden min-w-0 flex-1 md:block">
                       <div className="truncate text-sm font-medium">{selectedTask.name}</div>
                       <div className="text-2xs text-muted-foreground">
-                        {gt(
-                          "{schedule} · {count, plural, one {{count} run} other {{count} runs}}",
+                        {gt`${{ schedule: selectedTask.job?.scheduleDisplay ?? gt`Archived task` }} · ${plural(
+                          { count: taskRuns.data?.total ?? selectedTask.runs.length },
                           {
-                            schedule: selectedTask.job?.scheduleDisplay ?? gt("Archived task"),
-                            count: taskRuns.data?.total ?? selectedTask.runs.length,
+                            one: part`${{ count: taskRuns.data?.total ?? selectedTask.runs.length }} run`,
+                            other: part`${{ count: taskRuns.data?.total ?? selectedTask.runs.length }} runs`,
                           },
-                        )}
+                        )}`}
                       </div>
                     </div>
                     {selectedTask.job ? (
@@ -894,12 +891,12 @@ function HermesEnvironmentWorkspace({
                         </Badge>
                         <span className="hidden items-center gap-1 text-muted-foreground lg:flex">
                           <CalendarClockIcon className="size-3.5" />
-                          {selectedTask.job.scheduleDisplay ?? gt("No schedule")}
+                          {selectedTask.job.scheduleDisplay ?? gt`No schedule`}
                         </span>
                         <Button
                           size="icon-xs"
                           variant="ghost"
-                          aria-label={gt("Edit scheduled task")}
+                          aria-label={gt`Edit scheduled task`}
                           disabled={taskMutation !== null}
                           onClick={() => {
                             setEditingTask(selectedTask.job);
@@ -913,8 +910,8 @@ function HermesEnvironmentWorkspace({
                           variant="ghost"
                           aria-label={
                             selectedTask.job.enabled
-                              ? gt("Pause scheduled task")
-                              : gt("Resume scheduled task")
+                              ? gt`Pause scheduled task`
+                              : gt`Resume scheduled task`
                           }
                           disabled={taskMutation !== null}
                           onClick={() =>
@@ -926,7 +923,7 @@ function HermesEnvironmentWorkspace({
                         <Button
                           size="icon-xs"
                           variant="ghost"
-                          aria-label={gt("Run scheduled task now")}
+                          aria-label={gt`Run scheduled task now`}
                           disabled={taskMutation !== null}
                           onClick={() => void handleTaskAction("run")}
                         >
@@ -939,7 +936,7 @@ function HermesEnvironmentWorkspace({
                         <Button
                           size="icon-xs"
                           variant="ghost"
-                          aria-label={gt("Delete scheduled task")}
+                          aria-label={gt`Delete scheduled task`}
                           disabled={taskMutation !== null}
                           onClick={() => void handleTaskAction("delete")}
                         >
@@ -1024,10 +1021,13 @@ function HermesEnvironmentWorkspace({
                         </div>
                       ) : visibleTaskRunSnapshot?.runs.length ? (
                         <p className="pb-2 text-center text-xs text-muted-foreground">
-                          {gt(
-                            "Beginning of history · {count, plural, one {{count} result loaded} other {all {count} results loaded}}",
+                          {gt`Beginning of history · ${plural(
                             { count: visibleTaskRunSnapshot.total },
-                          )}
+                            {
+                              one: part`${{ count: visibleTaskRunSnapshot.total }} result loaded`,
+                              other: part`all ${{ count: visibleTaskRunSnapshot.total }} results loaded`,
+                            },
+                          )}`}
                         </p>
                       ) : null}
                       {!taskRuns.isPending && visibleTaskRunSnapshot?.runs.length === 0 ? (
@@ -1070,7 +1070,7 @@ function HermesEnvironmentWorkspace({
                       className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none md:pointer-events-none md:appearance-none"
                       value={selectedId ?? ""}
                       onChange={(event) => setSelectedId(event.target.value)}
-                      aria-label={gt("Hermes chat")}
+                      aria-label={gt`Hermes chat`}
                     >
                       {visibleSessions.map((session) => (
                         <option key={session.id} value={session.id}>
@@ -1081,7 +1081,7 @@ function HermesEnvironmentWorkspace({
                     <Button
                       size="icon-xs"
                       variant="ghost"
-                      aria-label={gt("Rename chat")}
+                      aria-label={gt`Rename chat`}
                       onClick={() => void handleRename()}
                     >
                       <PencilIcon />
@@ -1089,7 +1089,7 @@ function HermesEnvironmentWorkspace({
                     <Button
                       size="icon-xs"
                       variant="ghost"
-                      aria-label={gt("Fork chat")}
+                      aria-label={gt`Fork chat`}
                       onClick={() => void handleFork()}
                     >
                       <CopyPlusIcon />
@@ -1097,7 +1097,7 @@ function HermesEnvironmentWorkspace({
                     <Button
                       size="icon-xs"
                       variant="ghost"
-                      aria-label={gt("Delete chat")}
+                      aria-label={gt`Delete chat`}
                       onClick={() => void handleDelete()}
                     >
                       <Trash2Icon />
@@ -1133,8 +1133,8 @@ function HermesEnvironmentWorkspace({
                           onChange={(event) => setDraft(event.target.value)}
                           onKeyDown={onComposerKeyDown}
                           disabled={sending}
-                          placeholder={gt("Ask Hermes to chat, research, or do a task…")}
-                          aria-label={gt("Message Hermes")}
+                          placeholder={gt`Ask Hermes to chat, research, or do a task…`}
+                          aria-label={gt`Message Hermes`}
                         />
                         <InputGroupAddon align="inline-end">
                           <Button
@@ -1142,7 +1142,7 @@ function HermesEnvironmentWorkspace({
                             size="icon-sm"
                             className="mb-2"
                             disabled={sending || !draft.trim()}
-                            aria-label={gt("Send to Hermes")}
+                            aria-label={gt`Send to Hermes`}
                           >
                             {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
                           </Button>

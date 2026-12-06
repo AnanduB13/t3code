@@ -81,7 +81,7 @@ export function SkillsSheet(props: {
       reset();
       Alert.alert(
         m(msg("Skill created")),
-        m(msg("{skill} is ready to use.", { skill: `$${result.value.skill.name}` })),
+        m(msg`${{ skill: `$${result.value.skill.name}` }} is ready to use.`),
       );
       return;
     }
@@ -99,7 +99,7 @@ export function SkillsSheet(props: {
       <View className="flex-1 justify-end bg-black/45">
         <Pressable
           className="flex-1"
-          accessibilityLabel={gt("Close skills")}
+          accessibilityLabel={gt`Close skills`}
           onPress={props.onClose}
         />
         <View className="max-h-[85%] rounded-t-3xl bg-background px-5 pt-5 pb-8">
@@ -134,7 +134,7 @@ export function SkillsSheet(props: {
                       <Text className="mt-0.5 text-xs text-foreground-muted">
                         {skill.shortDescription ??
                           skill.description ??
-                          gt("No description provided.")}
+                          gt`No description provided.`}
                       </Text>
                     </View>
                     <Pressable
@@ -144,7 +144,7 @@ export function SkillsSheet(props: {
                       className="rounded-full bg-primary px-3 py-1.5 disabled:opacity-40"
                     >
                       <Text className="font-t3-medium text-primary-foreground text-xs">
-                        {gt("Use", { $context: "verb, inserts a skill into the message" })}
+                        {gt({ context: "verb, inserts a skill into the message" })`Use`}
                       </Text>
                     </Pressable>
                   </View>
@@ -190,7 +190,7 @@ export function SkillsSheet(props: {
                   </Text>
                   <TextInput
                     value={description}
-                    placeholder={gt("What it does and when to use it")}
+                    placeholder={gt`What it does and when to use it`}
                     placeholderTextColor="#71717a"
                     onChangeText={setDescription}
                     className="rounded-xl border border-border px-3 py-2.5 text-foreground"
@@ -204,7 +204,7 @@ export function SkillsSheet(props: {
                     value={instructions}
                     multiline
                     textAlignVertical="top"
-                    placeholder={gt("Describe the workflow the agent should follow…")}
+                    placeholder={gt`Describe the workflow the agent should follow…`}
                     placeholderTextColor="#71717a"
                     onChangeText={setInstructions}
                     className="min-h-28 rounded-xl border border-border px-3 py-2.5 text-foreground"
@@ -222,7 +222,7 @@ export function SkillsSheet(props: {
                     className="rounded-full bg-primary px-4 py-2 disabled:opacity-40"
                   >
                     <Text className="font-t3-medium text-primary-foreground">
-                      {isCreating ? gt("Creating…") : gt("Create skill")}
+                      {isCreating ? gt`Creating…` : gt`Create skill`}
                     </Text>
                   </Pressable>
                 </View>

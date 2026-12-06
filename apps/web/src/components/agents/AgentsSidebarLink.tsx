@@ -18,7 +18,7 @@ export function AgentsSidebarLink() {
             render={<Link to="/agents" />}
             onClick={showOverview}
             isActive={pathname.startsWith("/agents")}
-            tooltip={gt("Agents")}
+            tooltip={gt`Agents`}
             className="gap-2 px-2 text-muted-foreground data-[active=true]:text-foreground"
           >
             <BotIcon className="size-4" />
@@ -31,7 +31,7 @@ export function AgentsSidebarLink() {
           <SidebarMenuButton
             render={<Link to="/settings/scheduled-tasks" />}
             isActive={pathname.startsWith("/settings/scheduled-tasks")}
-            tooltip={gt("Scheduled tasks")}
+            tooltip={gt`Scheduled tasks`}
             className="gap-2 px-2 text-muted-foreground data-[active=true]:text-foreground"
           >
             <CalendarClockIcon className="size-4" />

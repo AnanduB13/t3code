@@ -20,7 +20,6 @@ function Queue({ messages }: { messages: ReadonlyArray<QueuedPrompt> }) {
       queuedMessages={messages.filter((message) => !removed.has(message.messageId))}
       onSteer={vi.fn()}
       onRemove={(messageId) => setRemoved((current) => new Set(current).add(messageId))}
-      onUpdate={vi.fn()}
       onReorder={vi.fn()}
     />
   );

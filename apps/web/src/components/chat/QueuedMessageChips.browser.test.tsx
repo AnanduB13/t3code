@@ -23,7 +23,6 @@ const queuedMessage = (messageId: string, text: string, attachmentCount = 0): Qu
 const handlers = () => ({
   onSteer: vi.fn(),
   onRemove: vi.fn(),
-  onUpdate: vi.fn(),
   onReorder: vi.fn(),
 });
 

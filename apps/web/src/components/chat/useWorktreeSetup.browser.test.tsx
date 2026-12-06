@@ -41,7 +41,7 @@ function Setup({
     activityRun: null,
     localPreparing: false,
     sendQueuesBehindSetup: false,
-    followUpSent: false,
+    userMessages: [],
   });
   useLayoutEffect(() => {
     onSetup(next);

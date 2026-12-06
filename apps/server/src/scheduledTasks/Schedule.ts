@@ -8,10 +8,14 @@ import * as Option from "effect/Option";
 
 const MINUTE_MS = 60_000;
 
-function parseTimeOfDay(value: string): { hour: number; minute: number } | null {
+export function parseTimeOfDay(value: string): { hour: number; minute: number } | null {
   const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
   if (!match) return null;
   return { hour: Number(match[1]), minute: Number(match[2]) };
+}
+
+function effectiveIntervalMs(everyMs: number): number {
+  return Math.max(everyMs, MIN_SCHEDULED_TASK_INTERVAL_MS);
 }
 
 export function nextScheduledRunAt(
@@ -28,7 +32,7 @@ export function nextScheduledRunAt(
   }
   if (schedule.type === "interval") {
     // Intervals advance elapsed time, including across daylight-saving changes.
-    return DateTime.addDuration(from, Math.max(schedule.everyMs, MIN_SCHEDULED_TASK_INTERVAL_MS));
+    return DateTime.addDuration(from, effectiveIntervalMs(schedule.everyMs));
   }
   if (schedule.type === "cron") {
     // The task's own zone, not the server's, decides wall-clock times and DST shifts.
@@ -41,12 +45,11 @@ export function nextScheduledRunAt(
   const weekdays =
     schedule.weekdays && schedule.weekdays.length > 0 ? new Set(schedule.weekdays) : null;
   for (let offset = 0; offset <= 7; offset += 1) {
-    const candidate = DateTime.setParts(DateTime.add(from, { days: offset }), {
-      hour: time.hour,
-      minute: time.minute,
-      second: 0,
-      millisecond: 0,
-    });
+    // Resolve the wall time afresh: keeping the offset of `from` would pick the
+    // repeated fall-back hour once `from` is in it, scheduling the slot twice.
+    const candidate = DateTime.mutate(DateTime.add(from, { days: offset }), (date) =>
+      date.setUTCHours(time.hour, time.minute, 0, 0),
+    );
     if (DateTime.toEpochMillis(candidate) <= DateTime.toEpochMillis(from)) continue;
     if (weekdays !== null && !weekdays.has(DateTime.toParts(candidate).weekDay)) continue;
     return candidate;
@@ -62,7 +65,9 @@ function weekdayKey(weekdays: ReadonlyArray<number> | undefined): string {
 
 export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedule): boolean {
   if (a.type === "interval") {
-    return b.type === "interval" && a.everyMs === b.everyMs;
+    return (
+      b.type === "interval" && effectiveIntervalMs(a.everyMs) === effectiveIntervalMs(b.everyMs)
+    );
   }
   if (a.type === "webhook") return b.type === "webhook";
   if (a.type === "once") return b.type === "once" && Date.parse(a.runAt) === Date.parse(b.runAt);
@@ -96,4 +101,21 @@ export function isMissedCalendarRun(
 ): boolean {
   if (schedule.type !== "fixed_time" && schedule.type !== "cron") return false;
   return DateTime.toEpochMillis(now) - DateTime.toEpochMillis(dueAt) > MISSED_CALENDAR_RUN_GRACE_MS;
+}
+
+/**
+ * The clock-time slot that `now` is no more than the grace period past, if any. A server
+ * back after missing one slot can still be on time for a later one.
+ */
+export function currentCalendarSlot(
+  schedule: ScheduledTaskSchedule,
+  now: DateTime.DateTime,
+): DateTime.DateTime | null {
+  if (schedule.type !== "fixed_time" && schedule.type !== "cron") return null;
+  // The search starts after `from`, so start just before the earliest slot still on time.
+  const slot = nextScheduledRunAt(
+    schedule,
+    DateTime.subtract(now, { milliseconds: MISSED_CALENDAR_RUN_GRACE_MS + 1 }),
+  );
+  return slot !== null && DateTime.toEpochMillis(slot) <= DateTime.toEpochMillis(now) ? slot : null;
 }

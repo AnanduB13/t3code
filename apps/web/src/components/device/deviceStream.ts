@@ -360,7 +360,7 @@ export function createDeviceStreamClient(
     const support = await VideoDecoder.isConfigSupported(full).catch(() => ({ supported: false }));
     if (stopped) return false;
     if (!support.supported) {
-      setStatus("error", m(msg("This browser cannot decode {codec}.", { codec: config.codec })));
+      setStatus("error", m(msg`This browser cannot decode ${{ codec: config.codec }}.`));
       return false;
     }
     if (!videoDecoder || videoDecoder.state === "closed") videoDecoder = makeDecoder();
@@ -368,7 +368,7 @@ export function createDeviceStreamClient(
       videoDecoder.configure(full);
       return true;
     } catch (cause) {
-      setStatus("error", m(msg("Video decoder: {error}", { error: (cause as Error).message })));
+      setStatus("error", m(msg`Video decoder: ${{ error: (cause as Error).message }}`));
       return false;
     }
   };

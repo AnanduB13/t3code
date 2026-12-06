@@ -14,7 +14,7 @@ import {
   MessageSquareIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { GENERAL_CHATS_PROJECT_ID } from "../generalChats";
@@ -114,21 +114,20 @@ export function ActivityCenter() {
   const contextLabel = (thread: EnvironmentThreadShell) => {
     const projectLabel =
       thread.projectId === GENERAL_CHATS_PROJECT_ID
-        ? gt("Chats")
-        : (projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? gt("Project"));
+        ? gt`Chats`
+        : (projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? gt`Project`);
     const environmentLabel = environmentLabelById.get(thread.environmentId);
     return showEnvironment && environmentLabel
       ? `${projectLabel} · ${environmentLabel}`
       : projectLabel;
   };
-  const needYouLabel =
-    attention.length > 0 ? gt("{count} need you", { count: attention.length }) : null;
+  const needYouLabel = attention.length > 0 ? gt`${{ count: attention.length }} need you` : null;
 
   const triggerLabel = [
-    gt("Open activity center"),
+    gt`Open activity center`,
     needYouLabel,
-    unreadCount > 0 ? gt("{count} unread", { count: unreadCount }) : null,
-    running.length > 0 ? gt("{count} running", { count: running.length }) : null,
+    unreadCount > 0 ? gt`${{ count: unreadCount }} unread` : null,
+    running.length > 0 ? gt`${{ count: running.length }} running` : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -158,11 +157,14 @@ export function ActivityCenter() {
         </TooltipTrigger>
         <TooltipPopup side="bottom">
           {attention.length > 0
-            ? gt(
-                "{count, plural, one {{count} thread needs you} other {{count} threads need you}}",
+            ? gt`${plural(
                 { count: attention.length },
-              )
-            : gt("Activity")}
+                {
+                  one: part`${{ count: attention.length }} thread needs you`,
+                  other: part`${{ count: attention.length }} threads need you`,
+                },
+              )}`
+            : gt`Activity`}
         </TooltipPopup>
       </Tooltip>
       <PopoverPopup
@@ -220,10 +222,10 @@ export function ActivityCenter() {
           <div className="flex items-center gap-2 border-b border-border/50 px-3 py-2 text-2xs text-muted-foreground">
             <span className="min-w-0 flex-1">
               {access === "default"
-                ? gt("System notifications are not allowed yet.")
+                ? gt`System notifications are not allowed yet.`
                 : access === "denied"
-                  ? gt("System notifications are blocked in your browser or OS settings.")
-                  : gt("System notifications need HTTPS or the desktop app.")}
+                  ? gt`System notifications are blocked in your browser or OS settings.`
+                  : gt`System notifications need HTTPS or the desktop app.`}
             </span>
             {access === "default" ? (
               <button
@@ -238,20 +240,23 @@ export function ActivityCenter() {
         ) : null}
 
         {view === "notifications" ? (
-          <section aria-label={gt("Thread notifications")}>
+          <section aria-label={gt`Thread notifications`}>
             <div className="flex h-9 items-center justify-between border-b border-border/50 px-3">
               <span className="text-2xs font-medium text-muted-foreground">
                 {[
                   needYouLabel,
                   notifications.length > 0
-                    ? gt(
-                        "{count, plural, one {{count} task completion} other {{count} task completions}}",
+                    ? gt`${plural(
                         { count: notifications.length },
-                      )
+                        {
+                          one: part`${{ count: notifications.length }} task completion`,
+                          other: part`${{ count: notifications.length }} task completions`,
+                        },
+                      )}`
                     : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ") || gt("Nothing new")}
+                  .join(" · ") || gt`Nothing new`}
               </span>
               {unreadCount > 0 ||
               attention.some(
@@ -337,8 +342,8 @@ export function ActivityCenter() {
                         <span aria-hidden>·</span>
                         <span>
                           {notification.unread
-                            ? gt("Unread", { $context: "notification state" })
-                            : gt("Read", { $context: "notification state" })}
+                            ? gt({ context: "notification state" })`Unread`
+                            : gt({ context: "notification state" })`Read`}
                         </span>
                       </span>
                     </span>
@@ -348,7 +353,7 @@ export function ActivityCenter() {
             </div>
           </section>
         ) : (
-          <section aria-label={gt("Currently running tasks")}>
+          <section aria-label={gt`Currently running tasks`}>
             <div className="max-h-80 overflow-y-auto p-1">
               {running.length === 0 ? (
                 <EmptyState icon={<CircleCheckIcon className="size-4" />}>
@@ -389,9 +394,7 @@ export function ActivityCenter() {
                           <span className="min-w-0 truncate">{contextLabel(entry.thread)}</span>
                           <span aria-hidden>·</span>
                           <span className="shrink-0">
-                            {gt("started {time}", {
-                              time: formatRelativeTimeLabel(entry.startedAt, undefined, messages),
-                            })}
+                            {gt`started ${{ time: formatRelativeTimeLabel(entry.startedAt, undefined, messages) }}`}
                           </span>
                         </span>
                       </span>

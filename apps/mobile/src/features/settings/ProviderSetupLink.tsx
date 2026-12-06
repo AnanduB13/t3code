@@ -23,9 +23,7 @@ export function ProviderSetupLink(props: {
     >
       <ProviderIcon provider={props.provider.driver} size={18} />
       <Text className="min-w-0 flex-1 text-base text-foreground">
-        {providerNeedsSetup(props.provider)
-          ? gt("Set up {label}", { label })
-          : gt("Manage {label}", { label })}
+        {providerNeedsSetup(props.provider) ? gt`Set up ${{ label }}` : gt`Manage ${{ label }}`}
       </Text>
       <SymbolView name="chevron.right" size={12} tintColorClassName="accent-foreground" />
     </Pressable>

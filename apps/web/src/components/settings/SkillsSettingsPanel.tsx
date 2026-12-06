@@ -70,7 +70,7 @@ function EnvironmentPicker(props: {
   const gt = useGT();
   if (props.environments.length <= 1) return null;
   return (
-    <SettingsSection title={gt("Devices")}>
+    <SettingsSection title={gt`Devices`}>
       <div className="grid gap-1 sm:grid-cols-2">
         {props.environments.map((environment) => {
           const selected = environment.environmentId === props.selectedEnvironmentId;
@@ -89,7 +89,7 @@ function EnvironmentPicker(props: {
             >
               <span className="block truncate text-sm font-medium">{environment.label}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                {environment.displayUrl ?? gt("Local device")}
+                {environment.displayUrl ?? gt`Local device`}
               </span>
             </button>
           );
@@ -145,10 +145,8 @@ function CreateGlobalSkillDialog(props: {
       props.onOpenChange(false);
       toastManager.add({
         type: "success",
-        title: gt("Created ${name}", { name: result.value.skill.name }),
-        description: gt("Added to {provider} global skills.", {
-          provider: providerLabel(props.provider),
-        }),
+        title: gt`Created \$${{ name: result.value.skill.name }}`,
+        description: gt`Added to ${{ provider: providerLabel(props.provider) }} global skills.`,
       });
       return;
     }
@@ -156,9 +154,9 @@ function CreateGlobalSkillDialog(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not create skill"),
+        title: gt`Could not create skill`,
         description:
-          error instanceof Error ? error.message : gt("The environment rejected the skill."),
+          error instanceof Error ? error.message : gt`The environment rejected the skill.`,
       });
     }
   };
@@ -213,7 +211,7 @@ function CreateGlobalSkillDialog(props: {
               id="global-skill-description"
               nativeInput
               value={description}
-              placeholder={gt("What it does and when to use it")}
+              placeholder={gt`What it does and when to use it`}
               onChange={(event) => setDescription(event.currentTarget.value)}
             />
           </div>
@@ -225,7 +223,7 @@ function CreateGlobalSkillDialog(props: {
               <Textarea
                 id="global-skill-instructions"
                 value={instructions}
-                placeholder={gt("Describe the workflow the agent should follow…")}
+                placeholder={gt`Describe the workflow the agent should follow…`}
                 className="min-h-48"
                 onChange={(event) => setInstructions(event.currentTarget.value)}
               />
@@ -237,7 +235,7 @@ function CreateGlobalSkillDialog(props: {
             <T>Cancel</T>
           </Button>
           <Button type="button" disabled={!canCreate} onClick={() => void submit()}>
-            {isCreating ? gt("Creating…") : gt("Create skill")}
+            {isCreating ? gt`Creating…` : gt`Create skill`}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -347,8 +345,8 @@ function EnvironmentSkills(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not refresh skills"),
-        description: error instanceof Error ? error.message : gt("The provider refresh failed."),
+        title: gt`Could not refresh skills`,
+        description: error instanceof Error ? error.message : gt`The provider refresh failed.`,
       });
     }
   };
@@ -371,7 +369,7 @@ function EnvironmentSkills(props: {
       );
       toastManager.add({
         type: "success",
-        title: gt("Saved ${name}", { name: selectedSkill.name }),
+        title: gt`Saved \$${{ name: selectedSkill.name }}`,
       });
       return;
     }
@@ -379,21 +377,19 @@ function EnvironmentSkills(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not save skill"),
+        title: gt`Could not save skill`,
         description:
-          error instanceof Error ? error.message : gt("The environment rejected the edit."),
+          error instanceof Error ? error.message : gt`The environment rejected the edit.`,
       });
     }
   };
 
   if (supportedProviders.length === 0) {
     return (
-      <SettingsSection title={gt("Skills")}>
+      <SettingsSection title={gt`Skills`}>
         <SettingsRow
-          title={gt("No supported providers")}
-          description={gt("Connect Codex or Claude on {environment} to manage skills.", {
-            environment: props.environmentLabel,
-          })}
+          title={gt`No supported providers`}
+          description={gt`Connect Codex or Claude on ${{ environment: props.environmentLabel }} to manage skills.`}
         />
       </SettingsSection>
     );
@@ -403,7 +399,7 @@ function EnvironmentSkills(props: {
     <>
       <SettingsSection
         id="skills"
-        title={gt("Skills")}
+        title={gt`Skills`}
         headerAction={
           <div className="flex items-center gap-2">
             <Button
@@ -413,7 +409,7 @@ function EnvironmentSkills(props: {
               onClick={() => void refresh()}
             >
               <RefreshCwIcon className="size-3.5" />
-              {isRefreshing ? gt("Refreshing…") : gt("Refresh")}
+              {isRefreshing ? gt`Refreshing…` : gt`Refresh`}
             </Button>
             {selectedProvider ? (
               <Button size="xs" onClick={() => setIsCreateOpen(true)}>
@@ -468,7 +464,7 @@ function EnvironmentSkills(props: {
                           {formatProviderSkillDisplayName(skill)}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {skill.description ?? gt("No description")}
+                          {skill.description ?? gt`No description`}
                         </span>
                       </span>
                       <span className="rounded bg-muted px-1.5 py-0.5 text-4xs uppercase text-muted-foreground">
@@ -505,7 +501,7 @@ function EnvironmentSkills(props: {
                     onClick={() => void save()}
                   >
                     <SaveIcon className="size-3.5" />
-                    {isSaving ? gt("Saving…") : gt("Save")}
+                    {isSaving ? gt`Saving…` : gt`Save`}
                   </Button>
                 </div>
                 {isReading ? (
@@ -516,7 +512,7 @@ function EnvironmentSkills(props: {
                   <>
                     <div className="font-mono">
                       <Textarea
-                        aria-label={gt("{name} SKILL.md", { name: selectedSkill.name })}
+                        aria-label={gt`${{ name: selectedSkill.name }} SKILL.md`}
                         value={content}
                         readOnly={!editable}
                         spellCheck={false}
@@ -527,12 +523,8 @@ function EnvironmentSkills(props: {
                     <div className="flex items-center gap-2 text-muted-foreground text-xs">
                       <FileTextIcon className="size-3.5" />
                       {editable
-                        ? gt(
-                            "Keep the frontmatter name unchanged. Description and instructions are editable.",
-                          )
-                        : gt(
-                            "This skill is managed outside global user settings and is read-only here.",
-                          )}
+                        ? gt`Keep the frontmatter name unchanged. Description and instructions are editable.`
+                        : gt`This skill is managed outside global user settings and is read-only here.`}
                     </div>
                   </>
                 )}
@@ -599,10 +591,10 @@ export function SkillsSettingsPanel() {
           environmentLabel={selectedEnvironment.label}
         />
       ) : (
-        <SettingsSection title={gt("Skills")}>
+        <SettingsSection title={gt`Skills`}>
           <SettingsRow
-            title={gt("No connected devices")}
-            description={gt("Connect an environment before managing skills.")}
+            title={gt`No connected devices`}
+            description={gt`Connect an environment before managing skills.`}
           />
         </SettingsSection>
       )}

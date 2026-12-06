@@ -86,11 +86,11 @@ export function threadActivityStatusLabel(
 ): string {
   switch (status) {
     case "Working":
-      return resolve(msg("Working", { $context: "thread activity status" }));
+      return resolve(msg({ context: "thread activity status" })`Working`);
     case "Background work":
       return resolve(msg("Background work"));
     case "Monitoring":
-      return resolve(msg("Monitoring", { $context: "thread activity status" }));
+      return resolve(msg({ context: "thread activity status" })`Monitoring`);
   }
 }
 

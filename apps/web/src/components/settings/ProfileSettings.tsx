@@ -1,6 +1,6 @@
 import { useUser } from "@clerk/react";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   BarChart3Icon,
   FlameIcon,
@@ -30,14 +30,13 @@ function formatReset(value: string | null | undefined, resolve: MessageResolver 
   if (!value) return resolve(msg("Reset time unavailable"));
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return resolve(msg("Reset time unavailable"));
-  return resolve(msg("Resets {date}"), {
-    date: new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(date),
-  });
+  const formatted = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+  return resolve(msg`Resets ${{ date: formatted }}`);
 }
 
 function formatTokens(value: number) {
@@ -90,7 +89,7 @@ function UsageLimits() {
           onClick={refresh}
           disabled={result.waiting}
           className="inline-flex size-8 items-center justify-center rounded-lg border bg-card text-muted-foreground transition hover:text-foreground disabled:opacity-50"
-          aria-label={gt("Refresh provider usage")}
+          aria-label={gt`Refresh provider usage`}
         >
           <RefreshCwIcon className={cn("size-3.5", result.waiting && "animate-spin")} />
         </button>
@@ -99,17 +98,17 @@ function UsageLimits() {
         <div className="grid overflow-hidden rounded-2xl border bg-card shadow-sm sm:grid-cols-3">
           {[
             {
-              label: gt("Lifetime tokens"),
+              label: gt`Lifetime tokens`,
               value: formatTokens(tokenUsage.lifetimeTokens),
               title: tokenUsage.lifetimeTokens.toLocaleString(),
             },
             {
-              label: gt("Peak chat"),
+              label: gt`Peak chat`,
               value: formatTokens(tokenUsage.peakThreadTokens),
               title: tokenUsage.peakThreadTokens.toLocaleString(),
             },
             {
-              label: gt("Chats with token data"),
+              label: gt`Chats with token data`,
               value: tokenUsage.trackedThreads.toLocaleString(),
               title: tokenUsage.trackedThreads.toLocaleString(),
             },
@@ -154,8 +153,8 @@ function UsageLimits() {
                     )}
                   >
                     {provider.status === "available"
-                      ? gt("Live", { $context: "provider usage status" })
-                      : gt("Unavailable", { $context: "provider usage status" })}
+                      ? gt({ context: "provider usage status" })`Live`
+                      : gt({ context: "provider usage status" })`Unavailable`}
                   </span>
                 </div>
                 {provider.windows.length > 0 ? (
@@ -191,7 +190,7 @@ function UsageLimits() {
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    {provider.message ?? gt("No usage windows were reported for this account.")}
+                    {provider.message ?? gt`No usage windows were reported for this account.`}
                   </p>
                 )}
               </div>
@@ -252,8 +251,8 @@ function LocalIdentity() {
   const gt = useGT();
   return (
     <ProfileIdentity
-      name={gt("Local profile")}
-      subtitle={gt("Usage across your connected environments")}
+      name={gt`Local profile`}
+      subtitle={gt`Usage across your connected environments`}
     />
   );
 }
@@ -262,7 +261,7 @@ function ConnectedIdentity() {
   const gt = useGT();
   const { isLoaded, user } = useUser();
   if (!isLoaded || !user) return <LocalIdentity />;
-  const name = user.fullName ?? user.username ?? gt("T3 Code user");
+  const name = user.fullName ?? user.username ?? gt`T3 Code user`;
   const subtitle = user.username
     ? `@${user.username}`
     : (user.primaryEmailAddress?.emailAddress ?? "T3 Connect");
@@ -294,23 +293,26 @@ function ActivityGrid({
       <div className="overflow-x-auto pb-1">
         <div
           className="grid min-w-[680px] grid-flow-col grid-rows-7 gap-1"
-          aria-label={gt("Conversation activity during the last year")}
+          aria-label={gt`Conversation activity during the last year`}
         >
           {days.map((day) => {
             const tokens = dailyTokens.get(day.date) ?? 0;
             const activity = tokens > 0 ? tokens / maxTokens : day.count / maxChats;
             const level = activity === 0 ? 0 : Math.max(1, Math.ceil(activity * 4));
             const date = formatDay(day.date);
-            const dayLabel = gt(
-              "{date}: {tokenCount, plural, one {{tokens} token} other {{tokens} tokens}} processed, {chatCount, plural, one {{chats} chat} other {{chats} chats}} started",
+            const dayLabel = gt`${{ date }}: ${plural(
+              { tokenCount: tokens },
               {
-                date,
-                tokenCount: tokens,
-                tokens: tokens.toLocaleString(),
-                chatCount: day.count,
-                chats: day.count.toLocaleString(),
+                one: part`${{ tokens: tokens.toLocaleString() }} token`,
+                other: part`${{ tokens: tokens.toLocaleString() }} tokens`,
               },
-            );
+            )} processed, ${plural(
+              { chatCount: day.count },
+              {
+                one: part`${{ chats: day.count.toLocaleString() }} chat`,
+                other: part`${{ chats: day.count.toLocaleString() }} chats`,
+              },
+            )} started`;
             return (
               <Tooltip key={day.date}>
                 <TooltipTrigger
@@ -394,16 +396,16 @@ export function ProfileSettingsPanel() {
   const threads = useThreadShells();
   const stats = deriveUsageStats(threads);
   const metrics = [
-    { label: gt("Total chats"), value: stats.totalChats.toLocaleString(), icon: MessageSquareIcon },
-    { label: gt("Active days"), value: stats.activeDays.toLocaleString(), icon: BarChart3Icon },
+    { label: gt`Total chats`, value: stats.totalChats.toLocaleString(), icon: MessageSquareIcon },
+    { label: gt`Active days`, value: stats.activeDays.toLocaleString(), icon: BarChart3Icon },
     {
-      label: gt("Current streak"),
-      value: gt("{count}d", { $context: "number of days", count: stats.currentStreak }),
+      label: gt`Current streak`,
+      value: gt({ context: "number of days" })`${{ count: stats.currentStreak }}d`,
       icon: FlameIcon,
     },
     {
-      label: gt("Longest streak"),
-      value: gt("{count}d", { $context: "number of days", count: stats.longestStreak }),
+      label: gt`Longest streak`,
+      value: gt({ context: "number of days" })`${{ count: stats.longestStreak }}d`,
       icon: FlameIcon,
     },
   ];

@@ -1,5 +1,5 @@
 import type { UsageProviderKind, UsageSource } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, part, plural } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -22,25 +22,28 @@ export function describeUsageSources(
   return sources
     .map((source) => {
       const label = SOURCE_LABEL[source.fingerprint.provider];
-      if (source.status === "missing") return resolve(msg("{label} not found", { label }));
-      if (source.status === "failed") return resolve(msg("{label} unavailable", { label }));
-      const variables = {
-        label,
-        count: source.distinctSessions,
-        sessions: source.distinctSessions.toLocaleString(),
-      };
+      if (source.status === "missing") return resolve(msg`${{ label }} not found`);
+      if (source.status === "failed") return resolve(msg`${{ label }} unavailable`);
+      const count = source.distinctSessions;
+      const sessions = count.toLocaleString();
       return source.status === "partial"
         ? resolve(
-            msg(
-              "{count, plural, one {{label} {sessions} session (partial)} other {{label} {sessions} sessions (partial)}}",
-              variables,
-            ),
+            msg`${plural(
+              { count },
+              {
+                one: part`${{ label }} ${{ sessions }} session (partial)`,
+                other: part`${{ label }} ${{ sessions }} sessions (partial)`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {{label} {sessions} session} other {{label} {sessions} sessions}}",
-              variables,
-            ),
+            msg`${plural(
+              { count },
+              {
+                one: part`${{ label }} ${{ sessions }} session`,
+                other: part`${{ label }} ${{ sessions }} sessions`,
+              },
+            )}`,
           );
     })
     .join(" · ");

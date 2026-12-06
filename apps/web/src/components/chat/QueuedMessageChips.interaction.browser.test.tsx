@@ -48,7 +48,6 @@ it("preselects only the clicked prompt, allows explicit additions, and cancels w
       queuedMessages={queuedMessages}
       onSteer={onSteer}
       onRemove={vi.fn()}
-      onUpdate={vi.fn()}
       onReorder={vi.fn()}
     />,
   );
@@ -89,7 +88,6 @@ it("collapses long queues into a summary until the user expands them", async () 
       queuedMessages={queuedMessages}
       onSteer={vi.fn()}
       onRemove={vi.fn()}
-      onUpdate={vi.fn()}
       onReorder={vi.fn()}
     />
   );

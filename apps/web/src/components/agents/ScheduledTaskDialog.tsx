@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { CalendarClockIcon, LightbulbIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 
@@ -63,11 +63,11 @@ const SUGGESTIONS = [
 ];
 
 const FREQUENCY_LABELS = {
-  daily: msg("Daily", { $context: "how often a scheduled task repeats" }),
-  weekly: msg("Weekly", { $context: "how often a scheduled task repeats" }),
-  monthly: msg("Monthly", { $context: "how often a scheduled task repeats" }),
+  daily: msg({ context: "how often a scheduled task repeats" })`Daily`,
+  weekly: msg({ context: "how often a scheduled task repeats" })`Weekly`,
+  monthly: msg({ context: "how often a scheduled task repeats" })`Monthly`,
   custom: msg("Custom schedule"),
-} satisfies Record<ScheduledTaskFrequency, string>;
+} satisfies Record<ScheduledTaskFrequency, string | Msg>;
 
 const WEEKDAYS = [
   ["1", msg("Monday")],
@@ -212,9 +212,7 @@ function ScheduledTaskForm({
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
               rows={6}
-              placeholder={gt(
-                "Describe the outcome, sources to check, constraints, and the format you want…",
-              )}
+              placeholder={gt`Describe the outcome, sources to check, constraints, and the format you want…`}
             />
           </div>
 
@@ -247,10 +245,7 @@ function ScheduledTaskForm({
                   id={`${id}-schedule`}
                   value={schedule.custom}
                   onChange={(event) => patchSchedule({ custom: event.target.value })}
-                  placeholder={gt("{cron} or {interval}", {
-                    cron: "0 9 * * *",
-                    interval: "every 2h",
-                  })}
+                  placeholder={gt`${{ cron: "0 9 * * *" }} or ${{ interval: "every 2h" }}`}
                 />
               </div>
             ) : (
@@ -317,7 +312,7 @@ function ScheduledTaskForm({
               value={workdir}
               onChange={(event) => setWorkdir(event.target.value)}
             >
-              <option value="">{gt("Agent workspace (no project context)")}</option>
+              <option value="">{gt`Agent workspace (no project context)`}</option>
               {job?.workdir &&
               !projects.some((project) => project.workspaceRoot === job.workdir) ? (
                 <option value={job.workdir}>{job.workdir}</option>

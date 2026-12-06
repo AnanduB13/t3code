@@ -3,17 +3,24 @@ import type { ContextMenuSource, EnvironmentMachineKind } from "@t3tools/contrac
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { T, useGT } from "gt-react";
+import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import { MessageSquareIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   memo,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useShallow } from "zustand/react/shallow";
+import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
+import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
+import { isGeneralChatsProjectId } from "@t3tools/client-runtime/general-chats";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -22,7 +29,6 @@ import {
   type SidebarProviderEntryLike,
 } from "../Sidebar.logic";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -30,28 +36,115 @@ import {
   type ComposerThreadDraftState,
   type DraftSessionState,
 } from "../../composerDraftStore";
-import { GENERAL_CHATS_PROJECT_ID } from "../../generalChats";
 import {
   draftPenClassName,
   draftSurfaceClassName,
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
+  sidebarCardHeightRem,
 } from "./SidebarThreadRow";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
 
+/**
+ * As tall as a thread card with something for every item on the layout, but never shorter than the
+ * draft's own two lines (header and preview).
+ */
+function draftCardHeightRem(layout: SidebarRowLayout): number {
+  const titleLine =
+    (["top", "middle", "bottom"] as const).find((line) =>
+      layout[line].some((token) => token.id === "title"),
+    ) ?? "middle";
+  const lines = resolveSidebarRowLines({
+    lines: layout,
+    titleLine,
+    keepLines: layout.keepLines,
+    hasContent: () => true,
+  });
+  const titleWraps = (["top", "middle", "bottom"] as const).some((line) =>
+    layout[line].some((token) => token.id === "title" && token.form === "wrap"),
+  );
+  const threadCardHeight = sidebarCardHeightRem({
+    middleFolds: lines.middle === null,
+    bottomFolds: lines.bottom === null,
+    titleLine,
+    reservesWrappedTitle: titleWraps && (titleLine === "top" || layout.keepLines.length > 0),
+  });
+  return Math.max(threadCardHeight, 60 / 16);
+}
+
+const EMPTY_COMPOSER_PARTS = {
+  prompt: "",
+  images: [],
+  persistedAttachments: [],
+  files: [],
+  terminalContexts: [],
+  previewAnnotations: [],
+  reviewComments: [],
+} as const;
+
+const EMPTY_ENVIRONMENT_IDS: ReadonlyArray<EnvironmentId> = [];
+const EMPTY_WANTED_THREAD_KEYS: ReadonlySet<string> = new Set();
+const EMPTY_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
 const EMPTY_DRAFT_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntryLike> = new Map();
+
+/** Terminal labels for draft threads; an unsent draft stays listed while it has a terminal. */
+export function useDraftTerminalLabels(): ReadonlyMap<string, string> {
+  const draftRefsKey = useComposerDraftStore((store) => {
+    const refs: Array<[EnvironmentId, ThreadId]> = [];
+    for (const session of Object.values(store.draftThreadsByThreadKey)) {
+      if (session.promotedTo == null) refs.push([session.environmentId, session.threadId]);
+    }
+    if (refs.length === 0) return "";
+    refs.sort((left, right) =>
+      left[0] === right[0] ? left[1].localeCompare(right[1]) : left[0].localeCompare(right[0]),
+    );
+    return JSON.stringify(refs);
+  });
+  const { environmentIds, wantedThreadKeys } = (() => {
+    if (draftRefsKey === "") {
+      return {
+        environmentIds: EMPTY_ENVIRONMENT_IDS,
+        wantedThreadKeys: EMPTY_WANTED_THREAD_KEYS,
+      };
+    }
+    const refs = JSON.parse(draftRefsKey) as Array<[EnvironmentId, ThreadId]>;
+    const envIds = new Set<EnvironmentId>();
+    const threadKeys = new Set<string>();
+    for (const [environmentId, threadId] of refs) {
+      envIds.add(environmentId);
+      threadKeys.add(`${environmentId}:${threadId}`);
+    }
+    return {
+      environmentIds: [...envIds],
+      wantedThreadKeys: threadKeys,
+    };
+  })();
+  return useTerminalLabelsByThreadKey(environmentIds, wantedThreadKeys);
+}
+
+export function draftTerminalLabel(
+  session: DraftSessionState,
+  terminalLabels: ReadonlyMap<string, string>,
+): string | null {
+  return terminalLabels.get(`${session.environmentId}:${session.threadId}`) ?? null;
+}
 
 const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
   session: DraftSessionState;
-  composer: ComposerThreadDraftState;
+  composer: ComposerThreadDraftState | null;
+  terminalLabel: string | null;
   project: ProjectFaviconProject | null;
+  projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
-  currentEnvironmentId?: string | null | undefined;
-  environmentLabel?: string | null | undefined;
-  environmentMachine?: EnvironmentMachineKind | undefined;
-  providerEntryByInstanceId?: ReadonlyMap<string, SidebarProviderEntryLike> | undefined;
+  currentEnvironmentId: string | null;
+  environmentLabel: string | null;
+  environmentMachine: EnvironmentMachineKind;
+  providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntryLike>;
   isActive: boolean;
   jumpLabel: string | null;
+  cardHeight: string;
   onNavigate: (draftId: DraftId) => void;
   onDiscard: (draftId: DraftId) => void;
   onContextMenu: (
@@ -60,29 +153,49 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     source: ContextMenuSource,
   ) => void;
 }) {
-  const { composer, draftId, onContextMenu, onDiscard, onNavigate, session } = props;
+  const { draftId, onContextMenu, onDiscard, onNavigate, session } = props;
+  const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
   const gt = useGT();
-  const isChatDraft = session.projectId === GENERAL_CHATS_PROJECT_ID;
-  const draftModelSelection =
-    (composer.activeProvider ? composer.modelSelectionByProvider[composer.activeProvider] : null) ??
-    Object.values(composer.modelSelectionByProvider).find((selection) => selection !== undefined) ??
-    null;
-  const draftProviders = draftModelSelection
-    ? resolveSidebarThreadProviders({
-        thread: {
-          modelSelection: draftModelSelection,
-          runtime: null,
-          providerInstanceHistory: [],
-        },
-        providerEntryByInstanceId: props.providerEntryByInstanceId ?? EMPTY_DRAFT_PROVIDER_ENTRIES,
-      })
-    : [];
-  const isRemote =
-    props.currentEnvironmentId != null && session.environmentId !== props.currentEnvironmentId;
-  const showChatDeviceIcon = isChatDraft && (isRemote || (props.environmentLabel ?? null) !== null);
+  // A chat draft shows the providers it will run on and its device, like a chat card.
+  const isChatDraft = isGeneralChatsProjectId(session.projectId);
+  const draftModelSelection = props.composer
+    ? ((props.composer.activeProvider
+        ? props.composer.modelSelectionByProvider[props.composer.activeProvider]
+        : undefined) ??
+      Object.values(props.composer.modelSelectionByProvider).find(
+        (selection) => selection !== undefined,
+      ) ??
+      null)
+    : null;
+  const draftProviders =
+    isChatDraft && draftModelSelection
+      ? resolveSidebarThreadProviders({
+          thread: {
+            modelSelection: draftModelSelection,
+            runtime: null,
+            providerInstanceHistory: [],
+          },
+          providerEntryByInstanceId: props.providerEntryByInstanceId,
+        })
+      : [];
+  const showChatDeviceIcon =
+    isChatDraft &&
+    ((props.currentEnvironmentId !== null &&
+      session.environmentId !== props.currentEnvironmentId) ||
+      props.environmentLabel !== null);
+  const resolve = useMessages();
+  const terminalLabels = terminalContextDisplayLabels(composer.terminalContexts, resolve);
   const promptPreview =
     assistantCitationsToPlainText(
-      replaceComposerContextReferences(composer.prompt, (occurrence) => occurrence.label),
+      composerFileLinksToPlainText(
+        replaceComposerContextReferences(
+          composer.prompt,
+          (occurrence) =>
+            (occurrence.kind === "terminal"
+              ? terminalLabels.get(occurrence.contextId)
+              : undefined) ?? occurrence.label,
+        ),
+      ),
     )
       .trim()
       .split("\n", 1)[0] ?? "";
@@ -97,12 +210,18 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const preview =
     promptPreview.length > 0
       ? promptPreview
-      : gt("{count, plural, one {{count} attachment} other {{count} attachments}}", {
-          count: attachmentCount,
-        });
+      : attachmentCount === 0 && props.terminalLabel !== null
+        ? props.terminalLabel
+        : gt`${plural(
+            { count: attachmentCount },
+            {
+              one: part`${{ count: attachmentCount }} attachment`,
+              other: part`${{ count: attachmentCount }} attachments`,
+            },
+          )}`;
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
-    statusLabel: gt("Unsent draft"),
+    statusLabel: gt`Unsent draft`,
     projectDisplayName: isChatDraft ? null : props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -148,10 +267,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         onKeyDown={handleKeyDown}
       >
         <div
-          className={cn(
-            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
-            isChatDraft ? "h-[3.75rem]" : "h-[4.875rem]",
-          )}
+          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"
+          style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
@@ -160,18 +277,17 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 <span aria-hidden className="inline-flex min-w-0 shrink-0 items-center gap-1">
                   {draftProviders.length > 0 ? (
                     draftProviders.map((provider) => (
-                      <span key={provider.instanceId} className="inline-flex shrink-0 items-center">
-                        <ProviderInstanceIcon
-                          driverKind={provider.driverKind}
-                          displayName={provider.displayName}
-                          accentColor={provider.accentColor}
-                          acpRegistryAgentId={provider.acpRegistryAgentId}
-                          acpRegistryIconUrl={provider.acpRegistryIconUrl}
-                          showBadge={provider.showInstanceBadge}
-                          size="compact"
-                          iconClassName="size-3.5 opacity-80"
-                        />
-                      </span>
+                      <ProviderInstanceIcon
+                        key={provider.instanceId}
+                        driverKind={provider.driverKind}
+                        displayName={provider.displayName}
+                        accentColor={provider.accentColor}
+                        acpRegistryAgentId={provider.acpRegistryAgentId}
+                        acpRegistryIconUrl={provider.acpRegistryIconUrl}
+                        showBadge={provider.showInstanceBadge}
+                        size="compact"
+                        iconClassName="size-3.5 opacity-80"
+                      />
                     ))
                   ) : (
                     <MessageSquareIcon
@@ -181,23 +297,22 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                   )}
                 </span>
                 {showChatDeviceIcon ? (
-                  <span
+                  <EnvironmentMachineIcon
                     aria-hidden
-                    className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/70"
-                  >
-                    <EnvironmentMachineIcon
-                      aria-hidden
-                      kind={props.environmentMachine ?? "server"}
-                      className="size-3.5"
-                    />
-                  </span>
+                    kind={props.environmentMachine}
+                    className="size-3.5 shrink-0 text-sidebar-muted-foreground/70"
+                  />
                 ) : null}
                 <span className="flex-1" />
               </>
             ) : (
               <>
                 {props.project ? (
-                  <ProjectFavicon project={props.project} className="size-4 shrink-0" />
+                  <ProjectFavicon
+                    project={props.project}
+                    fallbackProjects={props.projectIconFallbacks}
+                    className="size-4 shrink-0"
+                  />
                 ) : null}
                 <span className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label">
                   {props.projectDisplayName}
@@ -210,31 +325,29 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
               )}
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={gt("Discard draft")}
-                      onClick={handleDiscard}
-                      className="pointer-events-none inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
-                    >
-                      <XIcon className="size-3" />
-                    </button>
-                  }
-                />
-                <TooltipPopup side="top">
-                  <T>Discard draft</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`Discard draft`}
+                    onClick={handleDiscard}
+                    className="pointer-events-none inline-flex cursor-pointer items-center rounded-md bg-transparent px-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/sidebar-row:pointer-events-auto group-hover/sidebar-row:opacity-100"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                }
+                label={
+                  <>
+                    <T>Discard draft</T>
+                  </>
+                }
+              />
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
           </div>
           <div
-            className={cn(
-              "truncate text-sm font-medium text-foreground/90",
-              isChatDraft ? "mt-1" : "mt-0.5",
-            )}
+            className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
+            dir={markdownProseDirection(preview)}
           >
             {preview}
           </div>
@@ -261,6 +374,7 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
 export function useSidebarDrafts(
   scopedProjectKeys: ReadonlySet<string> | null,
   routeDraftId: string | null,
+  terminalLabels: ReadonlyMap<string, string>,
 ): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
@@ -282,10 +396,12 @@ export function useSidebarDrafts(
         ) {
           continue;
         }
+        // Composer edits stay frozen while open; terminals come and go live.
         const isListed =
-          draftKey === routeDraftId
+          draftTerminalLabel(session, terminalLabels) !== null ||
+          (draftKey === routeDraftId
             ? routeDraftComposer !== null
-            : composerDraftHasUserContent(store.draftsByThreadKey[draftKey]);
+            : composerDraftHasUserContent(store.draftsByThreadKey[draftKey]));
         if (isListed) listed.push([draftKey, session]);
       }
       listed.sort(([, left], [, right]) => right.createdAt.localeCompare(left.createdAt));
@@ -298,16 +414,17 @@ export function useSidebarDrafts(
 export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   draftIds: readonly DraftId[];
   routeDraftComposer: ComposerThreadDraftState | null;
+  terminalLabels: ReadonlyMap<string, string>;
   jumpLabelByDraftId: ReadonlyMap<DraftId, string> | null;
   projectByKey: ReadonlyMap<string, EnvironmentProject>;
+  projectIconFallbacksByKey?: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
-  currentEnvironmentId?: string | null | undefined;
-  environmentLabelById?: ReadonlyMap<string, string> | undefined;
-  environmentMachineById?: ReadonlyMap<string, EnvironmentMachineKind> | undefined;
-  providerEntriesByEnvironment?:
-    | ReadonlyMap<string, ReadonlyMap<string, SidebarProviderEntryLike>>
-    | undefined;
+  currentEnvironmentId?: string | null;
+  environmentLabelById?: ReadonlyMap<string, string>;
+  environmentMachineById?: ReadonlyMap<string, EnvironmentMachineKind>;
+  providerEntriesByEnvironment?: ReadonlyMap<string, ReadonlyMap<string, SidebarProviderEntryLike>>;
   routeDraftId: string | null;
+  layout: SidebarRowLayout;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
     draftId: DraftId,
@@ -326,12 +443,15 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   const drafts = props.draftIds.flatMap((draftId) => {
     const session = draftThreadsByThreadKey[draftId];
     const composer =
-      draftId === props.routeDraftId ? props.routeDraftComposer : draftsByThreadKey[draftId];
-    return session && composer ? [{ draftId, session, composer }] : [];
+      (draftId === props.routeDraftId ? props.routeDraftComposer : null) ??
+      draftsByThreadKey[draftId] ??
+      null;
+    return session ? [{ draftId, session, composer }] : [];
   });
   if (drafts.length === 0) {
     return null;
   }
+  const cardHeight = `${draftCardHeightRem(props.layout)}rem`;
   return (
     <>
       {drafts.map(({ composer, draftId, session }) => {
@@ -342,9 +462,13 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             draftId={draftId}
             session={session}
             composer={composer}
+            terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
             project={props.projectByKey.get(projectKey) ?? null}
+            projectIconFallbacks={
+              props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
+            }
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
-            currentEnvironmentId={props.currentEnvironmentId}
+            currentEnvironmentId={props.currentEnvironmentId ?? null}
             environmentLabel={props.environmentLabelById?.get(session.environmentId) ?? null}
             environmentMachine={
               props.environmentMachineById?.get(session.environmentId) ?? "server"
@@ -355,6 +479,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
             }
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
+            cardHeight={cardHeight}
             onNavigate={props.onNavigateToDraft}
             onDiscard={discardComposerDraft}
             onContextMenu={props.onDraftContextMenu}

@@ -43,10 +43,7 @@ function AgentRuntimeRow({
           <p className="mt-1 text-xs text-muted-foreground">{runtime.model}</p>
         ) : null}
         {runtime.agents.length > 0 ? (
-          <ul
-            aria-label={gt("{name} agents", { name })}
-            className="mt-2 flex flex-wrap gap-2 text-sm"
-          >
+          <ul aria-label={gt`${{ name }} agents`} className="mt-2 flex flex-wrap gap-2 text-sm">
             {runtime.agents.map((agent) => (
               <li key={agent.id} className="rounded-md bg-muted px-2 py-1">
                 {agent.name}
@@ -85,7 +82,7 @@ function AgentComputer({ environment }: { readonly environment: EnvironmentPrese
   );
   return (
     <section
-      aria-label={gt("Agents on {label}", { label: environment.label })}
+      aria-label={gt`Agents on ${{ label: environment.label }}`}
       className="overflow-hidden rounded-xl border border-border bg-card"
     >
       <header className="flex items-center gap-2 border-b border-border px-4 py-3">
@@ -99,7 +96,7 @@ function AgentComputer({ environment }: { readonly environment: EnvironmentPrese
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label={gt("Refresh agents on {label}", { label: environment.label })}
+          aria-label={gt`Refresh agents on ${{ label: environment.label }}`}
           disabled={!connected || discovery.isPending}
           onClick={discovery.refresh}
         >

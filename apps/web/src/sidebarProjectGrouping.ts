@@ -8,18 +8,19 @@ import {
   derivePhysicalProjectKey,
   isPickableProjectMember,
   resolveScratchProjectScopeKey,
+  selectGroupDefaultProject,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "./i18n/messages";
 import type { Project } from "./types";
 import { isGeneralChatsProject } from "./generalChats";
 
-export const PROJECT_GROUPING_MODE_LABELS: Record<SidebarProjectGroupingMode, string> = {
-  repository: msg("Group by repository", { $context: "sidebar project grouping mode" }),
-  repository_path: msg("Group by repository path", { $context: "sidebar project grouping mode" }),
-  separate: msg("Keep separate", { $context: "sidebar project grouping mode" }),
+export const PROJECT_GROUPING_MODE_LABELS: Record<SidebarProjectGroupingMode, string | Msg> = {
+  repository: msg({ context: "sidebar project grouping mode" })`Group by repository`,
+  repository_path: msg({ context: "sidebar project grouping mode" })`Group by repository path`,
+  separate: msg({ context: "sidebar project grouping mode" })`Keep separate`,
 };
 
 export function withProjectGroupingOverride(
@@ -94,7 +95,7 @@ export function getSidebarProjectSettingsKey(
   );
 }
 
-export function resolveSidebarProjectScopeKey(input: {
+function resolveSidebarProjectScopeKey(input: {
   readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
   readonly key: string | null;
   readonly settings?: ProjectGroupingSettings;
@@ -241,7 +242,10 @@ export function buildSidebarProjectPickerEntries(input: {
           (project) =>
             project.environmentId === preferredProjectRef.environmentId &&
             project.id === preferredProjectRef.projectId,
-        ) ?? members.find((project) => project.environmentId === preferredProjectRef.environmentId))
+        ) ??
+        selectGroupDefaultProject(
+          members.filter((project) => project.environmentId === preferredProjectRef.environmentId),
+        ))
       : null;
     const targetProject =
       preferredProject ??

@@ -13,7 +13,7 @@ export function NewThreadButton(props: ComponentProps<typeof SharedNewThreadButt
     <FloatingActionButton
       {...props}
       icon="square.and.pencil"
-      label={props.accessibilityLabel ?? gt("New thread")}
+      label={props.accessibilityLabel ?? gt`New thread`}
       tone="primary"
       variant={props.extended ? "extended" : "large"}
     />

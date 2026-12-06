@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { QueuedPrompt } from "@t3tools/client-runtime/state/queued-prompts";
 import { MessageId, RunId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -6,153 +5,72 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { QueuedMessageChips } from "./QueuedMessageChips";
 
-function Queue({
-  attachments,
-  onUpdate,
-}: {
-  attachments: QueuedPrompt["attachments"];
-  onUpdate: (messageId: string, text: string) => void;
-}) {
-  const [messages, setMessages] = useState<QueuedPrompt[]>([
-    {
-      messageId: MessageId.make("queued"),
-      runId: RunId.make("queued-run"),
-      holdUntilUserAction: false,
-      text: "Original prompt",
-      attachments,
-      queuedAt: "2026-10-10T00:00:00Z",
-    },
-  ]);
-  return (
-    <QueuedMessageChips
-      queuedMessages={messages}
-      onSteer={vi.fn()}
-      onRemove={vi.fn()}
-      onReorder={vi.fn()}
-      onUpdate={(messageId, text) => {
-        onUpdate(messageId, text);
-        setMessages((current) =>
-          current.map((message) =>
-            message.messageId === messageId ? { ...message, text } : message,
-          ),
-        );
-      }}
-    />
-  );
-}
-
-async function renderQueue(attachments: QueuedPrompt["attachments"] = []) {
-  const onUpdate = vi.fn();
-  const screen = await render(<Queue attachments={attachments} onUpdate={onUpdate} />);
-  const { container } = screen;
-  const button = (label: string) =>
-    container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+function prompt(id: string, overrides: Partial<QueuedPrompt> = {}): QueuedPrompt {
   return {
-    onUpdate,
-    container,
-    button,
-    startEdit: async () => {
-      await act(() => button("Edit queued message").click());
-      return container.querySelector("textarea")!;
-    },
-    [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
+    messageId: MessageId.make(id),
+    runId: RunId.make(`run-${id}`),
+    holdUntilUserAction: false,
+    text: `Prompt ${id}`,
+    attachments: [],
+    queuedAt: "2026-10-10T00:00:00Z",
+    ...overrides,
   };
 }
 
-async function typeText(input: HTMLTextAreaElement, text: string) {
-  await act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-function listenForBubbledKeys() {
-  const listener = vi.fn();
-  document.body.addEventListener("keydown", listener);
-  return Object.assign(listener, {
-    [Symbol.dispose]: () => document.body.removeEventListener("keydown", listener),
-  });
-}
-
-it("focuses the edit field, allows caret placement, and saves multiline changes", async () => {
-  await using queue = await renderQueue();
-  const { onUpdate, container, button, startEdit } = queue;
-  const input = await startEdit();
-  expect(document.activeElement).toBe(input);
-  expect(input.value).toBe("Original prompt");
-
-  // Pointer events on the editor must retain native caret placement.
-  const pointerDown = new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
-  await act(() => input.dispatchEvent(pointerDown));
-  expect(pointerDown.defaultPrevented).toBe(false);
-  input.setSelectionRange(3, 3);
-  expect(input.selectionStart).toBe(3);
-
-  await typeText(input, "Updated prompt\nwith a second line");
-  await act(() => button("Save queued prompt").click());
-  expect(onUpdate).toHaveBeenCalledExactlyOnceWith("queued", "Updated prompt\nwith a second line");
-  expect(container.querySelector("textarea")).toBeNull();
-  expect(container.textContent).toContain("Updated prompt\nwith a second line");
+const handlers = () => ({
+  onSteer: vi.fn(),
+  onRemove: vi.fn(),
+  onReorder: vi.fn(),
+  onEdit: vi.fn(),
+  onCancelEdit: vi.fn(),
 });
 
-it("discards cancelled edits and handles save/cancel shortcuts without bubbling", async () => {
-  await using queue = await renderQueue();
-  const { onUpdate, container, button, startEdit } = queue;
-  let input = await startEdit();
-  await typeText(input, "Discard this");
-  await act(() => button("Cancel editing queued prompt").click());
-  expect(onUpdate).not.toHaveBeenCalled();
+it("edits in the composer, marks the edited row, and blocks a second edit", async () => {
+  const messages = [prompt("a"), prompt("b")];
+  const props = handlers();
+  await using screen = await render(<QueuedMessageChips queuedMessages={messages} {...props} />);
+  const editButtons = () => [
+    ...screen.container.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Edit queued message"]',
+    ),
+  ];
+  await act(() => editButtons()[1]!.click());
+  expect(props.onEdit).toHaveBeenCalledExactlyOnceWith(messages[1]);
 
-  input = await startEdit();
-  expect(input.value).toBe("Original prompt");
-  using bubbledKey = listenForBubbledKeys();
-  const escape = new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-  });
-  await act(() => input.dispatchEvent(escape));
-  expect(escape.defaultPrevented).toBe(true);
-  expect(bubbledKey).not.toHaveBeenCalled();
-  expect(container.querySelector("textarea")).toBeNull();
-  expect(onUpdate).not.toHaveBeenCalled();
-
-  input = await startEdit();
-  await typeText(input, "Save with keyboard");
-  const save = new KeyboardEvent("keydown", {
-    key: "Enter",
-    ctrlKey: true,
-    bubbles: true,
-    cancelable: true,
-  });
-  await act(() => input.dispatchEvent(save));
-  expect(save.defaultPrevented).toBe(true);
-  expect(bubbledKey).not.toHaveBeenCalled();
-  expect(onUpdate).toHaveBeenCalledExactlyOnceWith("queued", "Save with keyboard");
+  await screen.rerender(
+    <QueuedMessageChips
+      queuedMessages={messages}
+      editingMessageId={messages[1]!.messageId}
+      {...props}
+    />,
+  );
+  expect(screen.container.querySelector('li[aria-current="true"]')?.textContent).toContain(
+    "Editing in the composer",
+  );
+  expect(editButtons().map((button) => button.disabled)).toEqual([true]);
+  await act(() =>
+    screen.container
+      .querySelector<HTMLButtonElement>('button[aria-label="Cancel editing queued message"]')!
+      .click(),
+  );
+  expect(props.onCancelEdit).toHaveBeenCalledOnce();
 });
 
-it("rejects an empty prompt while allowing an attachment-only edit", async () => {
-  {
-    await using queue = await renderQueue();
-    const input = await queue.startEdit();
-    await typeText(input, "   ");
-    expect(queue.button("Save queued prompt").disabled).toBe(true);
-    await act(() => queue.button("Save queued prompt").click());
-    expect(queue.onUpdate).not.toHaveBeenCalled();
-  }
-
-  await using queue = await renderQueue([
-    {
-      type: "image",
-      id: "image",
-      name: "reference.png",
-      mimeType: "image/png",
-      sizeBytes: 1,
-    },
-  ]);
-  await typeText(await queue.startEdit(), "");
-  expect(queue.button("Save queued prompt").disabled).toBe(false);
-  await act(() => queue.button("Save queued prompt").click());
-  expect(queue.onUpdate).toHaveBeenCalledExactlyOnceWith("queued", "");
-  expect(queue.container.textContent).toContain("reference.png");
+it("disables edits while blocked and steering while the workspace is missing", async () => {
+  const messages = [prompt("a", { holdUntilUserAction: true })];
+  const props = handlers();
+  await using screen = await render(
+    <QueuedMessageChips
+      queuedMessages={messages}
+      editBlockedReason="Answer the question to edit queued messages"
+      workspaceMissing
+      {...props}
+    />,
+  );
+  const button = (label: string) =>
+    screen.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  expect(button("Edit queued message").disabled).toBe(true);
+  expect(button("Steer queued prompt 1").disabled).toBe(true);
+  expect(button("Remove queued message").disabled).toBe(false);
+  expect(screen.container.textContent).toContain("Queue paused");
 });

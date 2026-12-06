@@ -1,4 +1,5 @@
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
+import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
 const T3CODE_CODEX_LAUNCH_ARGS_ENV = "T3CODE_CODEX_LAUNCH_ARGS";
 export const CODEX_DEFAULT_AUTO_COMPACT_TOKEN_LIMIT = 180_000;
@@ -28,18 +29,24 @@ export const resolveCodexLaunchArgs = (
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
   const override = environment[T3CODE_CODEX_LAUNCH_ARGS_ENV];
-  return override?.trim() ? override : launchArgs?.trim() || "";
+  return override?.trim() ? override : launchArgs?.trim() ? launchArgs : "";
 };
 
 const codexLaunchArgv = (launchArgs?: string): ReadonlyArray<string> => tokenizeCliArgs(launchArgs);
 
-// T3 unsubscribes only when it unloads a thread; Codex's own unload delay would stack on that.
-export const codexAppServerArgs = (launchArgs?: string) => [
-  "app-server",
-  "-c",
-  "thread_unload_delay_secs=0",
-  ...codexLaunchArgv(launchArgs),
-];
+export const codexUsesStrictConfig = (launchArgs?: string) =>
+  codexLaunchArgv(launchArgs).includes("--strict-config");
+
+export const codexAppServerArgs = (launchArgs?: string, strictConfigVersion?: string | null) => {
+  const args = codexLaunchArgv(launchArgs);
+  // Strict config rejects this key before Codex 0.154. Leave unknown versions untouched.
+  const setUnloadDelay =
+    !args.includes("--strict-config") ||
+    (strictConfigVersion != null &&
+      parseSemver(strictConfigVersion) !== null &&
+      compareSemverVersions(strictConfigVersion, "0.154.0") >= 0);
+  return ["app-server", ...(setUnloadDelay ? ["-c", "thread_unload_delay_secs=0"] : []), ...args];
+};
 
 interface LaunchArgFilter {
   readonly switches: ReadonlySet<string>;
@@ -103,20 +110,13 @@ export const codexExecLaunchArgs = (launchArgs?: string) =>
 
 export const codexMcpListLaunchArgs = (launchArgs?: string) =>
   omitFeatureEnables(filterLaunchArgs(launchArgs, MCP_LIST_FILTER), MCP_LIST_DISABLED_FEATURES);
+/** After Dark: compact long-running sessions unless the arguments already set a limit. */
+export const withCodexAutoCompactDefault = (args: ReadonlyArray<string>) =>
+  hasCodexConfigOverride(args, CODEX_AUTO_COMPACT_CONFIG_KEY)
+    ? [...args]
+    : [...args, "-c", `${CODEX_AUTO_COMPACT_CONFIG_KEY}=${CODEX_DEFAULT_AUTO_COMPACT_TOKEN_LIMIT}`];
+
 export const codexSessionAppServerArgs = (
   appServerArgs: ReadonlyArray<string> | undefined,
   launchArgs: string | undefined,
-) => {
-  const launchAppServerArgs = codexAppServerArgs(launchArgs);
-  const combinedArgs = appServerArgs
-    ? [...launchAppServerArgs, ...appServerArgs]
-    : [...launchAppServerArgs];
-  if (hasCodexConfigOverride(combinedArgs, CODEX_AUTO_COMPACT_CONFIG_KEY)) {
-    return combinedArgs;
-  }
-  return [
-    ...combinedArgs,
-    "-c",
-    `${CODEX_AUTO_COMPACT_CONFIG_KEY}=${CODEX_DEFAULT_AUTO_COMPACT_TOKEN_LIMIT}`,
-  ];
-};
+) => withCodexAutoCompactDefault([...codexAppServerArgs(launchArgs), ...(appServerArgs ?? [])]);

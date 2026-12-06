@@ -121,7 +121,7 @@ export function DesktopTaskActivityCoordinator() {
     if (!validTaskResponse(tasks, response)) {
       void bridge?.setTaskActivityResponseResult?.({
         ...target,
-        error: gt("This request is no longer available. Open the chat to check its latest state."),
+        error: gt`This request is no longer available. Open the chat to check its latest state.`,
       });
       return;
     }
@@ -153,13 +153,11 @@ export function DesktopTaskActivityCoordinator() {
           error =
             failure instanceof Error
               ? failure.message
-              : gt("Could not send your response. Try again.");
+              : gt`Could not send your response. Try again.`;
         }
       } catch (failure) {
         error =
-          failure instanceof Error
-            ? failure.message
-            : gt("Could not send your response. Try again.");
+          failure instanceof Error ? failure.message : gt`Could not send your response. Try again.`;
       } finally {
         responsesInFlight.current.delete(key);
       }

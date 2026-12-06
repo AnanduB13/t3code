@@ -55,17 +55,17 @@ export function DirectNotificationSettings() {
         void save({ directChatNotificationsEnabled: true, androidChatNotificationsEnabled: true });
       else if (result.type === "denied" && !result.canAskAgain)
         Alert.alert(
-          gt("Allow notifications"),
-          gt("Enable notifications for T3 Code in system settings."),
+          gt`Allow notifications`,
+          gt`Enable notifications for T3 Code in system settings.`,
           [
-            { text: gt("Cancel"), style: "cancel" },
-            { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+            { text: gt`Cancel`, style: "cancel" },
+            { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
           ],
         );
     } catch (error) {
       Alert.alert(
-        gt("Notifications unavailable"),
-        error instanceof Error ? error.message : gt("Please try again."),
+        gt`Notifications unavailable`,
+        error instanceof Error ? error.message : gt`Please try again.`,
       );
     } finally {
       setBusy(false);
@@ -74,15 +74,11 @@ export function DirectNotificationSettings() {
   return (
     <SettingsSwitchRow
       icon="bell.badge"
-      label={gt("Direct chat notifications")}
+      label={gt`Direct chat notifications`}
       subtitle={
         Platform.OS === "android" && androidNotifications
-          ? gt(
-              "System alerts when a run finishes or needs attention, with quiet progress while it runs.",
-            )
-          : gt(
-              "System alerts when a run finishes or needs attention while connected. Use T3 Connect for delivery when the app is suspended or closed.",
-            )
+          ? gt`System alerts when a run finishes or needs attention, with quiet progress while it runs.`
+          : gt`System alerts when a run finishes or needs attention while connected. Use T3 Connect for delivery when the app is suspended or closed.`
       }
       disabled={busy || !AsyncResult.isSuccess(preferences)}
       value={

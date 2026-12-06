@@ -93,8 +93,8 @@ export function SkillsDialog(props: {
       resetCreateForm();
       toastManager.add({
         type: "success",
-        title: gt("Created ${skill}", { skill: result.value.skill.name }),
-        description: gt("The project skill is ready to use."),
+        title: gt`Created \$${{ skill: result.value.skill.name }}`,
+        description: gt`The project skill is ready to use.`,
       });
       return;
     }
@@ -102,8 +102,8 @@ export function SkillsDialog(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not create skill"),
-        description: thrownErrorMessage(error, m) ?? gt("The backend rejected this skill."),
+        title: gt`Could not create skill`,
+        description: thrownErrorMessage(error, m) ?? gt`The backend rejected this skill.`,
       });
     }
   };
@@ -140,7 +140,7 @@ export function SkillsDialog(props: {
                       <p className="mt-0.5 text-muted-foreground text-xs">
                         {skill.shortDescription ??
                           skill.description ??
-                          gt("No description provided.")}
+                          gt`No description provided.`}
                       </p>
                     </div>
                     <Button
@@ -206,7 +206,7 @@ export function SkillsDialog(props: {
                     id="new-skill-description"
                     nativeInput
                     value={description}
-                    placeholder={gt("What the skill does and when the agent should use it")}
+                    placeholder={gt`What the skill does and when the agent should use it`}
                     onChange={(event) => setDescription(event.currentTarget.value)}
                   />
                 </div>
@@ -220,7 +220,7 @@ export function SkillsDialog(props: {
                   <Textarea
                     id="new-skill-instructions"
                     value={instructions}
-                    placeholder={gt("Describe the workflow the agent should follow…")}
+                    placeholder={gt`Describe the workflow the agent should follow…`}
                     onChange={(event) => setInstructions(event.currentTarget.value)}
                   />
                 </div>
@@ -229,7 +229,7 @@ export function SkillsDialog(props: {
                     <T>Cancel</T>
                   </Button>
                   <Button type="submit" disabled={!canCreate}>
-                    {isCreating ? gt("Creating…") : gt("Create skill")}
+                    {isCreating ? gt`Creating…` : gt`Create skill`}
                   </Button>
                 </div>
               </form>

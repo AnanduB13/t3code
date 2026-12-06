@@ -41,7 +41,7 @@ export function CompactBrandTitle(
       }
       aria-level={1}
       accessibilityLabel={
-        props.accessibilityLabel ?? gt("{appName}, Threads", { appName: "T3 Code: After Dark" })
+        props.accessibilityLabel ?? gt`${{ appName: "T3 Code: After Dark" }}, Threads`
       }
       accessible
       role="heading"

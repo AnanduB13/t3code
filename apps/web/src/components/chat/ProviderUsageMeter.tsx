@@ -17,8 +17,8 @@ function formatReset(value: string | null | undefined, resolve: MessageResolver)
   if (remainingMs <= 0) return resolve(msg("Resetting soon"));
   const hours = Math.ceil(remainingMs / 3_600_000);
   return hours < 24
-    ? resolve(msg("Resets in {hours}h", { hours }))
-    : resolve(msg("Resets in {days}d", { days: Math.ceil(hours / 24) }));
+    ? resolve(msg`Resets in ${{ hours }}h`)
+    : resolve(msg`Resets in ${{ days: Math.ceil(hours / 24) }}d`);
 }
 
 function usageColor(remainingPercent: number): string {
@@ -88,11 +88,7 @@ export function ProviderUsageMeter(props: {
           <button
             type="button"
             className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground outline-none transition-colors hover:bg-accent data-[pressed]:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            aria-label={gt("{provider} {window} usage: {percent}% remaining", {
-              provider: displayName,
-              window: windowLabel.toLowerCase(),
-              percent: Math.round(remainingPercent),
-            })}
+            aria-label={gt`${{ provider: displayName }} ${{ window: windowLabel.toLowerCase() }} usage: ${{ percent: Math.round(remainingPercent) }}% remaining`}
           >
             <UsageGauge remainingPercent={remainingPercent} />
           </button>
@@ -153,7 +149,7 @@ export function ProviderUsageMeter(props: {
                 <div
                   className="h-1.5 overflow-hidden rounded-full bg-muted/60"
                   role="progressbar"
-                  aria-label={gt("{window} usage remaining", { window: window.label })}
+                  aria-label={gt`${{ window: window.label }} usage remaining`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(remaining)}
@@ -172,16 +168,11 @@ export function ProviderUsageMeter(props: {
           {provider.usageLimits.unavailable ? (
             <div className="text-3xs text-muted-foreground/60">
               {provider.usageLimits.unavailable.message ??
-                gt("Could not refresh usage. Showing last reported limits.")}
+                gt`Could not refresh usage. Showing last reported limits.`}
             </div>
           ) : null}
           <div className="text-3xs text-muted-foreground/55">
-            {gt("Updated {time}", {
-              time: new Date(provider.usageLimits.checkedAt).toLocaleTimeString([], {
-                hour: "numeric",
-                minute: "2-digit",
-              }),
-            })}
+            {gt`Updated ${{ time: new Date(provider.usageLimits.checkedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}`}
           </div>
         </div>
       </PopoverPopup>

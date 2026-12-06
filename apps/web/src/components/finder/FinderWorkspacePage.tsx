@@ -18,7 +18,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -287,8 +287,7 @@ export function FinderWorkspacePage() {
     (entry) => filterQuery.length === 0 || entry.name.toLowerCase().includes(filterQuery),
   );
 
-  const guardDirty = () =>
-    !dirty || window.confirm(gt("Discard the unsaved changes in this file?"));
+  const guardDirty = () => !dirty || window.confirm(gt`Discard the unsaved changes in this file?`);
   const clearFile = () => {
     setSelectedEntry(null);
     setOpenFilePath(null);
@@ -377,8 +376,8 @@ export function FinderWorkspacePage() {
     const result = await action();
     if (result._tag !== "Success") {
       toastManager.add({
-        title: gt("File operation failed"),
-        description: gt("The backend rejected this operation."),
+        title: gt`File operation failed`,
+        description: gt`The backend rejected this operation.`,
         type: "error",
       });
       return false;
@@ -391,7 +390,7 @@ export function FinderWorkspacePage() {
   const create = (kind: "file" | "directory") => {
     if (!environmentId || !rootPath) return;
     const name = window
-      .prompt(kind === "file" ? gt("Name for the new file") : gt("Name for the new directory"))
+      .prompt(kind === "file" ? gt`Name for the new file` : gt`Name for the new directory`)
       ?.trim();
     if (!name || name.includes("/") || name.includes("\\")) return;
     const path = relativeInRoot(joinPath(currentDirectory, name));
@@ -405,7 +404,7 @@ export function FinderWorkspacePage() {
   };
   const rename = () => {
     if (!environmentId || !rootPath || !selectedEntry) return;
-    const name = window.prompt(gt("Rename to"), selectedEntry.name)?.trim();
+    const name = window.prompt(gt`Rename to`, selectedEntry.name)?.trim();
     if (!name || name.includes("/") || name.includes("\\")) return;
     const source = relativeInRoot(selectedEntry.fullPath);
     const destination = relativeInRoot(joinPath(currentDirectory, name));
@@ -428,7 +427,7 @@ export function FinderWorkspacePage() {
       !environmentId ||
       !rootPath ||
       !selectedEntry ||
-      !window.confirm(gt("Delete “{name}”? This cannot be undone.", { name: selectedEntry.name }))
+      !window.confirm(gt`Delete “${{ name: selectedEntry.name }}”? This cannot be undone.`)
     ) {
       return;
     }
@@ -450,7 +449,7 @@ export function FinderWorkspacePage() {
       input: { cwd: activeFileRoot, relativePath: openRelativePath, contents },
     });
     if (result._tag !== "Success") {
-      toastManager.add({ title: gt("Could not save file"), type: "error" });
+      toastManager.add({ title: gt`Could not save file`, type: "error" });
       return;
     }
     setLocalEdit((current) => current && { ...current, base: contents });
@@ -487,7 +486,7 @@ export function FinderWorkspacePage() {
       <header className="flex h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b px-3">
         <strong className="mr-1 text-sm">Finder</strong>
         <select
-          aria-label={gt("Device")}
+          aria-label={gt`Device`}
           className="h-7 max-w-56 rounded-md border bg-background px-2 text-sm"
           value={environmentId ?? ""}
           onChange={(event) => selectEnvironment(event.target.value as EnvironmentId)}
@@ -599,14 +598,14 @@ export function FinderWorkspacePage() {
           <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
             <Input
               className="h-7 max-w-64"
-              placeholder={gt("Search this folder")}
+              placeholder={gt`Search this folder`}
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt("New file")}
+              aria-label={gt`New file`}
               onClick={() => create("file")}
             >
               <PlusIcon />
@@ -614,7 +613,7 @@ export function FinderWorkspacePage() {
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt("New folder")}
+              aria-label={gt`New folder`}
               onClick={() => create("directory")}
             >
               <FolderPlusIcon />
@@ -623,7 +622,7 @@ export function FinderWorkspacePage() {
               size="icon-xs"
               variant="ghost"
               disabled={!selectedEntry}
-              aria-label={gt("Rename")}
+              aria-label={gt`Rename`}
               onClick={rename}
             >
               <PencilIcon />
@@ -632,7 +631,7 @@ export function FinderWorkspacePage() {
               size="icon-xs"
               variant="ghost"
               disabled={!selectedEntry}
-              aria-label={gt("Delete")}
+              aria-label={gt`Delete`}
               onClick={remove}
             >
               <Trash2Icon />
@@ -654,7 +653,7 @@ export function FinderWorkspacePage() {
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={gt("Close editor")}
+                  aria-label={gt`Close editor`}
                   onClick={() => {
                     if (guardDirty()) clearFile();
                   }}
@@ -746,26 +745,36 @@ export function FinderWorkspacePage() {
             <span>
               {openFilePath
                 ? openFilePath
-                : gt("{count, plural, one {{count} item} other {{count} items}}", {
-                    count: entries.length,
-                  })}
+                : gt`${plural(
+                    { count: entries.length },
+                    {
+                      one: part`${{ count: entries.length }} item`,
+                      other: part`${{ count: entries.length }} items`,
+                    },
+                  )}`}
             </span>
             <span>
               {openFilePath
                 ? file.data?.truncated
-                  ? gt("Preview only · file exceeds 1 MB")
-                  : gt(
-                      "{lines, plural, one {{lines} line} other {{lines} lines}} · {bytes, plural, one {{bytes} byte} other {{bytes} bytes}}",
+                  ? gt`Preview only · file exceeds 1 MB`
+                  : gt`${plural(
+                      { lines: contents.split("\n").length },
                       {
-                        lines: contents.split("\n").length,
-                        bytes: new TextEncoder().encode(contents).length,
+                        one: part`${{ lines: contents.split("\n").length }} line`,
+                        other: part`${{ lines: contents.split("\n").length }} lines`,
                       },
-                    )
+                    )} · ${plural(
+                      { bytes: new TextEncoder().encode(contents).length },
+                      {
+                        one: part`${{ bytes: new TextEncoder().encode(contents).length }} byte`,
+                        other: part`${{ bytes: new TextEncoder().encode(contents).length }} bytes`,
+                      },
+                    )}`
                 : browse.isPending
-                  ? gt("Loading…")
+                  ? gt`Loading…`
                   : environmentId
-                    ? gt("Connected", { $context: "device connection status" })
-                    : gt("No connected environment")}
+                    ? gt({ context: "device connection status" })`Connected`
+                    : gt`No connected environment`}
             </span>
           </footer>
         </section>

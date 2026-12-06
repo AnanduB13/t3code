@@ -1,5 +1,10 @@
-import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-order";
+import {
+  NAVIGATION_TAB_LABELS,
+  selectedNavigationTab,
+  visibleNavigationTabs,
+} from "./navigation-tab-order";
 import { requireNativeView } from "expo";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
   Keyboard,
@@ -11,7 +16,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MenuAction } from "@react-native-menu/menu";
-import { useGT } from "gt-react-native";
 
 import { AndroidAnchoredMenu } from "../../../components/ui/AndroidAnchoredMenu.android";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
@@ -38,6 +42,9 @@ interface NativeNavigationProps extends ViewProps {
   readonly rail: boolean;
   readonly floating: boolean;
   readonly tabs: readonly string[];
+  readonly tabTitles: Readonly<Record<string, string>>;
+  readonly expandedTabTitles: Readonly<Record<string, string>>;
+  readonly newThreadTitle: string;
   readonly selectedTab: AndroidWorkspaceNavigationTab;
   readonly dark: boolean;
   readonly textScale: number;
@@ -58,6 +65,12 @@ interface NativeNavigationProps extends ViewProps {
   readonly onOverlayChange: (event: NativeSyntheticEvent<{ readonly overlay: boolean }>) => void;
 }
 
+const TAB_TITLES = {
+  ...NAVIGATION_TAB_LABELS,
+  threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
+  settings: msg("Settings"),
+};
+
 const NativeNavigation = requireNativeView<NativeNavigationProps>("T3WorkspaceNavigation");
 
 function nativeColor(value: string) {
@@ -75,8 +88,9 @@ export function AndroidWorkspaceNavigation(props: {
   /** The rail needs the whole workspace while it widens over the list. */
   readonly onOverlayChange?: (overlay: boolean) => void;
 }) {
-  const gt = useGT();
   const workspace = useWorkspaceTabs()!;
+  const gt = useGT();
+  const m = useMessages();
   const order = useNavigationTabOrder();
   const hidden = useHiddenNavigationTabs();
   const root = useAndroidWorkspaceRoot();
@@ -92,7 +106,7 @@ export function AndroidWorkspaceNavigation(props: {
   const window = useWindowDimensions();
   const rail = Boolean(props.rail);
   const floating = !rail && Boolean(props.floating);
-  const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings"];
+  const tabs = [...visibleNavigationTabs(order, hidden, rail ? 5 : 4), "settings" as const];
   const { containerColor, indicatorColor, selectedColor, unselectedColor } =
     androidWorkspaceNavigationColors(colors, rail, floating);
   const selectedTab = selectedNavigationTab(
@@ -111,13 +125,13 @@ export function AndroidWorkspaceNavigation(props: {
   const homeModeActions: MenuAction[] = [
     {
       id: "projects",
-      title: gt("Projects"),
+      title: gt`Projects`,
       image: "folder",
       state: homeMode === "projects" ? "on" : undefined,
     },
     {
       id: "chats",
-      title: gt("Chats"),
+      title: gt`Chats`,
       image: "text.bubble",
       state: homeMode === "chats" ? "on" : undefined,
     },
@@ -150,6 +164,9 @@ export function AndroidWorkspaceNavigation(props: {
             rail={rail}
             floating={floating}
             tabs={tabs}
+            tabTitles={Object.fromEntries(tabs.map((tab) => [tab, m(TAB_TITLES[tab])]))}
+            expandedTabTitles={{ pullRequests: gt`Pull requests` }}
+            newThreadTitle={gt`New thread`}
             selectedTab={selectedTab}
             dark={themeAppearance === "dark"}
             textScale={scale}
@@ -177,7 +194,13 @@ export function AndroidWorkspaceNavigation(props: {
               // The provider renders inside the root stack's layout, so the container's root state is
               // that stack's current state.
               const rootState = rootNavigationRef.getRootState();
-              if (root && rootState) {
+              // Between list tabs over Home alone the reset changes nothing, but its new state object
+              // still re-renders every screen that reads focus.
+              const alreadyHome =
+                tab !== "settings" &&
+                rootState?.routes.length === 1 &&
+                rootState.routes[0]?.name === "Home";
+              if (root && rootState && !alreadyHome) {
                 navigation.dispatch({
                   ...CommonActions.reset(
                     androidWorkspaceTabNavigationState(rootState, tab, layout.usesSplitView),

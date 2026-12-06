@@ -168,14 +168,8 @@ function ChatWorkspaceDivider(props: {
       role="separator"
       aria-label={
         vertical
-          ? gt("Resize chat columns {first} and {second}", {
-              first: props.dividerIndex + 1,
-              second: props.dividerIndex + 2,
-            })
-          : gt("Resize chat rows {first} and {second}", {
-              first: props.dividerIndex + 1,
-              second: props.dividerIndex + 2,
-            })
+          ? gt`Resize chat columns ${{ first: props.dividerIndex + 1 }} and ${{ second: props.dividerIndex + 2 }}`
+          : gt`Resize chat rows ${{ first: props.dividerIndex + 1 }} and ${{ second: props.dividerIndex + 2 }}`
       }
       aria-orientation={vertical ? "vertical" : "horizontal"}
       aria-valuemin={0}
@@ -368,10 +362,7 @@ export function ChatWorkspace({
                     ? `relative isolate flex min-h-0 min-w-0 ${paneEntries.length > 1 ? "z-10 ring-1 ring-inset ring-info/70" : ""}`
                     : "relative isolate hidden min-h-0 min-w-0 md:flex"
                 }
-                aria-label={gt("Chat pane {index} of {count}", {
-                  index: index + 1,
-                  count: paneEntries.length,
-                })}
+                aria-label={gt`Chat pane ${{ index: index + 1 }} of ${{ count: paneEntries.length }}`}
                 aria-current={active ? "true" : undefined}
                 data-chat-workspace-pane={index}
                 data-active={active ? "true" : "false"}

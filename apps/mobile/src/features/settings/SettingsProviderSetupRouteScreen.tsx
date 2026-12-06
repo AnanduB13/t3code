@@ -102,7 +102,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
   const insets = useSafeAreaInsets();
   const { presentationById } = useEnvironments();
   const environment = presentationById.get(environmentId);
-  const environmentLabel = environment?.entry.target.label ?? gt("this environment");
+  const environmentLabel = environment?.entry.target.label ?? gt`this environment`;
   const isConnected = environment?.connection.phase === "connected";
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const provider = config?.providers.find((item) => item.instanceId === instanceId);
@@ -165,7 +165,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
   const usesBrowser = authMethod === "oauth-personal" || authMethod === "oauth-business";
   const methodLabel =
     ANTIGRAVITY_AUTH_METHODS.find((method) => method.value === authMethod)?.label ??
-    gt("Google account");
+    gt`Google account`;
 
   // Return URLs never enter saved drafts, navigation params, or diagnostics.
   const [callbackAuth, setCallbackAuth] = useState({ flowId: auth?.flowId, phase: auth?.phase });
@@ -206,7 +206,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
     if (!patch) return;
     void perform(
       () => updateSettings({ environmentId, input: { patch } }),
-      gt("Could not change this provider. Reconnect and try again."),
+      gt`Could not change this provider. Reconnect and try again.`,
     );
   };
 
@@ -247,7 +247,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
             <Text className="text-base text-white">
               <T>Could not check your environment access.</T>
             </Text>
-            <SetupButton label={gt("Retry")} onPress={access.refresh} />
+            <SetupButton label={gt`Retry`} onPress={access.refresh} />
           </View>
         ) : !access.data ? (
           <Text className="text-base text-white">
@@ -276,17 +276,17 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                 {provider.enabled
                   ? provider.installed
                     ? provider.version
-                      ? gt("Enabled. Installed {version}", { version: provider.version })
-                      : gt("Enabled. Installed")
-                    : gt("Enabled. Not installed")
+                      ? gt`Enabled. Installed ${{ version: provider.version }}`
+                      : gt`Enabled. Installed`
+                    : gt`Enabled. Not installed`
                   : provider.installed
                     ? provider.version
-                      ? gt("Disabled. Installed {version}", { version: provider.version })
-                      : gt("Disabled. Installed")
-                    : gt("Disabled. Not installed")}
+                      ? gt`Disabled. Installed ${{ version: provider.version }}`
+                      : gt`Disabled. Installed`
+                    : gt`Disabled. Not installed`}
               </Text>
               <SetupButton
-                label={provider.enabled ? gt("Disable Antigravity") : gt("Enable Antigravity")}
+                label={provider.enabled ? gt`Disable Antigravity` : gt`Enable Antigravity`}
                 disabled={controlsDisabled}
                 onPress={() => {
                   if (!provider.enabled) {
@@ -294,15 +294,12 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                     return;
                   }
                   Alert.alert(
-                    gt("Disable Antigravity?"),
-                    gt(
-                      "This stops Antigravity sessions on {environment}. Google credentials stay saved.",
-                      { environment: environmentLabel },
-                    ),
+                    gt`Disable Antigravity?`,
+                    gt`This stops Antigravity sessions on ${{ environment: environmentLabel }}. Google credentials stay saved.`,
                     [
-                      { text: gt("Cancel"), style: "cancel" },
+                      { text: gt`Cancel`, style: "cancel" },
                       {
-                        text: gt("Disable"),
+                        text: gt`Disable`,
                         style: "destructive",
                         onPress: () => setEnabled(false),
                       },
@@ -318,19 +315,14 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                     <Text accessibilityLiveRegion="polite" className="text-base text-white">
                       {installation.phase === "downloading"
                         ? installation.totalBytes === null
-                          ? gt("Downloading {downloaded} MB", {
-                              downloaded: Math.round(installation.downloadedBytes / 1_048_576),
-                            })
-                          : gt("Downloading {downloaded} of {total} MB", {
-                              downloaded: Math.round(installation.downloadedBytes / 1_048_576),
-                              total: Math.round(installation.totalBytes / 1_048_576),
-                            })
+                          ? gt`Downloading ${{ downloaded: Math.round(installation.downloadedBytes / 1_048_576) }} MB`
+                          : gt`Downloading ${{ downloaded: Math.round(installation.downloadedBytes / 1_048_576) }} of ${{ total: Math.round(installation.totalBytes / 1_048_576) }} MB`
                         : installation.phase === "extracting"
-                          ? gt("Extracting Antigravity files.")
-                          : gt("Checking the Antigravity installation.")}
+                          ? gt`Extracting Antigravity files.`
+                          : gt`Checking the Antigravity installation.`}
                     </Text>
                     <SetupButton
-                      label={gt("Cancel install")}
+                      label={gt`Cancel install`}
                       disabled={controlsDisabled || installation.operationId === null}
                       onPress={() => {
                         const operationId = installation.operationId;
@@ -338,7 +330,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                         void perform(
                           () =>
                             cancelInstall({ environmentId, input: { instanceId, operationId } }),
-                          gt("Could not cancel the install. Try again."),
+                          gt`Could not cancel the install. Try again.`,
                         );
                       }}
                     />
@@ -347,15 +339,15 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                   <SetupButton
                     label={
                       installation?.phase === "failed" || installation?.phase === "cancelled"
-                        ? gt("Retry install")
-                        : gt("Install Antigravity")
+                        ? gt`Retry install`
+                        : gt`Install Antigravity`
                     }
                     primary
                     disabled={controlsDisabled || authActive}
                     onPress={() =>
                       void perform(
                         () => startInstall(target),
-                        gt("Could not start the install. Try again."),
+                        gt`Could not start the install. Try again.`,
                       )
                     }
                   />
@@ -365,25 +357,22 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                 ) : null}
                 {installation?.canRemove && !installActive ? (
                   <SetupButton
-                    label={gt("Remove managed install")}
+                    label={gt`Remove managed install`}
                     destructive
                     disabled={controlsDisabled || authActive}
                     onPress={() => {
                       Alert.alert(
-                        gt("Remove the Antigravity install?"),
-                        gt(
-                          "This removes T3's managed install from {environment}. Providers that use it will need it installed again. Google credentials and threads stay.",
-                          { environment: environmentLabel },
-                        ),
+                        gt`Remove the Antigravity install?`,
+                        gt`This removes T3's managed install from ${{ environment: environmentLabel }}. Providers that use it will need it installed again. Google credentials and threads stay.`,
                         [
-                          { text: gt("Cancel"), style: "cancel" },
+                          { text: gt`Cancel`, style: "cancel" },
                           {
-                            text: gt("Remove"),
+                            text: gt`Remove`,
                             style: "destructive",
                             onPress: () =>
                               void perform(
                                 () => removeInstall(target),
-                                gt("Could not remove the managed install. Try again."),
+                                gt`Could not remove the managed install. Try again.`,
                               ),
                           },
                         ],
@@ -410,36 +399,32 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                 <Text className="text-lg font-t3-medium text-white">{methodLabel}</Text>
                 <Text className="text-base text-white">
                   {signedIn
-                    ? gt("Signed in. Credentials stay on this environment.")
+                    ? gt`Signed in. Credentials stay on this environment.`
                     : provider.auth.status === "unknown"
-                      ? gt("Sign-in has not been checked.")
+                      ? gt`Sign-in has not been checked.`
                       : usesBrowser
-                        ? gt("Sign in with the Google account you use for Antigravity.")
-                        : gt(
-                            "Connect with the credentials set in provider settings on web or desktop.",
-                          )}
+                        ? gt`Sign in with the Google account you use for Antigravity.`
+                        : gt`Connect with the credentials set in provider settings on web or desktop.`}
                 </Text>
                 {authActive ? (
                   <>
                     <Text accessibilityLiveRegion="polite" className="text-base text-white">
                       {auth.phase === "starting"
                         ? usesBrowser
-                          ? gt("Starting Google sign-in.")
-                          : gt("Checking credentials.")
+                          ? gt`Starting Google sign-in.`
+                          : gt`Checking credentials.`
                         : auth.phase === "verifying"
                           ? usesBrowser
-                            ? gt("Checking Google sign-in.")
-                            : gt("Checking credentials.")
+                            ? gt`Checking Google sign-in.`
+                            : gt`Checking credentials.`
                           : auth.authorizationUrl
-                            ? gt("Complete sign-in in your browser.")
-                            : gt(
-                                "Sign-in is open on another client. Complete it there or wait for it to expire.",
-                              )}
+                            ? gt`Complete sign-in in your browser.`
+                            : gt`Sign-in is open on another client. Complete it there or wait for it to expire.`}
                     </Text>
                     {auth.authorizationUrl && auth.phase === "waiting" ? (
                       <>
                         <SetupButton
-                          label={gt("Open Google sign-in")}
+                          label={gt`Open Google sign-in`}
                           primary
                           disabled={controlsDisabled}
                           onPress={() => {
@@ -448,23 +433,21 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                               (opened) => {
                                 if (!opened)
                                   setError(
-                                    gt(
-                                      "Could not open Google sign-in. Copy the link and open it in your browser.",
-                                    ),
+                                    gt`Could not open Google sign-in. Copy the link and open it in your browser.`,
                                   );
                               },
                             );
                           }}
                         />
                         <SetupButton
-                          label={gt("Copy sign-in link")}
+                          label={gt`Copy sign-in link`}
                           disabled={controlsDisabled}
                           onPress={() => {
                             if (!auth.authorizationUrl) return;
                             void tryCopyTextWithHaptic(auth.authorizationUrl, {
                               target: "provider-sign-in-link",
                             }).then((copied) => {
-                              if (!copied) setError(gt("Could not copy the sign-in link."));
+                              if (!copied) setError(gt`Could not copy the sign-in link.`);
                             });
                           }}
                         />
@@ -475,7 +458,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                           </T>
                         </Text>
                         <TextInput
-                          accessibilityLabel={gt("Google sign-in return URL")}
+                          accessibilityLabel={gt`Google sign-in return URL`}
                           autoCapitalize="none"
                           autoComplete="off"
                           autoCorrect={false}
@@ -488,7 +471,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                           value={callbackUrl}
                         />
                         <SetupButton
-                          label={gt("Complete sign-in")}
+                          label={gt`Complete sign-in`}
                           primary
                           disabled={
                             controlsDisabled || callbackUrl.trim().length === 0 || !auth.flowId
@@ -504,9 +487,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                                   environmentId,
                                   input: { instanceId, flowId, callbackUrl: submittedUrl },
                                 }),
-                              gt(
-                                "Could not complete Google sign-in. Check the return URL and try again.",
-                              ),
+                              gt`Could not complete Google sign-in. Check the return URL and try again.`,
                             );
                           }}
                         />
@@ -528,7 +509,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                     ) : null}
                     {auth.flowId ? (
                       <SetupButton
-                        label={gt("Cancel sign-in")}
+                        label={gt`Cancel sign-in`}
                         disabled={controlsDisabled}
                         onPress={() => {
                           const flowId = auth.flowId;
@@ -536,7 +517,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                           setCallbackUrl("");
                           void perform(
                             () => cancelAuth({ environmentId, input: { instanceId, flowId } }),
-                            gt("Could not cancel sign-in. Try again."),
+                            gt`Could not cancel sign-in. Try again.`,
                           );
                         }}
                       />
@@ -544,25 +525,22 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                   </>
                 ) : showSignOut ? (
                   <SetupButton
-                    label={usesBrowser ? gt("Sign out of Google") : gt("Disconnect")}
+                    label={usesBrowser ? gt`Sign out of Google` : gt`Disconnect`}
                     destructive
                     disabled={controlsDisabled}
                     onPress={() => {
                       Alert.alert(
-                        usesBrowser ? gt("Sign out of Google?") : gt("Disconnect Antigravity?"),
-                        gt(
-                          "This stops Antigravity sessions for {title} on {environment}. Threads and files stay.",
-                          { title, environment: environmentLabel },
-                        ),
+                        usesBrowser ? gt`Sign out of Google?` : gt`Disconnect Antigravity?`,
+                        gt`This stops Antigravity sessions for ${{ title }} on ${{ environment: environmentLabel }}. Threads and files stay.`,
                         [
-                          { text: gt("Cancel"), style: "cancel" },
+                          { text: gt`Cancel`, style: "cancel" },
                           {
-                            text: gt("Sign out"),
+                            text: gt`Sign out`,
                             style: "destructive",
                             onPress: () =>
                               void perform(
                                 () => logout(target),
-                                gt("Could not sign out of Google. Try again."),
+                                gt`Could not sign out of Google. Try again.`,
                               ),
                           },
                         ],
@@ -574,11 +552,11 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                     label={
                       usesBrowser
                         ? auth?.phase === "failed" || auth?.phase === "cancelled"
-                          ? gt("Retry Google sign-in")
-                          : gt("Sign in with Google")
+                          ? gt`Retry Google sign-in`
+                          : gt`Sign in with Google`
                         : auth?.phase === "failed" || auth?.phase === "cancelled"
-                          ? gt("Retry connection")
-                          : gt("Connect")
+                          ? gt`Retry connection`
+                          : gt`Connect`
                     }
                     primary
                     disabled={
@@ -591,7 +569,7 @@ function ProviderSetupScreen({ environmentId, instanceId }: ProviderSetupRoutePa
                     onPress={() =>
                       void perform(
                         () => startAuth(target),
-                        gt("Could not start Google sign-in. Try again."),
+                        gt`Could not start Google sign-in. Try again.`,
                       )
                     }
                   />

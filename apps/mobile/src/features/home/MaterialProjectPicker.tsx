@@ -26,12 +26,12 @@ export function MaterialProjectPicker(props: {
     props.selectedProjectKey === null
       ? undefined
       : projectByAction.get(`project:${props.selectedProjectKey}`);
-  const label = selectedProject?.label ?? gt("All projects");
+  const label = selectedProject?.label ?? gt`All projects`;
   const actions = useMemo<MenuAction[]>(
     () => [
       {
         id: "project:all",
-        title: gt("All projects"),
+        title: gt`All projects`,
         state: props.selectedProjectKey === null ? "on" : undefined,
       },
       ...props.projects.map((project) => ({
@@ -70,7 +70,7 @@ export function MaterialProjectPicker(props: {
     >
       {(open) => (
         <Pressable
-          accessibilityLabel={gt("Filter by project: {label}", { label })}
+          accessibilityLabel={gt`Filter by project: ${{ label }}`}
           accessibilityRole="button"
           accessibilityState={{ selected: selectedProject !== undefined }}
           onPress={open}

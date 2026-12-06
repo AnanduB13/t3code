@@ -88,7 +88,7 @@ export function ComputerUseHosts() {
       void window.desktopBridge?.computerUse?.cancelAll();
     }
   }, [hostEnabled]);
-  const deviceLabel = device?.label ?? gt("Desktop host");
+  const deviceLabel = device?.label ?? gt`Desktop host`;
   const sessionIsolation = device?.sessionIsolation ?? "shared";
   const onRequestStarted = (request: ComputerUseRequest) => {
     pointerSequence.current += 1;
@@ -127,7 +127,7 @@ export function ComputerUseHosts() {
           operation: request.operation,
           app: observation.app,
           observation,
-          message: gt("Latest application screenshot"),
+          message: gt`Latest application screenshot`,
         };
       }
       const observationError =
@@ -142,11 +142,8 @@ export function ComputerUseHosts() {
             ...current,
             phase: observationError ? "error" : "idle",
             message: observationError
-              ? gt("{operation} completed. {error}", {
-                  operation: request.operation,
-                  error: observationError,
-                })
-              : gt("{operation} completed", { operation: request.operation }),
+              ? gt`${{ operation: request.operation }} completed. ${{ error: observationError }}`
+              : gt`${{ operation: request.operation }} completed`,
           }
         : current;
     });
@@ -198,7 +195,7 @@ function ComputerUseHostConnection(props: {
     const id = executionId(request.requestId);
     return desktopExecutor.execute(id, async (signal) => {
       const bridge = window.desktopBridge?.computerUse;
-      if (!bridge) throw new Error(gt("The native Computer Use bridge is unavailable."));
+      if (!bridge) throw new Error(gt`The native Computer Use bridge is unavailable.`);
       const onAbort = () => {
         void bridge.cancel(id);
       };

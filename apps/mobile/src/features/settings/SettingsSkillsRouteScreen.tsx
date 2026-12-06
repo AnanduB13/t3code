@@ -160,7 +160,7 @@ export function SettingsSkillsRouteScreen() {
       setSavedContent(content);
       Alert.alert(
         m(msg("Skill saved")),
-        m(msg("{skill} was updated.", { skill: `$${selectedSkill.name}` })),
+        m(msg`${{ skill: `$${selectedSkill.name}` }} was updated.`),
       );
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -208,7 +208,7 @@ export function SettingsSkillsRouteScreen() {
       setShowCreate(false);
       Alert.alert(
         m(msg("Skill created")),
-        m(msg("{skill} is ready to use.", { skill: `$${result.value.skill.name}` })),
+        m(msg`${{ skill: `$${result.value.skill.name}` }} is ready to use.`),
       );
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -221,7 +221,7 @@ export function SettingsSkillsRouteScreen() {
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <AppBar title={gt("Skills")} onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Skills`} onBack={() => navigation.goBack()} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -231,7 +231,7 @@ export function SettingsSkillsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {environments.length > 1 ? (
-          <SettingsSection title={gt("Device")}>
+          <SettingsSection title={gt`Device`}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -253,7 +253,7 @@ export function SettingsSkillsRouteScreen() {
           </SettingsSection>
         ) : null}
 
-        <SettingsSection title={gt("Providers")}>
+        <SettingsSection title={gt`Providers`}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -279,7 +279,7 @@ export function SettingsSkillsRouteScreen() {
         </SettingsSection>
 
         {selectedProvider ? (
-          <SettingsSection title={gt("Skills")}>
+          <SettingsSection title={gt`Skills`}>
             <View className="p-2">
               {skills.map((skill, index) => (
                 <Pressable
@@ -299,7 +299,7 @@ export function SettingsSkillsRouteScreen() {
                     </Text>
                   </View>
                   <Text className="text-sm text-foreground-muted">
-                    {skill.description ?? gt("No description")}
+                    {skill.description ?? gt`No description`}
                   </Text>
                 </Pressable>
               ))}
@@ -331,8 +331,8 @@ export function SettingsSkillsRouteScreen() {
               />
               <Text className="text-xs text-foreground-muted">
                 {editable
-                  ? gt("Keep the frontmatter name unchanged.")
-                  : gt("Managed and project skills are read-only in global Settings.")}
+                  ? gt`Keep the frontmatter name unchanged.`
+                  : gt`Managed and project skills are read-only in global Settings.`}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -341,7 +341,7 @@ export function SettingsSkillsRouteScreen() {
                 className="items-center rounded-xl bg-primary p-3 disabled:opacity-40"
               >
                 <Text className="font-t3-medium text-primary-foreground">
-                  {isSaving ? gt("Saving…") : gt("Save skill")}
+                  {isSaving ? gt`Saving…` : gt`Save skill`}
                 </Text>
               </Pressable>
             </View>
@@ -349,7 +349,7 @@ export function SettingsSkillsRouteScreen() {
         ) : null}
 
         {selectedProvider ? (
-          <SettingsSection title={gt("Add global skill")}>
+          <SettingsSection title={gt`Add global skill`}>
             <View className="gap-3 p-4">
               {showCreate ? (
                 <>
@@ -376,7 +376,7 @@ export function SettingsSkillsRouteScreen() {
                   ) : null}
                   <TextInput
                     value={description}
-                    placeholder={gt("What it does and when to use it")}
+                    placeholder={gt`What it does and when to use it`}
                     placeholderTextColor="#71717a"
                     onChangeText={setDescription}
                     className="rounded-xl border border-border px-3 py-2.5 text-foreground"
@@ -385,7 +385,7 @@ export function SettingsSkillsRouteScreen() {
                     value={instructions}
                     multiline
                     textAlignVertical="top"
-                    placeholder={gt("Instructions for the agent…")}
+                    placeholder={gt`Instructions for the agent…`}
                     placeholderTextColor="#71717a"
                     onChangeText={setInstructions}
                     className="min-h-32 rounded-xl border border-border p-3 text-foreground"
@@ -411,7 +411,7 @@ export function SettingsSkillsRouteScreen() {
                       className="rounded-xl bg-primary px-4 py-3 disabled:opacity-40"
                     >
                       <Text className="font-t3-medium text-primary-foreground">
-                        {isCreating ? gt("Creating…") : gt("Create")}
+                        {isCreating ? gt`Creating…` : gt`Create`}
                       </Text>
                     </Pressable>
                   </View>

@@ -50,10 +50,7 @@ export function useStartGeneralChat(
           candidate.connectionState === "connected",
       ) ?? environments.find((candidate) => candidate.connectionState === "connected");
     if (!environment) {
-      Dialog.alert(
-        gt("Could not start chat"),
-        gt("Connect an environment before starting a chat."),
-      );
+      Dialog.alert(gt`Could not start chat`, gt`Connect an environment before starting a chat.`);
       return;
     }
     const existing = projects.find(
@@ -78,8 +75,8 @@ export function useStartGeneralChat(
       if (isGeneralChatsProjectAlreadyExistsError(error)) return;
       setPendingEnvironmentId(null);
       Dialog.alert(
-        gt("Could not start chat"),
-        error instanceof Error ? error.message : gt("The chat could not be created."),
+        gt`Could not start chat`,
+        error instanceof Error ? error.message : gt`The chat could not be created.`,
       );
     });
   }, [

@@ -27,7 +27,7 @@ export function ComputerUseMonitor({
         variant="glass"
         size="icon-sm-pill"
         className="fixed right-4 top-14 z-[80]"
-        aria-label={gt("Show Computer Use monitor")}
+        aria-label={gt`Show Computer Use monitor`}
         onClick={() => setHidden(false)}
       >
         <MonitorUp className="size-4" />
@@ -38,7 +38,7 @@ export function ComputerUseMonitor({
   const screenshot = state.observation?.screenshot;
   return (
     <aside
-      aria-label={gt("Computer Use monitor")}
+      aria-label={gt`Computer Use monitor`}
       className="fixed right-4 top-14 z-[80] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border/80 bg-background/95 shadow-2xl backdrop-blur"
     >
       <header className="flex h-10 items-center gap-2 border-b px-3">
@@ -61,13 +61,10 @@ export function ComputerUseMonitor({
           </p>
           <p className="truncate text-3xs text-muted-foreground">
             {state.phase === "capturing"
-              ? gt("Capturing application window")
+              ? gt`Capturing application window`
               : state.phase === "acting"
-                ? gt("{operation} in {app}", {
-                    operation: state.operation,
-                    app: state.app ?? gt("selected window"),
-                  })
-                : (state.message ?? state.app ?? gt("Latest agent view"))}
+                ? gt`${{ operation: state.operation }} in ${{ app: state.app ?? gt`selected window` }}`
+                : (state.message ?? state.app ?? gt`Latest agent view`)}
           </p>
         </div>
         <Button
@@ -75,7 +72,7 @@ export function ComputerUseMonitor({
           variant="ghost"
           size="icon-xs"
           aria-label={
-            collapsed ? gt("Expand Computer Use monitor") : gt("Collapse Computer Use monitor")
+            collapsed ? gt`Expand Computer Use monitor` : gt`Collapse Computer Use monitor`
           }
           onClick={() => setCollapsed((value) => !value)}
         >
@@ -85,7 +82,7 @@ export function ComputerUseMonitor({
           type="button"
           variant="ghost"
           size="xs"
-          aria-label={gt("Stop sharing this computer with agents")}
+          aria-label={gt`Stop sharing this computer with agents`}
           onClick={onStop}
         >
           <T>Stop</T>
@@ -94,7 +91,7 @@ export function ComputerUseMonitor({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Hide Computer Use monitor")}
+          aria-label={gt`Hide Computer Use monitor`}
           onClick={() => setHidden(true)}
         >
           <X className="size-3.5" />
@@ -106,9 +103,7 @@ export function ComputerUseMonitor({
             {screenshot ? (
               <img
                 src={`data:${screenshot.mimeType};base64,${screenshot.data}`}
-                alt={gt("Latest Computer Use screenshot of {app}", {
-                  app: state.observation?.app ?? gt("application"),
-                })}
+                alt={gt`Latest Computer Use screenshot of ${{ app: state.observation?.app ?? gt`application` }}`}
                 className="size-full object-contain"
               />
             ) : (
@@ -130,13 +125,9 @@ export function ComputerUseMonitor({
             )}
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 px-1 text-3xs text-muted-foreground">
-            <span className="truncate">
-              {state.observation?.app ?? gt("No window captured yet")}
-            </span>
+            <span className="truncate">{state.observation?.app ?? gt`No window captured yet`}</span>
             <span className="shrink-0">
-              {state.sessionIsolation === "isolated"
-                ? gt("Isolated session")
-                : gt("Shared session")}
+              {state.sessionIsolation === "isolated" ? gt`Isolated session` : gt`Shared session`}
               {screenshot ? ` · ${screenshot.width}×${screenshot.height}` : ""}
             </span>
           </div>

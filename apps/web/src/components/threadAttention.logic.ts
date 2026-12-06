@@ -1,7 +1,9 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-
-import { resolveSidebarThreadStatus } from "./Sidebar.logic";
+import {
+  resolveThreadListStatus,
+  type ThreadListStatusInput,
+} from "@t3tools/client-runtime/state/thread-status";
 
 /** A thread state that is waiting on the user rather than on the agent. */
 export type ThreadAttention = "approval" | "input" | "failed" | "limited";
@@ -18,12 +20,9 @@ export const THREAD_ATTENTION_TITLES = {
  * the user. A failed latest run counts even after the runtime settles.
  */
 export function resolveThreadAttention(
-  thread: Pick<
-    EnvironmentThreadShell,
-    "hasPendingApprovals" | "hasPendingUserInput" | "runtime" | "latestRun"
-  >,
+  thread: ThreadListStatusInput & Pick<EnvironmentThreadShell, "latestRun">,
 ): ThreadAttention | null {
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   if (status === "approval" || status === "input" || status === "failed" || status === "limited") {
     return status;
   }

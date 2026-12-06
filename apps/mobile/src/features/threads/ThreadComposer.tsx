@@ -7,6 +7,9 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { QueuedPrompt } from "@t3tools/client-runtime/state/queued-prompts";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
+import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
@@ -14,7 +17,6 @@ import {
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type ChatAttachment,
   type EnvironmentId,
   type MessageId,
   type ProviderInstanceId,
@@ -29,7 +31,7 @@ import {
   isUsageLimitsCommand,
 } from "@t3tools/shared/usageLimits";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, part, plural, T, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import {
   memo,
@@ -68,8 +70,9 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
+import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
-import { useProject, useVisibleThreadShells } from "../../state/entities";
+import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
@@ -139,10 +142,12 @@ import {
   ComposerDictationStartAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
   type NavigationWithFinishTransitioning,
@@ -188,7 +193,7 @@ export interface ThreadComposerProps {
   readonly interactionLocked?: boolean;
   readonly draftKey?: string;
   readonly queuedEdit?: {
-    readonly existingAttachments: ReadonlyArray<ChatAttachment>;
+    readonly edit: QueuedRunEdit;
     readonly saving: boolean;
     readonly onRemoveExistingAttachment: (attachmentId: string) => void;
   } | null;
@@ -258,29 +263,24 @@ const ProviderUsagePill = memo(function ProviderUsagePill(props: {
   const resetAt = usageWindow.resetsAt ? new Date(usageWindow.resetsAt) : null;
   const resetLabel =
     resetAt && Number.isFinite(resetAt.getTime())
-      ? `\n${gt("Resets {time}", {
-          time: resetAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
-        })}`
+      ? `\n${gt`Resets ${{ time: resetAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`}`
       : "";
 
   return (
     <Animated.View entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}>
       <Pressable
-        accessibilityLabel={gt("{provider} plan usage: {remaining}% remaining", {
-          provider: provider.displayName,
-          remaining,
-        })}
+        accessibilityLabel={gt`${{ provider: provider.displayName }} plan usage: ${{ remaining }}% remaining`}
         accessibilityRole="button"
         onPress={() =>
           Dialog.alert(
-            gt("{provider} usage", { provider: provider.displayName }),
-            `${gt("{window}: {remaining}% remaining", { window: usageWindow.label, remaining })}${resetLabel}`,
+            gt`${{ provider: provider.displayName }} usage`,
+            `${gt`${{ window: usageWindow.label }}: ${{ remaining }}% remaining`}${resetLabel}`,
           )
         }
         className="h-8 min-w-12 justify-center gap-1 rounded-full bg-subtle px-2.5 active:opacity-65"
       >
         <Text className="text-center text-2xs font-t3-bold tabular-nums text-foreground-muted">
-          {gt("{remaining}%", { remaining })}
+          {gt`${{ remaining }}%`}
         </Text>
         <View className="h-1 overflow-hidden rounded-full bg-subtle-strong">
           <View
@@ -307,6 +307,8 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
   readonly onRemove: (messageId: MessageId) => Promise<void>;
   /** Releases a queue held after Stop or a restart so it sends in order again. */
   readonly onResume: (() => Promise<void>) | null;
+  /** Holds dispatch (steer, send now, resume) while the composer cannot send, such as a missing workspace. */
+  readonly dispatchBlocked: boolean;
 }) {
   const gt = useGT();
   const [steerSelection, setSteerSelection] = useState<ReadonlyArray<MessageId> | null>(null);
@@ -331,7 +333,7 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
 
   return (
     <Animated.View
-      accessibilityLabel={gt("Prompt queue")}
+      accessibilityLabel={gt`Prompt queue`}
       entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)}
       exiting={FadeOutDown.duration(120).reduceMotion(ReduceMotion.System)}
       className="mx-3 -mb-3 overflow-hidden rounded-t-[20px]"
@@ -347,9 +349,9 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
               <T>Queue paused. Nothing sends until you resume.</T>
             </Text>
             <Pressable
-              accessibilityLabel={gt("Resume queue")}
+              accessibilityLabel={gt`Resume queue`}
               accessibilityRole="button"
-              disabled={resuming || busyMessageId !== null}
+              disabled={resuming || busyMessageId !== null || props.dispatchBlocked}
               onPress={() => {
                 setResuming(true);
                 void props.onResume?.().finally(() => setResuming(false));
@@ -374,7 +376,7 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
         {steerSelection !== null ? (
           <View className="gap-1 px-3 pt-3">
             <Text className="text-sm font-t3-bold text-foreground">
-              {props.isRunning ? gt("Choose prompts to steer") : gt("Choose prompts to send")}
+              {props.isRunning ? gt`Choose prompts to steer` : gt`Choose prompts to send`}
             </Text>
             <Text className="text-xs text-foreground-muted">
               <T>Selected prompts are sent in queue order. Unselected prompts stay queued.</T>
@@ -382,12 +384,13 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
           </View>
         ) : null}
         <ScrollView
-          accessibilityLabel={gt(
-            "{count, plural, one {# queued prompt} other {# queued prompts}}",
+          accessibilityLabel={gt`${plural(
+            { count: props.messages.length },
             {
-              count: props.messages.length,
+              one: part`${{ count: props.messages.length }} queued prompt`,
+              other: part`${{ count: props.messages.length }} queued prompts`,
             },
-          )}
+          )}`}
           bounces={false}
           nestedScrollEnabled
           showsVerticalScrollIndicator={props.messages.length > 3}
@@ -397,11 +400,15 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
             const isBusy = busyMessageId === message.messageId;
             const attachmentLabel =
               message.attachments.length > 0
-                ? gt("{count, plural, one {# attachment} other {# attachments}}", {
-                    count: message.attachments.length,
-                  })
+                ? gt`${plural(
+                    { count: message.attachments.length },
+                    {
+                      one: part`${{ count: message.attachments.length }} attachment`,
+                      other: part`${{ count: message.attachments.length }} attachments`,
+                    },
+                  )}`
                 : null;
-            const promptLabel = message.text.trim() || attachmentLabel || gt("Queued prompt");
+            const promptLabel = message.text.trim() || attachmentLabel || gt`Queued prompt`;
 
             return (
               <Animated.View
@@ -413,10 +420,7 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
                 {steerSelection !== null ? (
                   <Pressable
                     accessibilityRole="checkbox"
-                    accessibilityLabel={gt("Select queued prompt {position}: {prompt}", {
-                      position: index + 1,
-                      prompt: promptLabel,
-                    })}
+                    accessibilityLabel={gt`Select queued prompt ${{ position: index + 1 }}: ${{ prompt: promptLabel }}`}
                     accessibilityState={{ checked: steerSelection.includes(message.messageId) }}
                     disabled={busyMessageId !== null}
                     onPress={() =>
@@ -450,11 +454,11 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
                   <Pressable
                     accessibilityLabel={
                       props.isRunning
-                        ? gt("Steer queued prompt {position}", { position: index + 1 })
-                        : gt("Send queued prompt {position} now", { position: index + 1 })
+                        ? gt`Steer queued prompt ${{ position: index + 1 }}`
+                        : gt`Send queued prompt ${{ position: index + 1 }} now`
                     }
                     accessibilityRole="button"
-                    disabled={busyMessageId !== null}
+                    disabled={busyMessageId !== null || props.dispatchBlocked}
                     onPress={() => {
                       if (props.messages.length === 1)
                         void runAction(message.messageId, props.onSteer);
@@ -468,14 +472,12 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
                       tintColorClassName="accent-foreground-muted"
                     />
                     <Text className="text-xs font-t3-bold text-foreground-muted">
-                      {props.isRunning ? gt("Steer") : gt("Send now")}
+                      {props.isRunning ? gt`Steer` : gt`Send now`}
                     </Text>
                   </Pressable>
                 ) : null}
                 <Pressable
-                  accessibilityLabel={gt("Remove queued prompt {position}", {
-                    position: index + 1,
-                  })}
+                  accessibilityLabel={gt`Remove queued prompt ${{ position: index + 1 }}`}
                   accessibilityRole="button"
                   disabled={busyMessageId !== null}
                   onPress={() => void runAction(message.messageId, props.onRemove)}
@@ -509,7 +511,9 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              disabled={busyMessageId !== null || selectedMessages.length === 0}
+              disabled={
+                busyMessageId !== null || selectedMessages.length === 0 || props.dispatchBlocked
+              }
               className="rounded-full bg-subtle p-2 disabled:opacity-40"
               onPress={() => {
                 const target = selectedMessages.at(-1);
@@ -525,8 +529,8 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
             >
               <Text className="text-sm font-t3-bold text-foreground">
                 {props.isRunning
-                  ? gt("Steer selected ({count})", { count: selectedMessages.length })
-                  : gt("Send selected now ({count})", { count: selectedMessages.length })}
+                  ? gt`Steer selected (${{ count: selectedMessages.length }})`
+                  : gt`Send selected now (${{ count: selectedMessages.length }})`}
               </Text>
             </Pressable>
           </View>
@@ -538,7 +542,7 @@ const QueuedPromptStack = memo(function QueuedPromptStack(props: {
 });
 
 const FOLLOW_UP_ACTION_LABEL = {
-  queue: msg("Queue", { $context: "verb, send after the current turn" }),
+  queue: msg({ context: "verb, send after the current turn" })`Queue`,
   steer: msg("Steer now"),
   restart: msg("Restart turn"),
 } as const;
@@ -577,7 +581,7 @@ function SendActionButton(props: {
   );
   return (
     <Menu
-      accessibilityLabel={gt("Choose how to send this message")}
+      accessibilityLabel={gt`Choose how to send this message`}
       shouldOpenOnLongPress
       actions={actions.map((action) => ({
         id: action,
@@ -598,6 +602,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const gt = useGT();
   const messages = useMessages();
   const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
+  const projects = useProjects();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
@@ -608,6 +613,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [isFocused, setIsFocused] = useState(false);
   const pendingPastedTextAttachmentCountRef = useRef(0);
   const pendingNativeImagePasteCountRef = useRef(0);
+  const [pendingNativeImageCount, setPendingNativeImageCount] = useState(0);
   const [pendingPastedTextAttachmentCount, setPendingPastedTextAttachmentCount] = useState(0);
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
@@ -642,10 +648,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     context: draftContext,
   } = useComposerDraft(composerDraftKey);
   const queuedEdit = props.queuedEdit ?? null;
+  const queuedEditAttachments =
+    queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit.edit, draftContext);
   const hasContent =
     draftMessage.trim().length > 0 ||
     draftAttachments.length > 0 ||
-    (queuedEdit?.existingAttachments.length ?? 0) > 0;
+    queuedEditAttachments.length > 0;
   const showStopAction = !hasContent && props.canStopThread && queuedEdit === null;
   const onResumeQueue = props.onResumeQueue;
   const [resumingQueue, setResumingQueue] = useState(false);
@@ -704,7 +712,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     });
   };
   const { onSendMessage, onChangeDraftMessage, onShowUsageLimits } = props;
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  // Updating a queued message saves `/usage-limits` as its text.
   const usageLimitsOffered =
+    queuedEdit === null &&
     selectedProviderStatus !== null &&
     hasProviderUsageLimits(
       selectedProviderStatus.driver,
@@ -745,8 +758,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onShowUsageLimits(report);
     if (!report) {
       Dialog.alert(
-        gt("Usage limits unavailable"),
-        gt("This provider does not currently report limits."),
+        gt`Usage limits unavailable`,
+        gt`This provider does not currently report limits.`,
       );
     }
     return report !== null;
@@ -761,6 +774,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.selectedThread.projectId,
   );
   const composerMenu = useComposerCommandMenu({
+    projects,
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
@@ -790,9 +804,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
-    label: props.selectedThread.title || gt("Untitled thread"),
+    label: props.selectedThread.title || gt`Untitled thread`,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     selection: composerMenu.selection,
+    hidden: props.hidden,
     onChangeDraftMessage: (text) => setComposerDraftText(composerDraftKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
   });
@@ -816,9 +831,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const showsCompactDictation = isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
   const hasEditingAttachments =
-    (queuedEdit !== null && queuedEdit.existingAttachments.length > 0) ||
-    stripAttachments.length > 0;
+    queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
       environmentId: props.environmentId,
@@ -831,9 +851,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const contextImports = useAtomValue(composerContextImportsAtom);
   const sendBlockedReason =
-    (queuedEdit?.saving === true ? gt("Saving…") : null) ??
+    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     props.sendBlockedReason ??
-    (pendingPastedTextAttachmentCount > 0 ? gt("Attaching pasted text") : null) ??
+    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
   const canSend =
     (props.canOperateThread || props.connectionState !== "connected") &&
@@ -925,6 +945,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       return;
     }
     if (sent.value === null) return;
+    if (isSkillReloadCommand(draftAtSend.text) && props.projectCwd) {
+      void refreshProviders({
+        environmentId: props.environmentId,
+        input: {
+          instanceId: currentModelSelection.instanceId,
+          cwd: props.projectCwd,
+          fresh: true,
+        },
+      });
+    }
     // Arm after send so preference reads and native Activity startup do not delay tap-frame feedback.
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: props.environmentId,
@@ -983,7 +1013,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // Removable attachments: inside the card, or above the focused one-row composer.
   const editingAttachments = hasEditingAttachments ? (
     <>
-      {queuedEdit !== null && queuedEdit.existingAttachments.length > 0 ? (
+      {queuedEdit !== null && queuedEditAttachments.length > 0 ? (
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
@@ -991,13 +1021,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         >
           <ComposerQueuedEditAttachments
             environmentId={props.environmentId}
-            attachments={queuedEdit.existingAttachments}
+            attachments={queuedEditAttachments}
             disabled={isSubmissionLocked}
             onRemove={queuedEdit.onRemoveExistingAttachment}
           />
         </Animated.View>
       ) : null}
-      {stripAttachments.length > 0 ? (
+      {stripAttachments.length > 0 || pendingNativeImageCount > 0 ? (
         <Animated.View
           className="px-[14px] pb-2.5 pt-2"
           entering={COMPOSER_ATTACHMENT_ENTERING}
@@ -1006,6 +1036,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <ComposerAttachmentStrip
             environmentId={props.environmentId}
             attachments={stripAttachments}
+            pendingImageCount={pendingNativeImageCount}
             onRemove={isSubmissionLocked ? () => undefined : props.onRemoveDraftImage}
             onPressPreview={isSubmissionLocked ? undefined : onPressPreview}
             onPressVideo={isSubmissionLocked ? undefined : onPressVideo}
@@ -1059,11 +1090,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         disabled={!props.canOperateThread}
         accessibilityLabel={
           compactBeforeSend.keepFullHistory
-            ? gt("Next send keeps all {tokens} tokens of history", { tokens: compactTokens })
-            : gt("Next send compacts {tokens} tokens of history first", { tokens: compactTokens })
+            ? gt`Next send keeps all ${{ tokens: compactTokens }} tokens of history`
+            : gt`Next send compacts ${{ tokens: compactTokens }} tokens of history first`
         }
         accessibilityHint={
-          compactBeforeSend.keepFullHistory ? gt("Compacts first") : gt("Keeps the full history")
+          compactBeforeSend.keepFullHistory ? gt`Compacts first` : gt`Keeps the full history`
         }
         onPress={compactBeforeSend.toggleKeepFullHistory}
       />
@@ -1136,10 +1167,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           isRunning={props.activeThreadBusy}
           onRemove={props.onRemoveQueuedMessage}
           onResume={props.onResumeQueue}
+          dispatchBlocked={props.sendBlockedReason != null}
         />
         {modelUnavailable ? (
           <Button
-            label={gt("Model unavailable. Open model settings.")}
+            label={gt`Model unavailable. Open model settings.`}
             tone="text"
             onPress={openSettings}
           />
@@ -1213,7 +1245,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               <Animated.View
                 style={[
                   compactEditor.editorStyle,
-                  showsCompactDictation ? { display: "none" } : undefined,
+                  // iOS destroys a view under display: none; the editor would lose its focus and caret.
+                  Platform.OS === "android" && showsCompactDictation
+                    ? { display: "none" }
+                    : undefined,
                 ]}
               >
                 <ComposerEditor
@@ -1247,16 +1282,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   skills={composerMenu.skills}
                   selection={composerMenu.selection}
                   onChangeText={(text) => {
+                    perfProbe?.key();
                     if (!isSubmissionLocked) props.onChangeDraftMessage(text);
                   }}
                   onSelectionChange={composerMenu.onSelectionChange}
                   onPasteImages={(uris) => {
                     if (isSubmissionLocked) return;
                     pendingNativeImagePasteCountRef.current += 1;
+                    setPendingNativeImageCount((count) => count + uris.length);
                     void nativeImageSubmit.pasteImages(uris).finally(() => {
                       pendingNativeImagePasteCountRef.current -= 1;
+                      setPendingNativeImageCount((count) => count - uris.length);
                     });
                   }}
+                  onPasteImagesPending={(delta) =>
+                    setPendingNativeImageCount((count) => count + delta)
+                  }
                   onPasteText={(paste) => {
                     if (isSubmissionLocked) return;
                     const insertPaste = () => {
@@ -1315,8 +1356,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                         insertPaste();
                       } else {
                         Dialog.alert(
-                          gt("Pasted text is too large for this message"),
-                          gt("Remove some text or an attachment, then paste again."),
+                          gt`Pasted text is too large for this message`,
+                          gt`Remove some text or an attachment, then paste again.`,
                         );
                       }
                       return;
@@ -1337,7 +1378,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   alternateSubmitTitle={
                     sendPresentation.alternate === null
                       ? sendPresentation.label
-                      : FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate]
+                      : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
                   }
                   {...compactEditor.editorProps}
                   textStyle={{
@@ -1388,6 +1429,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   />
                 </Animated.View>
                 <ComposerDictationStartAction
+                  ref={dictationStartRef}
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}
                   isAvailable={voiceInput.isAvailable}
@@ -1398,7 +1440,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 {showStopAction ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={gt("Stop agent")}
+                    accessibilityLabel={gt`Stop agent`}
                     icon="stop.fill"
                     variant="danger"
                     disabled={!props.canOperateThread}
@@ -1407,7 +1449,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 ) : showResumeAction ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={gt("Resume thread")}
+                    accessibilityLabel={gt`Resume thread`}
                     icon="play"
                     disabled={!props.canOperateThread || resumingQueue}
                     onPress={() => void handleResumeQueue()}
@@ -1433,6 +1475,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           >
             <ComposerDictationToolbar
               showsDictation={isVoiceInputPresented}
+              onShown={focusFinish}
+              onHidden={focusStart}
               visible={isToolbarVisible}
             >
               <ComposerToolbarRow
@@ -1454,6 +1498,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 />
                 <View className="shrink-0 flex-row items-center">
                   <ComposerDictationPrimaryAction
+                    ref={dictationFinishRef}
                     size={usesLargeControls ? "large" : "regular"}
                     state={voiceInput.state}
                     presentation={voicePresentation}
@@ -1466,7 +1511,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {showStopAction ? (
                     <ComposerActionButton
                       size={usesLargeControls ? "large" : "regular"}
-                      accessibilityLabel={gt("Stop agent")}
+                      accessibilityLabel={gt`Stop agent`}
                       icon="stop.fill"
                       variant="danger"
                       disabled={!props.canOperateThread}
@@ -1475,7 +1520,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   ) : showResumeAction && voicePresentation.showsSend ? (
                     <ComposerActionButton
                       size={usesLargeControls ? "large" : "regular"}
-                      accessibilityLabel={gt("Resume thread")}
+                      accessibilityLabel={gt`Resume thread`}
                       icon="play"
                       disabled={!props.canOperateThread || resumingQueue}
                       onPress={() => void handleResumeQueue()}

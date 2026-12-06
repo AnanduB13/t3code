@@ -57,13 +57,13 @@ export function NotificationSettings() {
     }
     toastManager.add({
       type: "info",
-      title: gt("Test notification"),
-      description: gt("In-app alerts look like this."),
+      title: gt`Test notification`,
+      description: gt`In-app alerts look like this.`,
       data: { hideCopyButton: true },
     });
     if (system && access === "granted") {
-      const notification = new Notification(gt("Test notification"), {
-        body: gt("System alerts from T3 Code look like this."),
+      const notification = new Notification(gt`Test notification`, {
+        body: gt`System alerts from T3 Code look like this.`,
         silent: sound,
       });
       notification.addEventListener("click", () => window.focus());
@@ -77,10 +77,8 @@ export function NotificationSettings() {
         description={
           problem ??
           (system
-            ? gt(
-                "OS alerts when a run finishes, and when a thread fails or needs your input while T3 Code is in the background.",
-              )
-            : gt("Get an OS alert when a thread finishes, fails, or needs your input."))
+            ? gt`OS alerts when a run finishes, and when a thread fails or needs your input while T3 Code is in the background.`
+            : gt`Get an OS alert when a thread finishes, fails, or needs your input.`)
         }
         control={
           <div className="flex items-center gap-2">
@@ -100,7 +98,7 @@ export function NotificationSettings() {
             <Switch
               checked={system}
               disabled={requesting}
-              aria-label={gt("System notifications")}
+              aria-label={gt`System notifications`}
               onCheckedChange={async (checked) => {
                 if (checked && access !== "granted" && !(await allow())) return;
                 updateSettings({
@@ -113,13 +111,11 @@ export function NotificationSettings() {
       />
       <SettingsRow
         {...searchableSetting("notification-sound")}
-        description={gt(
-          "Play a chime when a thread finishes or needs you, with or without system notifications.",
-        )}
+        description={gt`Play a chime when a thread finishes or needs you, with or without system notifications.`}
         control={
           <Switch
             checked={sound}
-            aria-label={gt("Notification sound")}
+            aria-label={gt`Notification sound`}
             onCheckedChange={(checked) => {
               if (checked) unlockNotificationAudio();
               updateSettings({ notificationMode: notificationModeFor({ system, sound: checked }) });

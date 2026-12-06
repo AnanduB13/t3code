@@ -1,37 +1,28 @@
 # Mobile notifications
 
-## T3 Connect push notifications
+Get push alerts, Live Activities, and home-screen widgets on iOS and Android when agents finish, fail, or need your approval or input.
 
-Sign in to T3 Connect, link your environments, and enable **Device Notifications** in **Settings → Notifications** to receive alerts when an agent finishes, fails, needs approval, or asks for input. Tap a notification to open its thread. Your environment must have agent activity publishing enabled.
+## Prerequisites
 
-Enable **Live Activity Updates** on iOS, **Agent Live Updates** on Android 16 and newer, or **Ongoing Agent Activity** on older Android versions to follow work without opening the app. Finished results remain visible for up to 15 minutes. You can dismiss an Android activity card without disabling alerts; turn off the same switch to stop future cards.
+- Sign in to **T3 Connect** on both your phone and host machine (direct/Tailscale connections alone do not deliver background push notifications).
+- Enable **Publish agent activity** in **Settings → Sharing & access** on the host.
+- Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
 
-For activity without ordinary alerts on Android 8 or newer, leave **Ongoing agent activity** enabled and turn off **Agent alerts** in Android's notification settings for T3 Code. Activity updates continue, and the same card shows the finished result without a separate alert. On Android 16 and newer, the finished result remains a Live Update until dismissed or expired. Keep app-wide notification permission and **Live updates** enabled so Android can display it.
+## Live updates and widgets
 
-On iOS you can also add the **Agent Activity** widget to your Home Screen or Lock Screen. It shows the same agents as the Live Activity, using your T3 Connect sign-in. The widget refreshes when you open T3 and shows unfinished work as out of date after 10 minutes.
+- **Live progress**: Enable **Live Activity Updates** (iOS), **Agent Live Updates** (Android 16+, check **Live Update Settings** if missing), or **Ongoing Agent Activity** (older Android). Finished results stay visible for up to 15 minutes.
+- **Silent live updates (Android 8+)**: Keep **Ongoing agent activity** on and disable **Agent alerts** in Android system notification settings.
+- **iOS widget**: Add the **Agent Activity** widget to your Home Screen or Lock Screen (refreshes when you open T3; marks unfinished work stale after 10 minutes).
 
-Alerts appear even while the mobile app is open. Individual tool calls and progress updates do not trigger completion alerts; a completion alert means the full run has finished. Ongoing activity updates quietly. Viewing a thread on another device does not silence your phone's alerts.
+## Notes
 
-Android cloud notifications require Android 7.0 or newer and Google Play services. Android 16 and newer can promote ongoing activity to a Live Update, subject to system settings and device support. Other devices show a regular ongoing notification. If Live Updates don't appear on Android 16 or newer, check **Live Update Settings** in T3 Code's **Settings → Notifications**. Android 7's battery-saving modes can delay removal of expired cards.
+- Alerts appear even while the mobile app is open, and viewing a thread on another device does not silence your phone. A completion alert means the full run finished, not a single tool call.
+- Force-stopping T3 Code in Android system Settings pauses push delivery until you reopen the app.
 
-Notification permission and Android notification channels are controlled in system Settings. Background delivery requires T3 Connect; a direct or Tailscale connection alone does not enable push notifications. The mobile app does not need to maintain a connection to your environment. Force-stopping the Android app in system Settings prevents push delivery until you open it again.
+## Direct chat notifications
 
-## Direct chat notifications on Android and iPhone
+Enable **Direct chat notifications** in **Settings → Notifications** to get alerts for completion, failure, approvals, and questions from environments the phone is connected to, including direct and Tailscale connections, without Firebase or a T3 Connect account. Android builds with progress support also show a quiet ongoing card while work runs.
 
-Enable **Direct chat notifications** in **Settings → Notifications** to follow environments while
-the phone stays connected, including direct and Tailscale connections. Alerts report full-run
-completion, failure, approvals, and questions. Android builds with progress support also show a
-quiet ongoing card while work runs. Tapping an alert opens the
-thread. This does not require a Firebase setup or a T3 Connect account.
-
-Direct notifications depend on the app's live environment connection. They cannot deliver a new
-server event after the phone stops that connection or terminates the app. On iPhone, iOS can
-suspend the connection when you leave the app. Enable T3 Connect push notifications for delivery
-while the app is suspended or closed.
-
-Each environment has one notification owner. On a build with cloud push configured, linked
-environments use cloud delivery once device registration succeeds; direct notifications cover
-other connected environments and remain available if cloud registration fails.
-After Dark builds without matching Firebase configuration keep using direct notifications for
-connected environments, including connections through T3 Connect. Turning direct notifications
-off stops their ongoing card without changing cloud notification settings.
+- Direct notifications need the app's live connection; iOS can suspend it when you leave the app. Use T3 Connect push for delivery while the app is suspended or closed.
+- Each environment has one notification owner: linked environments move to cloud push once device registration succeeds, and direct notifications cover the rest. Builds without matching Firebase configuration keep using direct notifications, including over T3 Connect.
+- Turning direct notifications off stops their ongoing card without changing cloud notification settings.

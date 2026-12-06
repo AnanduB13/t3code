@@ -51,17 +51,15 @@ export function MacTaskActivityDisplaySetting() {
       {...setting("notch-display")}
       description={
         failed
-          ? gt("Connected displays couldn't be loaded. Reopen Settings to try again.")
+          ? gt`Connected displays couldn't be loaded. Reopen Settings to try again.`
           : disconnected
-            ? gt("This display is disconnected. Activity follows T3 Code until it reconnects.")
-            : gt(
-                "Choose where task activity appears. Your choice is remembered when a display reconnects.",
-              )
+            ? gt`This display is disconnected. Activity follows T3 Code until it reconnects.`
+            : gt`Choose where task activity appears. Your choice is remembered when a display reconnects.`
       }
       resetAction={
         displayId !== null ? (
           <SettingResetButton
-            ariaLabel={gt("Reset notch display to default")}
+            ariaLabel={gt`Reset notch display to default`}
             onClick={() => updateSettings({ macTaskActivityDisplayId: null })}
           />
         ) : null
@@ -78,13 +76,13 @@ export function MacTaskActivityDisplaySetting() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full" aria-label={gt("Notch display")}>
+            <SelectTrigger size="sm" className="w-full" aria-label={gt`Notch display`}>
               <SelectValue>
                 {displays === null && !failed
-                  ? gt("Loading displays…")
+                  ? gt`Loading displays…`
                   : displayId === null
-                    ? gt("Follow T3 Code")
-                    : (selected?.label ?? gt("Selected display (disconnected)"))}
+                    ? gt`Follow T3 Code`
+                    : (selected?.label ?? gt`Selected display (disconnected)`)}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -95,9 +93,9 @@ export function MacTaskActivityDisplaySetting() {
                 <SelectItem key={display.id} hideIndicator value={String(display.id)}>
                   {display.label} ·{" "}
                   {display.internal
-                    ? gt("Built-in")
+                    ? gt`Built-in`
                     : display.primary
-                      ? gt("Main")
+                      ? gt`Main`
                       : `${display.width} × ${display.height}`}
                 </SelectItem>
               ))}
