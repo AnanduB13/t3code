@@ -146,13 +146,8 @@ export function ThreadDetailsCard({
           details.allowPropagation();
           return;
         }
-        const target =
-          details.reason === "focus-out"
-            ? (details.event as FocusEvent).relatedTarget
-            : details.reason === "outside-press"
-              ? details.event.target
-              : null;
-        if (!open && target instanceof Element && target.closest("[data-thread-find-bar]")) {
+        // The card stays pinned while the user works in the chat: only its toggle or Escape closes it.
+        if (!open && (details.reason === "outside-press" || details.reason === "focus-out")) {
           details.cancel();
           return;
         }
