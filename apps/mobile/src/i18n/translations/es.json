@@ -618,6 +618,8 @@
   "ac73cf5a2fe2e009": [["name"], " casi no tiene espacio en disco"],
   "d931ea4a823c5243": "Equipo sobrecargado",
   "20de429f218cecde": [["name"], " está sobrecargado"],
+  "c6648501e3fbc66c": "Disco sobrecargado",
+  "6895e8782dc88a4c": ["El disco de ", ["name"], " está sobrecargado"],
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "86bfd4007360f1b2": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
   "54088d2b7b56b87b": [

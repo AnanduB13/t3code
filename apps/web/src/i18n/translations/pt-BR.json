@@ -10943,13 +10943,22 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "O trabalho espera por uma CPU livre ou pelo disco, então os agentes ficam lentos.",
+  "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "74e11fa4858279e7": "Memória",
   "1c528b5b00db717f": [["available"], " disponíveis"],
   "2a38ecc77815d9a8": "Os agentes ficam esperando enquanto o sistema libera memória.",
   "b4d3e3d43fd03323": "Disco",
+  "d541721f525637ac": [["free"], " livres · ", ["busy"], "% ocupado"],
   "76e2fbdd0af19a6b": [["free"], " livres"],
+  "dad537d19fd2b20d": [["free"], " livres de ", ["total"]],
+  "77e21b9b57db6e3b": ["Lendo ou gravando ", ["busy"], "% do tempo"],
   "b1f5101e4ce5006d": "Onde o T3 Code guarda seus dados e worktrees",
+  "8f847615f82e115a": "Velocidade do disco",
+  "0e6976d841540d0a": "Muito lento",
+  "6cc49794816aed27": "Lento",
+  "6b5e64af269accac": "O trabalho espera por leituras e gravações no disco, então os agentes ficam lentos.",
+  "7ed687266bb96cfc": "GPU",
+  "33f91b9a9acb66a1": [["memory"], " de memória de vídeo"],
   "8ab1235557b08956": "Escolha o que mostrar",
   "f3e7ef7251a8e6f4": "Adicionado ao editor de mensagens",
   "14f9582ca9470f21": "A tarefa está no editor de mensagens. Revise e envie.",
@@ -21905,6 +21914,8 @@
   "ac73cf5a2fe2e009": [["name"], " está quase sem espaço em disco"],
   "d931ea4a823c5243": "Máquina sobrecarregada",
   "20de429f218cecde": [["name"], " está sobrecarregado"],
+  "c6648501e3fbc66c": "Disco sobrecarregado",
+  "6895e8782dc88a4c": ["O disco de ", ["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
   "54088d2b7b56b87b": [
@@ -21912,7 +21923,6 @@
     ["free"],
     " onde o T3 Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
   ],
-  "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
   "3bcac46e6636e88c": [
     [

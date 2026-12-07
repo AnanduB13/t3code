@@ -92,15 +92,46 @@ export function hostPressureCulprit(
   return pressure.heaviestAgents.find((agent) => agent.threadId === threadId) ?? null;
 }
 
+const Share = Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
+
+/** One drive mounted on the host. */
+export const HostStorageVolume = Schema.Struct({
+  /** The filesystem's label, else the last segment of where it is mounted; null for the root. */
+  name: Schema.NullOr(Schema.String),
+  mountPoint: Schema.String,
+  model: Schema.NullOr(Schema.String),
+  freeBytes: NonNegativeInt,
+  totalBytes: NonNegativeInt,
+  /** Share of the sample the drive had a read or write in flight. */
+  busy: Schema.NullOr(Share),
+  /** How short of free space it is. */
+  spaceLevel: HostPressureLevel,
+});
+export type HostStorageVolume = typeof HostStorageVolume.Type;
+
+export const HostGpu = Schema.Struct({
+  /** The kernel's name for the card, as in `card0`. */
+  id: Schema.String,
+  vendor: Schema.NullOr(Schema.String),
+  utilization: Schema.NullOr(Share),
+  memoryUsedBytes: Schema.NullOr(NonNegativeInt),
+  memoryTotalBytes: Schema.NullOr(NonNegativeInt),
+});
+export type HostGpu = typeof HostGpu.Type;
+
 export const HostResourcesSnapshot = Schema.Struct({
   sampledAt: NonNegativeInt,
-  cpuUtilization: Schema.NullOr(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  cpuUtilization: Schema.NullOr(Share),
   cpuCount: NonNegativeInt,
   availableMemoryBytes: NonNegativeInt,
   totalMemoryBytes: NonNegativeInt,
   /** Absent from older servers. */
   diskFreeBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
   diskTotalBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
+  /** Every drive, where the server can list them (Linux); empty or absent otherwise. */
+  volumes: Schema.optionalKey(Schema.Array(HostStorageVolume)),
+  /** GPUs whose driver reports their load. */
+  gpus: Schema.optionalKey(Schema.Array(HostGpu)),
 });
 export type HostResourcesSnapshot = typeof HostResourcesSnapshot.Type;
 

@@ -183,6 +183,32 @@ describe("HostResources.layer", () => {
   );
 });
 
+describe("parseMounts", () => {
+  const mountinfo = [
+    "29 1 252:0 / / rw,relatime shared:1 - ext4 /dev/mapper/ubuntu--vg-ubuntu--lv rw",
+    "31 29 0:27 / /sys/fs/cgroup rw - cgroup2 cgroup2 rw",
+    "60 29 259:2 / /boot rw,relatime shared:30 - ext4 /dev/nvme0n1p2 rw",
+    "62 29 7:1 / /snap/core22/2045 ro,nodev shared:34 - squashfs /dev/loop1 ro",
+    "70 29 0:60 / /srv/nas rw,relatime shared:90 - autofs systemd-1 rw,fd=72",
+    "95 70 8:17 / /srv/nas rw,relatime shared:99 - ext4 /dev/sdb1 rw",
+    "97 29 8:33 / /mnt/My\\040Drive rw,relatime shared:101 - ext4 /dev/sdc1 rw",
+    "99 29 8:17 /photos /home/me/photos rw,relatime shared:99 - ext4 /dev/sdb1 rw",
+  ].join("\n");
+
+  it("lists each drive once, without boot partitions, disk images and bind mounts", () => {
+    expect(HostResources.parseMounts(mountinfo, ["/home/me/.t3"])).toEqual([
+      { device: "252:0", mountPoint: "/" },
+      { device: "8:17", mountPoint: "/srv/nas" },
+      { device: "8:33", mountPoint: "/mnt/My Drive" },
+    ]);
+  });
+
+  it("lists nothing when T3's data sits on storage that is not a drive", () => {
+    const networked = `${mountinfo}\n120 29 0:70 / /home/me/.t3 rw - nfs4 nas:/t3 rw`;
+    expect(HostResources.parseMounts(networked, ["/home/me/.t3"])).toEqual([]);
+  });
+});
+
 const quiet: HostResources.PressureSample = {
   memorySome: 0,
   memoryFull: 0,
@@ -191,6 +217,7 @@ const quiet: HostResources.PressureSample = {
   darwinMemoryLevel: null,
   cpuSome: 0,
   ioFull: 0,
+  ioBusy: null,
   loadPerCpu: null,
   cpuIdle: null,
   diskFreeBytes: 500 * GiB,
@@ -204,6 +231,7 @@ const unread: HostResources.PressureSample = {
   darwinMemoryLevel: null,
   cpuSome: null,
   ioFull: null,
+  ioBusy: null,
   loadPerCpu: null,
   cpuIdle: null,
   diskFreeBytes: null,
@@ -258,6 +286,18 @@ describe("pressure levels", () => {
       previous: {},
       sample: { ...quiet, ioFull: 12 },
       expected: { io: "elevated" },
+    },
+    {
+      name: "a backup drive stalling its own copy while T3's disk sits idle",
+      previous: {},
+      sample: { ...quiet, ioFull: 60, ioBusy: 0.01 },
+      expected: {},
+    },
+    {
+      name: "storage stalling every task on T3's own busy disk",
+      previous: {},
+      sample: { ...quiet, ioFull: 60, ioBusy: 0.97 },
+      expected: { io: "severe" },
     },
     {
       name: "a disk under 5 GiB free",

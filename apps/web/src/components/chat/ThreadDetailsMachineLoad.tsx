@@ -1,9 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentId,
-  type HostPressureLevel,
-  worstHostPressureLevel,
-} from "@t3tools/contracts";
+import type { EnvironmentId, HostPressureLevel } from "@t3tools/contracts";
 import { useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
@@ -16,9 +12,20 @@ import { UsageRow, type UsageTone } from "./ThreadDetailsUsage";
 const toneOf = (level: HostPressureLevel | undefined): UsageTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
 
+// A gauge: its color follows how busy the processor is, also while no work waits for one.
+const BUSY = 0.6;
+const SATURATED = 0.9;
+function gaugeToneOf(utilization: number | null, level?: HostPressureLevel): UsageTone {
+  const busy = utilization ?? 0;
+  if (level === "severe" || busy >= SATURATED) return "error";
+  return level === "elevated" || busy >= BUSY ? "warning" : null;
+}
+// A drive this busy says so in its row; below it the tooltip does.
+const DRIVE_BUSY = 0.5;
+
 const percent = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
-/** CPU, memory and disk on the machine the thread runs on, colored by whether work there stalls. */
+/** CPU, memory, drives and GPUs of the machine the thread runs on, each colored by its own trouble. */
 export function ThreadDetailsMachineLoad({
   environmentId,
 }: {
@@ -43,11 +50,10 @@ export function ThreadDetailsMachineLoad({
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const diskFree = snapshot.diskFreeBytes ?? null;
   const diskTotal = snapshot.diskTotalBytes ?? null;
-  // CPU and storage stalls both slow work down, so the CPU row carries the worse of the two.
-  const cpuTone =
-    pressure === undefined
-      ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+  const cpuWaits = pressure !== undefined && pressure.cpu !== "none";
+  const diskSpeedTone = toneOf(pressure?.io);
+  const volumes = snapshot.volumes ?? [];
+  const gpus = snapshot.gpus ?? [];
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -59,7 +65,7 @@ export function ThreadDetailsMachineLoad({
         <UsageRow
           label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percent(snapshot.cpuUtilization)}
-          tone={cpuTone}
+          tone={gaugeToneOf(snapshot.cpuUtilization, pressure?.cpu)}
           muted
           value={
             snapshot.cpuUtilization === null
@@ -68,7 +74,7 @@ export function ThreadDetailsMachineLoad({
           }
           tooltip={
             <span className="text-foreground">
-              {cpuTone === null
+              {!cpuWaits
                 ? gt`${plural(
                     { count: snapshot.cpuCount },
                     {
@@ -76,7 +82,7 @@ export function ThreadDetailsMachineLoad({
                       other: part`${{ count: snapshot.cpuCount }} CPUs`,
                     },
                   )}`
-                : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
+                : gt`Work waits for a free CPU most of the time, so agents and builds run slowly.`}
             </span>
           }
         />
@@ -96,7 +102,35 @@ export function ThreadDetailsMachineLoad({
             </span>
           }
         />
-        {diskFree !== null && diskTotal !== null && diskTotal > 0 ? (
+        {volumes.map((volume) => {
+          const free = formatBytes(volume.freeBytes);
+          const busy = volume.busy === null ? null : percent(volume.busy);
+          return (
+            <UsageRow
+              key={volume.mountPoint}
+              label={volume.name ?? gt({ context: "machine load row label" })`Disk`}
+              fill={percent((volume.totalBytes - volume.freeBytes) / volume.totalBytes)}
+              tone={toneOf(volume.spaceLevel)}
+              muted
+              value={
+                busy !== null && volume.busy !== null && volume.busy >= DRIVE_BUSY
+                  ? gt`${{ free }} free · ${{ busy }}% busy`
+                  : gt`${{ free }} free`
+              }
+              tooltip={
+                <div className="flex flex-col gap-0.5 text-foreground">
+                  {volume.model !== null ? <span>{volume.model}</span> : null}
+                  <span>{gt`${{ free }} free of ${{ total: formatBytes(volume.totalBytes) }}`}</span>
+                  {busy !== null ? (
+                    <span>{gt`Reading or writing ${{ busy }}% of the time`}</span>
+                  ) : null}
+                  <span className="text-muted-foreground">{volume.mountPoint}</span>
+                </div>
+              }
+            />
+          );
+        })}
+        {volumes.length === 0 && diskFree !== null && diskTotal !== null && diskTotal > 0 ? (
           <UsageRow
             label={gt({ context: "machine load row label" })`Disk`}
             fill={percent((diskTotal - diskFree) / diskTotal)}
@@ -110,6 +144,64 @@ export function ThreadDetailsMachineLoad({
             }
           />
         ) : null}
+        {/* A slow disk has no gauge of its own, so its row appears only while work waits on it. */}
+        {diskSpeedTone !== null ? (
+          <UsageRow
+            label={gt({ context: "machine load row label" })`Disk speed`}
+            fill={null}
+            tone={diskSpeedTone}
+            muted
+            value={
+              diskSpeedTone === "error"
+                ? gt({ context: "disk speed" })`Very slow`
+                : gt({ context: "disk speed" })`Slow`
+            }
+            tooltip={
+              <span className="text-foreground">
+                {gt`Work waits on disk reads and writes, so agents run slowly.`}
+              </span>
+            }
+          />
+        ) : null}
+        {gpus.map((gpu, index) => {
+          const memory =
+            gpu.memoryUsedBytes !== null &&
+            gpu.memoryTotalBytes !== null &&
+            gpu.memoryTotalBytes > 0
+              ? { used: gpu.memoryUsedBytes, total: gpu.memoryTotalBytes }
+              : null;
+          const memoryText =
+            memory === null ? null : `${formatBytes(memory.used)} / ${formatBytes(memory.total)}`;
+          const name = gt({ context: "machine load row label" })`GPU`;
+          return (
+            <UsageRow
+              key={gpu.id}
+              label={gpus.length > 1 ? `${name} ${index + 1}` : name}
+              fill={
+                gpu.utilization !== null
+                  ? percent(gpu.utilization)
+                  : memory === null
+                    ? null
+                    : percent(memory.used / memory.total)
+              }
+              tone={gaugeToneOf(gpu.utilization)}
+              muted
+              value={
+                gpu.utilization !== null
+                  ? `${percent(gpu.utilization)}%`
+                  : (memoryText ?? gt`Unavailable`)
+              }
+              tooltip={
+                <div className="flex flex-col gap-0.5 text-foreground">
+                  {gpu.vendor !== null ? <span>{gpu.vendor}</span> : null}
+                  {memoryText !== null ? (
+                    <span>{gt`${{ memory: memoryText }} video memory`}</span>
+                  ) : null}
+                </div>
+              }
+            />
+          );
+        })}
       </div>
     </ThreadDetailsSection>
   );

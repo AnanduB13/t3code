@@ -10864,13 +10864,22 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Arbetet väntar på en ledig processor eller på disken, så agenterna går långsamt.",
+  "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "74e11fa4858279e7": "Minne",
   "1c528b5b00db717f": [["available"], " tillgängligt"],
   "2a38ecc77815d9a8": "Agenterna väntar hela tiden medan systemet frigör minne.",
   "b4d3e3d43fd03323": "Disk",
+  "d541721f525637ac": [["free"], " ledigt · ", ["busy"], " % upptagen"],
   "76e2fbdd0af19a6b": [["free"], " ledigt"],
+  "dad537d19fd2b20d": [["free"], " ledigt av ", ["total"]],
+  "77e21b9b57db6e3b": ["Läser eller skriver ", ["busy"], " % av tiden"],
   "b1f5101e4ce5006d": "Där T3 Code sparar sina data och worktrees",
+  "8f847615f82e115a": "Diskhastighet",
+  "0e6976d841540d0a": "Mycket långsam",
+  "6cc49794816aed27": "Långsam",
+  "6b5e64af269accac": "Arbetet väntar på läsningar och skrivningar till disken, så agenterna går långsamt.",
+  "7ed687266bb96cfc": "GPU",
+  "33f91b9a9acb66a1": [["memory"], " grafikminne"],
   "8ab1235557b08956": "Välj vad som ska visas",
   "f3e7ef7251a8e6f4": "Tillagd i inmatningsfältet",
   "14f9582ca9470f21": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan.",
@@ -21774,13 +21783,14 @@
   "ac73cf5a2fe2e009": [["name"], " har nästan slut på diskutrymme"],
   "d931ea4a823c5243": "Datorn är överbelastad",
   "20de429f218cecde": [["name"], " är överbelastad"],
+  "c6648501e3fbc66c": "Disken är överbelastad",
+  "6895e8782dc88a4c": ["Disken på ", ["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
   "54088d2b7b56b87b": [
     ["free"],
     " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
-  "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "3bcac46e6636e88c": [
     [

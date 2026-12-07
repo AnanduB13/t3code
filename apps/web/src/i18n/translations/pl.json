@@ -11896,13 +11896,22 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Praca czeka na wolny procesor lub na dysk, więc agenci działają wolno.",
+  "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "74e11fa4858279e7": "Pamięć",
   "1c528b5b00db717f": ["Dostępne: ", ["available"]],
   "2a38ecc77815d9a8": "Agenci ciągle czekają, aż system zwolni pamięć.",
   "b4d3e3d43fd03323": "Dysk",
+  "d541721f525637ac": ["Wolne: ", ["free"], " · zajętość ", ["busy"], "%"],
   "76e2fbdd0af19a6b": ["Wolne: ", ["free"]],
+  "dad537d19fd2b20d": ["Wolne: ", ["free"], " z ", ["total"]],
+  "77e21b9b57db6e3b": ["Odczyt lub zapis przez ", ["busy"], "% czasu"],
   "b1f5101e4ce5006d": "Miejsce, w którym T3 Code trzyma dane i worktree",
+  "8f847615f82e115a": "Szybkość dysku",
+  "0e6976d841540d0a": "Bardzo wolno",
+  "6cc49794816aed27": "Wolno",
+  "6b5e64af269accac": "Praca czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
+  "7ed687266bb96cfc": "GPU",
+  "33f91b9a9acb66a1": ["Pamięć wideo: ", ["memory"]],
   "8ab1235557b08956": "Wybierz, co pokazywać",
   "f3e7ef7251a8e6f4": "Dodano do kompozytora",
   "14f9582ca9470f21": "Zadanie jest w kompozytorze. Przejrzyj je i wyślij.",
@@ -23441,6 +23450,8 @@
   "ac73cf5a2fe2e009": ["Na ", ["name"], " prawie brak miejsca na dysku"],
   "d931ea4a823c5243": "Maszyna przeciążona",
   "20de429f218cecde": [["name"], " jest przeciążona"],
+  "c6648501e3fbc66c": "Dysk przeciążony",
+  "6895e8782dc88a4c": ["Dysk na ", ["name"], " jest przeciążony"],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
   "54088d2b7b56b87b": [
@@ -23448,7 +23459,6 @@
     ["free"],
     " tam, gdzie T3 Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
   ],
-  "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
   "3bcac46e6636e88c": [
     [

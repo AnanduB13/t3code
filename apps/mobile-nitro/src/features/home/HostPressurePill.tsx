@@ -284,10 +284,13 @@ function kindTitle(resolve: MessageResolver, kind: HostPressureKind, name: strin
         ? resolve(msg("Almost out of disk space"))
         : resolve(msg`${{ name }} is almost out of disk space`);
     case "cpu":
-    case "io":
       return name === null
         ? resolve(msg("Machine overloaded"))
         : resolve(msg`${{ name }} is overloaded`);
+    case "io":
+      return name === null
+        ? resolve(msg("Disk overloaded"))
+        : resolve(msg`Disk on ${{ name }} is overloaded`);
   }
 }
 

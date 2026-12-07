@@ -2,11 +2,13 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import type {
+  HostGpu,
   HostPressure,
   HostPressureAgent,
   HostPressureLevel,
   HostPressureSevereSince,
   HostResourcesSnapshot,
+  HostStorageVolume,
 } from "@t3tools/contracts";
 import { CALM_HOST_PRESSURE, HOST_PRESSURE_KINDS, ThreadId } from "@t3tools/contracts";
 import * as AgentScope from "@t3tools/shared/AgentScope";
@@ -18,6 +20,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
@@ -155,6 +158,8 @@ export interface PressureSample {
   /** Linux PSI avg60 percentages; a minute, so a build's burst is not an overload. */
   readonly cpuSome: number | null;
   readonly ioFull: number | null;
+  /** Share of up to the last minute the disks under T3's data were busy; null where unreadable. */
+  readonly ioBusy: number | null;
   /** One-minute load average per CPU, where PSI is missing. */
   readonly loadPerCpu: number | null;
   /** Share of CPU time idle since the previous sample. */
@@ -197,6 +202,95 @@ function grade(
 
 const cpuPsiLevel = (previous: HostPressureLevel, cpuSome: number) =>
   grade(previous, cpuSome, 25, 60);
+
+const ioPsiLevel = (previous: HostPressureLevel, ioFull: number) => grade(previous, ioFull, 10, 30);
+
+interface DiskReading {
+  /** Milliseconds each block device has had a request in flight, by its sysfs stat path. */
+  readonly busyMillis: ReadonlyMap<string, number>;
+  readonly at: number;
+}
+
+/** Share of the time between two readings that the busiest of the devices had work in flight. */
+function diskBusyBetween(before: DiskReading, after: DiskReading): number | null {
+  const elapsed = after.at - before.at;
+  if (elapsed <= 0) return null;
+  let busiest: number | null = null;
+  for (const [device, busyMillis] of after.busyMillis) {
+    const earlier = before.busyMillis.get(device);
+    if (earlier === undefined || busyMillis < earlier) return null;
+    busiest = Math.max(busiest ?? 0, Math.min(1, (busyMillis - earlier) / elapsed));
+  }
+  return busiest;
+}
+
+/** Field 10 of a block device's sysfs stat file: milliseconds it has had a request in flight. */
+function ioTicks(stat: string): number | null {
+  const ticks = Number(stat.trim().split(/\s+/)[9]);
+  return Number.isFinite(ticks) ? ticks : null;
+}
+
+interface Mount {
+  /** major:minor, the key of /sys/dev/block and of udev's records. */
+  readonly device: string;
+  readonly mountPoint: string;
+}
+
+const MAX_VOLUMES = 8;
+const MAX_GPUS = 4;
+const GPU_VENDORS: Readonly<Record<string, string>> = {
+  "0x1002": "AMD",
+  "0x10de": "NVIDIA",
+  "0x8086": "Intel",
+};
+
+/**
+ * The drives in /proc/self/mountinfo: whole filesystems on block devices, one per device, without
+ * disk images and boot partitions. Empty unless the drives holding `directories` are among them,
+ * so the list never leaves out the storage T3 itself runs on.
+ */
+export function parseMounts(
+  mountinfo: string,
+  directories: ReadonlyArray<string>,
+): ReadonlyArray<Mount> {
+  const drives = new Map<string, Mount>();
+  const holders = new Map<string, { readonly device: string; readonly depth: number }>();
+  for (const line of mountinfo.split("\n")) {
+    // id parent major:minor root mountPoint options [tags] - fstype source superOptions
+    const [mount = "", filesystem = ""] = line.split(" - ");
+    const [, , device, root, escaped] = mount.split(" ");
+    const source = filesystem.split(" ")[1] ?? "";
+    if (device === undefined || escaped === undefined) continue;
+    const mountPoint = escaped.replace(/\\(\d{3})/g, (_, octal: string) =>
+      String.fromCharCode(Number.parseInt(octal, 8)),
+    );
+    const prefix = mountPoint.endsWith("/") ? mountPoint : `${mountPoint}/`;
+    for (const directory of directories) {
+      // A later mount on the same point covers the earlier one, as a mounted automount does.
+      if (
+        `${directory}/`.startsWith(prefix) &&
+        prefix.length >= (holders.get(directory)?.depth ?? 0)
+      ) {
+        holders.set(directory, { device, depth: prefix.length });
+      }
+    }
+    if (
+      root === "/" &&
+      source.startsWith("/dev/") &&
+      !source.startsWith("/dev/loop") &&
+      !/^\/(boot|snap)(\/|$)/.test(mountPoint) &&
+      !drives.has(device)
+    ) {
+      drives.set(device, { device, mountPoint });
+    }
+  }
+  return directories.every((directory) => drives.has(holders.get(directory)?.device ?? ""))
+    ? [...drives.values()].slice(0, MAX_VOLUMES)
+    : [];
+}
+
+const udevProperty = (record: string, key: string) =>
+  new RegExp(`^E:${key}=(.+)$`, "m").exec(record)?.[1] ?? null;
 
 /**
  * Waiting work counts as CPU overload only while the CPUs are nearly all busy, with the same
@@ -268,7 +362,15 @@ export function nextPressureLevels(
             sample.cpuIdle,
           )
         : previous.cpu;
-  const io = sample.ioFull === null ? previous.io : grade(previous.io, sample.ioFull, 10, 30);
+  // Host PSI counts stalls on every disk. A stall on T3's own disks keeps them busy at least as
+  // long, so their busy share caps it: a saturated backup drive does not slow agents.
+  const io =
+    sample.ioFull === null
+      ? previous.io
+      : ioPsiLevel(
+          previous.io,
+          sample.ioBusy === null ? sample.ioFull : Math.min(sample.ioFull, sample.ioBusy * 100),
+        );
   const disk =
     sample.diskFreeBytes === null || sample.diskTotalBytes === null
       ? previous.disk
@@ -282,6 +384,8 @@ const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
 const HEAVIEST_AGENT_COUNT = 3;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
+// The minute PSI averages over.
+const DISK_BUSY_WINDOW_MS = 60_000;
 
 /** Up to about an eighth coarser, so ordinary growth does not push an update every sample. */
 function roundCoarsely(bytes: number): number {
@@ -333,6 +437,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   const lastSampledAt = yield* Ref.make<number | null>(null);
   const unreadSamples = yield* Ref.make({ memory: 0, cpu: 0, io: 0, disk: 0 });
   const lastHostCpu = yield* Ref.make<CpuReading | null>(null);
+  const diskReadings = yield* Ref.make<ReadonlyArray<DiskReading>>([]);
   const lastAgentCpu = yield* Ref.make<{
     readonly at: number;
     readonly usage: ReadonlyMap<string, number>;
@@ -438,6 +543,133 @@ const make = Effect.fn("makeHostResources")(function* () {
     );
   });
 
+  // A device stays under its mount, so a directory is resolved once. The null left by a stat
+  // that hangs on a dead mount keeps another from starting every sample.
+  const blockDeviceStats = new Map<string, string | null>();
+  const blockDeviceStat = (directory: string) =>
+    Effect.suspend(() => {
+      const known = blockDeviceStats.get(directory);
+      if (known !== undefined) return Effect.succeed(known);
+      blockDeviceStats.set(directory, null);
+      return fs.stat(directory).pipe(
+        Effect.map(({ dev }) => {
+          // Linux dev_t, as glibc packs it; /sys/dev/block is keyed by major:minor.
+          const major = ((dev >> 32n) & 0xfffff000n) | ((dev >> 8n) & 0xfffn);
+          const minor = ((dev >> 12n) & 0xffffff00n) | (dev & 0xffn);
+          const path = `/sys/dev/block/${major}:${minor}/stat`;
+          blockDeviceStats.set(directory, path);
+          return path;
+        }),
+        // A directory that does not exist yet is tried again.
+        Effect.orElseSucceed(() => (blockDeviceStats.delete(directory), null)),
+        Effect.timeoutOption("1 second"),
+        Effect.map(Option.getOrNull),
+      );
+    });
+
+  // Null unless every directory sits on a block device with counters (not NFS, btrfs or overlay):
+  // a disk left out could be the one that stalls.
+  const readDiskBusy = Effect.gen(function* () {
+    const busyMillis = new Map<string, number>();
+    for (const directory of new Set([config.baseDir, config.worktreesDir])) {
+      const path = yield* blockDeviceStat(directory);
+      if (path === null) return null;
+      const ticks = ioTicks(yield* readFile(path));
+      if (ticks === null) return null;
+      busyMillis.set(path, ticks);
+    }
+    return { busyMillis, at: yield* Clock.currentTimeMillis } satisfies DiskReading;
+  });
+
+  /** How busy T3's disks were over up to the last minute, read while host PSI would raise a level. */
+  const diskBusy = Effect.gen(function* () {
+    let latest = yield* readDiskBusy;
+    if (latest === null) return null;
+    const at = latest.at;
+    const recent = (yield* Ref.get(diskReadings)).filter(
+      (reading) => at - reading.at <= DISK_BUSY_WINDOW_MS,
+    );
+    let earliest = recent[0];
+    if (earliest === undefined) {
+      // No recent reading to compare with, as on the first sample: take a second one now.
+      earliest = latest;
+      yield* Effect.sleep("200 millis");
+      latest = yield* readDiskBusy;
+      if (latest === null) return null;
+    }
+    yield* Ref.set(diskReadings, [...recent, latest]);
+    return diskBusyBetween(earliest, latest);
+  });
+
+  const readIoTicks = (mounts: ReadonlyArray<Mount>) =>
+    Effect.forEach(mounts, ({ device }) =>
+      readFile(`/sys/dev/block/${device}/stat`).pipe(Effect.map(ioTicks)),
+    );
+
+  const readDriveModel = Effect.fnUntraced(function* (device: string, record: string) {
+    let model = udevProperty(record, "ID_MODEL");
+    if (model === null) {
+      // An LVM or encrypted volume has no model of its own; the drive under it has.
+      const [below] = yield* fs
+        .readDirectory(`/sys/dev/block/${device}/slaves`)
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+      if (below === undefined) return null;
+      const drive = (yield* readFile(`/sys/dev/block/${device}/slaves/${below}/dev`)).trim();
+      model = udevProperty(yield* readFile(`/run/udev/data/b${drive}`), "ID_MODEL");
+    }
+    return model?.replaceAll("_", " ").trim() || null;
+  });
+
+  const readVolume = Effect.fnUntraced(function* (mount: Mount, busy: number | null) {
+    const space = yield* readDiskSpace(mount.mountPoint);
+    if (space === null || space.total <= 0) return null;
+    // udev's record of the device: one small file under /run, no process and no disk access.
+    const record = yield* readFile(`/run/udev/data/b${mount.device}`);
+    const label = udevProperty(record, "ID_FS_LABEL_ENC")?.replace(
+      /\\x([0-9a-f]{2})/gi,
+      (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+    return {
+      name: label ?? mount.mountPoint.split("/").findLast((segment) => segment !== "") ?? null,
+      mountPoint: mount.mountPoint,
+      model: yield* readDriveModel(mount.device, record),
+      freeBytes: space.free,
+      totalBytes: space.total,
+      busy,
+      spaceLevel: diskLevel("none", space.free, space.total),
+    } satisfies HostStorageVolume;
+  });
+
+  // Only drivers that publish their load in sysfs, as amdgpu does; asking a vendor tool would
+  // start a process every sample.
+  const readGpus = Effect.gen(function* () {
+    const cards = (yield* fs
+      .readDirectory("/sys/class/drm")
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])))
+      .filter((name) => /^card\d+$/.test(name))
+      .toSorted()
+      .slice(0, MAX_GPUS);
+    const gpus = yield* Effect.forEach(cards, (card) =>
+      Effect.gen(function* () {
+        const read = (file: string) =>
+          readFile(`/sys/class/drm/${card}/device/${file}`).pipe(Effect.map((text) => text.trim()));
+        const number = (text: string) => (/^\d+$/.test(text) ? Number(text) : null);
+        const busyPercent = number(yield* read("gpu_busy_percent"));
+        const memoryTotalBytes = number(yield* read("mem_info_vram_total"));
+        if (busyPercent === null && memoryTotalBytes === null) return null;
+        return {
+          id: card,
+          vendor: GPU_VENDORS[yield* read("vendor")] ?? null,
+          utilization: busyPercent === null ? null : Math.min(1, busyPercent / 100),
+          memoryUsedBytes:
+            memoryTotalBytes === null ? null : number(yield* read("mem_info_vram_used")),
+          memoryTotalBytes,
+        } satisfies HostGpu;
+      }),
+    );
+    return gpus.filter((gpu) => gpu !== null);
+  });
+
   // Untraced: it runs every few seconds while a client listens.
   const samplePressure = Effect.fnUntraced(function* () {
     const linux = platform === "linux";
@@ -492,6 +724,9 @@ const make = Effect.fn("makeHostResources")(function* () {
     }
     yield* Ref.set(lastHostCpu, hostCpu);
     const disk = yield* diskSpace;
+    const ioFull = psiAverage(ioPsi, "full", "avg60");
+    const ioBusy =
+      ioFull !== null && ioPsiLevel(previous.io, ioFull) !== "none" ? yield* diskBusy : null;
     const sample: PressureSample = {
       memorySome: psiAverage(memoryPsi, "some", "avg10"),
       memoryFull: psiAverage(memoryPsi, "full", "avg10"),
@@ -502,7 +737,8 @@ const make = Effect.fn("makeHostResources")(function* () {
           : Number(memoryAvailable) / Number(memoryTotal),
       darwinMemoryLevel,
       cpuSome,
-      ioFull: psiAverage(ioPsi, "full", "avg60"),
+      ioFull,
+      ioBusy,
       loadPerCpu,
       cpuIdle,
       diskFreeBytes: disk?.free ?? null,
@@ -605,9 +841,18 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const sample = Effect.fn("HostResources.sample")(function* () {
     const cgroup = yield* serverCgroup;
+    const mounts =
+      platform === "linux"
+        ? parseMounts(yield* readFile("/proc/self/mountinfo"), [
+            config.baseDir,
+            config.worktreesDir,
+          ])
+        : [];
+    const previousIoTicks = yield* readIoTicks(mounts);
     const previousCpu = yield* readServerCpu(cgroup);
     yield* Effect.sleep("200 millis");
     const cpu = yield* readServerCpu(cgroup);
+    const ioTicksNow = yield* readIoTicks(mounts);
     const elapsedMicros = (cpu.at - previousCpu.at) * 1000;
     const totalDelta = cpu.total - previousCpu.total;
     const idleDelta = cpu.idle - previousCpu.idle;
@@ -668,6 +913,20 @@ const make = Effect.fn("makeHostResources")(function* () {
       );
     }
     const disk = yield* diskSpace;
+    const volumes = yield* Effect.forEach(
+      mounts,
+      (mount, index) => {
+        const before = previousIoTicks[index] ?? null;
+        const after = ioTicksNow[index] ?? null;
+        return readVolume(
+          mount,
+          before === null || after === null || after < before || elapsedMicros <= 0
+            ? null
+            : Math.min(1, ((after - before) * 1000) / elapsedMicros),
+        );
+      },
+      { concurrency: "unbounded" },
+    );
     return {
       sampledAt: DateTime.toEpochMillis(yield* DateTime.now),
       cpuUtilization,
@@ -676,6 +935,8 @@ const make = Effect.fn("makeHostResources")(function* () {
       totalMemoryBytes,
       diskFreeBytes: disk?.free ?? null,
       diskTotalBytes: disk?.total ?? null,
+      volumes: volumes.filter((volume) => volume !== null),
+      gpus: platform === "linux" ? yield* readGpus : [],
     };
   });
 

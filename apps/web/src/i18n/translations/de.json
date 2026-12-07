@@ -11000,13 +11000,22 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Die Arbeit wartet auf eine freie CPU oder auf die Festplatte, daher laufen Agents langsam.",
+  "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "74e11fa4858279e7": "Arbeitsspeicher",
   "1c528b5b00db717f": [["available"], " verfügbar"],
   "2a38ecc77815d9a8": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt.",
   "b4d3e3d43fd03323": "Festplatte",
+  "d541721f525637ac": [["free"], " frei · ", ["busy"], " % ausgelastet"],
   "76e2fbdd0af19a6b": [["free"], " frei"],
+  "dad537d19fd2b20d": [["free"], " frei von ", ["total"]],
+  "77e21b9b57db6e3b": ["Liest oder schreibt ", ["busy"], " % der Zeit"],
   "b1f5101e4ce5006d": "Wo T3 Code seine Daten und Worktrees speichert",
+  "8f847615f82e115a": "Festplattengeschwindigkeit",
+  "0e6976d841540d0a": "Sehr langsam",
+  "6cc49794816aed27": "Langsam",
+  "6b5e64af269accac": "Die Arbeit wartet auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
+  "7ed687266bb96cfc": "GPU",
+  "33f91b9a9acb66a1": [["memory"], " Grafikspeicher"],
   "8ab1235557b08956": "Wähle, was angezeigt wird",
   "f3e7ef7251a8e6f4": "Zum Eingabefeld hinzugefügt",
   "14f9582ca9470f21": "Die Aufgabe steht im Eingabefeld. Lies sie durch und sende sie dann.",
@@ -21945,6 +21954,8 @@
   "ac73cf5a2fe2e009": [["name"], ": Speicherplatz fast voll"],
   "d931ea4a823c5243": "Rechner überlastet",
   "20de429f218cecde": [["name"], " ist überlastet"],
+  "c6648501e3fbc66c": "Festplatte überlastet",
+  "6895e8782dc88a4c": ["Festplatte auf ", ["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
   "54088d2b7b56b87b": [
@@ -21952,7 +21963,6 @@
     ["free"],
     " frei, wo T3 Code seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
-  "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
   "3bcac46e6636e88c": [
     [

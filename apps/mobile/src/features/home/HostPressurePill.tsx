@@ -187,7 +187,7 @@ function HideOption(props: { readonly label: string; readonly onPress: () => voi
   );
 }
 
-/** Overload covers both CPU and storage stalls, which share one title. */
+/** CPU and storage stalls are both overload, so they share one heading and one machine count. */
 const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
 const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number) =>
   index === 0 || titleGroup(kinds[index]!) !== titleGroup(kinds[index - 1]!);
@@ -215,8 +215,9 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
         ? gt`Almost out of disk space`
         : gt`${{ name }} is almost out of disk space`;
     case "cpu":
-    case "io":
       return name === null ? gt`Machine overloaded` : gt`${{ name }} is overloaded`;
+    case "io":
+      return name === null ? gt`Disk overloaded` : gt`Disk on ${{ name }} is overloaded`;
   }
 }
 
