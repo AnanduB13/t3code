@@ -39,11 +39,15 @@ function formatReset(value: string | null | undefined, resolve: MessageResolver 
   return resolve(msg`Resets ${{ date: formatted }}`);
 }
 
+// Built once: the activity grid formats a year of days and tokens on every render.
+const compactTokenFormat = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const standardTokenFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
 function formatTokens(value: number) {
-  return new Intl.NumberFormat(undefined, {
-    notation: value >= 10_000 ? "compact" : "standard",
-    maximumFractionDigits: 1,
-  }).format(value);
+  return (value >= 10_000 ? compactTokenFormat : standardTokenFormat).format(value);
 }
 
 function useProfileEnvironmentId() {
@@ -268,13 +272,15 @@ function ConnectedIdentity() {
   return <ProfileIdentity name={name} subtitle={subtitle} imageUrl={user.imageUrl} />;
 }
 
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 function formatDay(date: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
+  return dayFormat.format(new Date(`${date}T00:00:00Z`));
 }
 
 function ActivityGrid({

@@ -420,6 +420,9 @@ function readLegacyShelfExpanded(key: string): boolean {
   }
 }
 type SidebarMode = "projects" | "chats";
+// Rows past this many, in list order, mount only as they near the viewport; it covers the
+// first screen at any sidebar height so opening or switching the list never shows placeholders.
+const SIDEBAR_EAGER_ROW_COUNT = 40;
 
 function ProjectActivityIndicators({ activity }: { activity: ProjectScopeActivity }) {
   const gt = useGT();
@@ -4097,6 +4100,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   )}
                 >
                   {(() => {
+                    const eagerRowKeys = new Set(
+                      orderedThreadKeys.slice(0, SIDEBAR_EAGER_ROW_COUNT),
+                    );
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
@@ -4124,6 +4130,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
+                          }
+                          deferMount={
+                            !eagerRowKeys.has(threadKey) &&
+                            routeRowThreadKey !== threadKey &&
+                            routeThreadKey !== threadKey &&
+                            renamingThreadKey !== threadKey
                           }
                           thread={thread}
                           variant={rowVariant}

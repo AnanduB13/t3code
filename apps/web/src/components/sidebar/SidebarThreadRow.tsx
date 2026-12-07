@@ -167,6 +167,7 @@ import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { observeIntersection } from "~/lib/observeIntersection";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -626,9 +627,13 @@ export function SortableThreadRow(
     sortableId: string;
     sortableDisabled: boolean;
     contextDrag: boolean;
+    /** Off-screen rows start as a placeholder and mount once they near the viewport. */
+    deferMount: boolean;
   },
 ) {
-  const { sortableId, sortableDisabled, contextDrag, ...rowProps } = props;
+  const { sortableId, sortableDisabled, contextDrag, deferMount, ...rowProps } = props;
+  // Sticky: a mounted row stays mounted, so scrolling back never flashes placeholders.
+  const [nearViewport, setNearViewport] = useState(false);
   const canOperateThread = useEnvironmentScope(
     rowProps.thread.environmentId,
     AuthOrchestrationOperateScope,
@@ -662,8 +667,79 @@ export function SortableThreadRow(
       : rowProps.thread.runtime !== null
         ? asLaunchingThread(liveThread)
         : liveThread;
+  if (deferMount && !nearViewport) {
+    return (
+      <DeferredSidebarThreadRow
+        threadKey={sortableId}
+        title={thread.title}
+        variant={rowProps.variant}
+        navigationParent={rowProps.navigationParent}
+        sortable={bag}
+        onNearViewport={setNearViewport}
+      />
+    );
+  }
   // Keyed by variant so a card/slim switch remounts the row.
   return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
+}
+
+// Rendering every row's menus, tooltips and badges dominated sidebar mode switches with
+// hundreds of threads. Heights approximate the rendered rows, so the scroll range and
+// dnd-kit's measurements hold until the real row mounts; scroll anchoring absorbs the rest.
+const DEFERRED_ROW_HEIGHT: Record<SidebarThreadRowProps["variant"], string> = {
+  card: "5.125rem",
+  slim: "2.25rem",
+  folder: "2.25rem",
+  "folder-multiline": "3.375rem",
+};
+const DEFERRED_ROW_MARGIN = "800px 0px";
+
+function DeferredSidebarThreadRow(props: {
+  threadKey: string;
+  title: string;
+  variant: SidebarThreadRowProps["variant"];
+  navigationParent: string | undefined;
+  sortable: SortableThreadRowBag;
+  onNearViewport: (near: true) => void;
+}) {
+  const { onNearViewport } = props;
+  const { setNodeRef, transform, transition } = props.sortable;
+  const observeNearViewport = (node: HTMLDivElement | null) =>
+    node === null
+      ? undefined
+      : observeIntersection(
+          node,
+          (entry) => {
+            if (entry.isIntersecting) onNearViewport(true);
+          },
+          {
+            root: node.closest('[data-slot="scroll-area-viewport"]'),
+            rootMargin: DEFERRED_ROW_MARGIN,
+          },
+        );
+  return (
+    <li
+      data-thread-item={props.threadKey}
+      ref={setNodeRef}
+      className="list-none"
+      style={{
+        height: DEFERRED_ROW_HEIGHT[props.variant],
+        transform: CSS.Translate.toString(transform),
+        transition,
+      }}
+    >
+      {/* Keyboard traversal lands here; focusing scrolls it in, which mounts the real row. */}
+      <div
+        ref={observeNearViewport}
+        role="button"
+        tabIndex={0}
+        aria-label={props.title}
+        data-sidebar-row={props.threadKey}
+        data-sidebar-parent={props.navigationParent}
+        className="size-full"
+      />
+    </li>
+  );
 }
 export type SidebarSweepAction = "settle" | "unsettle" | "unsnooze";
 const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
