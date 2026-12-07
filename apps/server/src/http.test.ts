@@ -439,6 +439,40 @@ it.layer(
     }),
   );
 
+  it.effect("keeps long-lived caching for a web client swapped in under a running server", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const staticDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-static-swap-" });
+      yield* fs.makeDirectory(path.join(staticDir, "assets"));
+      yield* fs.makeDirectory(path.join(staticDir, ".vite"));
+      // Seconds since the epoch: one build per day.
+      const writeBuild = (file: string, modifiedAt: number) =>
+        Effect.gen(function* () {
+          const manifestPath = path.join(staticDir, ".vite", "manifest.json");
+          yield* fs.writeFileString(path.join(staticDir, file), "export {};");
+          yield* fs.writeFileString(manifestPath, JSON.stringify({ "index.html": { file } }));
+          yield* fs.utimes(manifestPath, modifiedAt, modifiedAt);
+        });
+      yield* writeBuild("assets/index-AAAAAAAA.js", 1_796_083_200);
+      const request = yield* makeStaticRequest(staticDir);
+      const immutable = "public, max-age=31536000, immutable";
+      expect((yield* request("/assets/index-AAAAAAAA.js")).headers["cache-control"]).toBe(
+        immutable,
+      );
+
+      yield* writeBuild("assets/index-BBBBBBBB.js", 1_796_169_600);
+      expect((yield* request("/assets/index-BBBBBBBB.js")).headers["cache-control"]).toBe(
+        immutable,
+      );
+
+      yield* fs.writeFileString(path.join(staticDir, "assets", "custom-CCCCCCCC.js"), "export {};");
+      expect((yield* request("/assets/custom-CCCCCCCC.js")).headers["cache-control"]).toBe(
+        "no-cache",
+      );
+    }),
+  );
+
   it.effect("serves static files without handles and skips fallback reads for HEAD and 304", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -661,27 +661,51 @@ const decodeBuildManifest = Schema.decodeUnknownEffect(
   ),
 );
 
-const loadImmutableBuildAssets = Effect.gen(function* () {
+type ImmutableBuildAssetCheck = (relativePath: string) => Effect.Effect<boolean>;
+
+// Releases can swap the web client under a running server, so an asset missing from the
+// manifest read at startup re-reads it once the manifest file has changed. Without this,
+// every chunk of a hot-swapped client is served no-cache until the next restart.
+const makeImmutableBuildAssetCheck = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const staticDir =
     config.staticDir ?? (config.devUrl ? yield* ServerConfig.resolveStaticDir() : undefined);
-  if (!staticDir) return new Set<string>();
+  if (!staticDir) return (() => Effect.succeed(false)) satisfies ImmutableBuildAssetCheck;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  return yield* fileSystem.readFileString(path.join(staticDir, ".vite", "manifest.json")).pipe(
-    Effect.flatMap(decodeBuildManifest),
-    Effect.map(
-      (manifest) =>
-        new Set(
-          Object.values(manifest).flatMap((entry) => [
-            entry.file,
-            ...(entry.css ?? []),
-            ...(entry.assets ?? []),
-          ]),
-        ),
-    ),
-    Effect.orElseSucceed(() => new Set<string>()),
+  const manifestPath = path.join(staticDir, ".vite", "manifest.json");
+  const manifestModifiedAt = fileSystem.stat(manifestPath).pipe(
+    Effect.map((info) => Option.getOrUndefined(info.mtime)?.getTime()),
+    Effect.orElseSucceed(() => undefined),
   );
+  const readManifest = Effect.gen(function* () {
+    const modifiedAt = yield* manifestModifiedAt;
+    const assets = yield* fileSystem.readFileString(manifestPath).pipe(
+      Effect.flatMap(decodeBuildManifest),
+      Effect.map(
+        (manifest) =>
+          new Set(
+            Object.values(manifest).flatMap((entry) => [
+              entry.file,
+              ...(entry.css ?? []),
+              ...(entry.assets ?? []),
+            ]),
+          ),
+      ),
+      Effect.orElseSucceed(() => new Set<string>()),
+    );
+    return { modifiedAt, assets };
+  });
+  let current = yield* readManifest;
+  const check: ImmutableBuildAssetCheck = Effect.fn("ServerHttp.isImmutableBuildAsset")(function* (
+    relativePath: string,
+  ) {
+    if (current.assets.has(relativePath)) return true;
+    if ((yield* manifestModifiedAt) === current.modifiedAt) return false;
+    current = yield* readManifest;
+    return current.assets.has(relativePath);
+  });
+  return check;
 });
 
 const openStaticFile = Effect.fn("openStaticFile")(function* (filePath: string) {
@@ -719,7 +743,7 @@ const SPA_FRAME_HEADERS = {
 };
 
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
-  function* (immutableBuildAssets: ReadonlySet<string>) {
+  function* (isImmutableBuildAsset: ImmutableBuildAssetCheck) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = requestUrl(request);
 
@@ -804,7 +828,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     const immutable =
       !isHtml &&
       /^assets\/.+-[\w-]{8}\.[^/]+$/.test(relativePath) &&
-      immutableBuildAssets.has(relativePath);
+      (yield* isImmutableBuildAsset(relativePath));
     const cacheControl = immutable ? "public, max-age=31536000, immutable" : "no-cache";
     const validators = (info: FileSystem.File.Info) => {
       // Deployments can preserve HTML size and mtime while changing its bundle URLs.
@@ -879,7 +903,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 );
 
 export const layerStaticAndDevRoute = Layer.unwrap(
-  loadImmutableBuildAssets.pipe(
-    Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
+  makeImmutableBuildAssetCheck.pipe(
+    Effect.map((check) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(check))),
   ),
 );
