@@ -675,7 +675,7 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  // After Dark reads every instance, disabled ones included, unless usage access was denied.
+  // Read every enabled instance unless its usage access was denied; disabled ones stay out of the cached summary.
   const usageInstances = Effect.fn("UsageService.usageInstances")(function* <Config>(
     driver: ProviderDriver<Config, unknown, unknown>,
     settings: ServerSettingsValue,
