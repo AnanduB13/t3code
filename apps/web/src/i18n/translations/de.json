@@ -11005,7 +11005,7 @@
   "1c528b5b00db717f": [["available"], " verfügbar"],
   "2a38ecc77815d9a8": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt.",
   "b4d3e3d43fd03323": "Festplatte",
-  "d541721f525637ac": [["free"], " frei · ", ["busy"], " % ausgelastet"],
+  "3298954588097cdd": [["free"], " frei · ausgelastet"],
   "76e2fbdd0af19a6b": [["free"], " frei"],
   "dad537d19fd2b20d": [["free"], " frei von ", ["total"]],
   "77e21b9b57db6e3b": ["Liest oder schreibt ", ["busy"], " % der Zeit"],

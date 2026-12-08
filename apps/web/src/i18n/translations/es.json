@@ -10908,7 +10908,7 @@
   "1c528b5b00db717f": [["available"], " disponibles"],
   "2a38ecc77815d9a8": "Los agentes esperan una y otra vez mientras el sistema libera memoria.",
   "b4d3e3d43fd03323": "Disco",
-  "d541721f525637ac": [["free"], " libres · ", ["busy"], " % ocupado"],
+  "3298954588097cdd": [["free"], " libres · ocupado"],
   "76e2fbdd0af19a6b": [["free"], " libres"],
   "dad537d19fd2b20d": [["free"], " libres de ", ["total"]],
   "77e21b9b57db6e3b": ["Leyendo o escribiendo el ", ["busy"], " % del tiempo"],

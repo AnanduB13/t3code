@@ -11901,7 +11901,7 @@
   "1c528b5b00db717f": ["Dostępne: ", ["available"]],
   "2a38ecc77815d9a8": "Agenci ciągle czekają, aż system zwolni pamięć.",
   "b4d3e3d43fd03323": "Dysk",
-  "d541721f525637ac": ["Wolne: ", ["free"], " · zajętość ", ["busy"], "%"],
+  "3298954588097cdd": ["Wolne: ", ["free"], " · zajęty"],
   "76e2fbdd0af19a6b": ["Wolne: ", ["free"]],
   "dad537d19fd2b20d": ["Wolne: ", ["free"], " z ", ["total"]],
   "77e21b9b57db6e3b": ["Odczyt lub zapis przez ", ["busy"], "% czasu"],

@@ -10869,7 +10869,7 @@
   "1c528b5b00db717f": [["available"], " tillgängligt"],
   "2a38ecc77815d9a8": "Agenterna väntar hela tiden medan systemet frigör minne.",
   "b4d3e3d43fd03323": "Disk",
-  "d541721f525637ac": [["free"], " ledigt · ", ["busy"], " % upptagen"],
+  "3298954588097cdd": [["free"], " ledigt · upptagen"],
   "76e2fbdd0af19a6b": [["free"], " ledigt"],
   "dad537d19fd2b20d": [["free"], " ledigt av ", ["total"]],
   "77e21b9b57db6e3b": ["Läser eller skriver ", ["busy"], " % av tiden"],

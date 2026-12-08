@@ -245,6 +245,22 @@ const GPU_VENDORS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Whether the graphics chip at a PCI address is part of the processor rather than a card. Such a
+ * chip shares its bus with other processor parts; a card has the bus to itself, with only its own
+ * sound and USB functions. `neighbours` are the other devices on that bus.
+ */
+export function isBuiltInGraphics(
+  address: string,
+  neighbours: ReadonlyArray<{ readonly address: string; readonly deviceClass: string }>,
+): boolean {
+  const slot = address.slice(0, address.lastIndexOf("."));
+  return neighbours.some(
+    (neighbour) =>
+      !neighbour.address.startsWith(`${slot}.`) || !/^0x(03|04|0c)/.test(neighbour.deviceClass),
+  );
+}
+
+/**
  * The drives in /proc/self/mountinfo: whole filesystems on block devices, one per device, without
  * disk images and boot partitions. Empty unless the drives holding `directories` are among them,
  * so the list never leaves out the storage T3 itself runs on.
@@ -640,8 +656,34 @@ const make = Effect.fn("makeHostResources")(function* () {
     } satisfies HostStorageVolume;
   });
 
-  // Only drivers that publish their load in sysfs, as amdgpu does; asking a vendor tool would
-  // start a process every sample.
+  const PCI_DEVICES = "/sys/bus/pci/devices";
+  const builtInGraphics = Effect.fnUntraced(function* (card: string) {
+    const address = (yield* fs
+      .readLink(`/sys/class/drm/${card}/device`)
+      .pipe(Effect.orElseSucceed(() => "")))
+      .split("/")
+      .at(-1);
+    if (address === undefined || !/^[\da-f]{4}:[\da-f]{2}:[\da-f]{2}\.[0-7]$/.test(address)) {
+      return false;
+    }
+    const bus = address.slice(0, address.lastIndexOf(":") + 1);
+    const neighbours = (yield* fs
+      .readDirectory(PCI_DEVICES)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).filter(
+      (other) => other !== address && other.startsWith(bus),
+    );
+    return isBuiltInGraphics(
+      address,
+      yield* Effect.forEach(neighbours, (other) =>
+        readFile(`${PCI_DEVICES}/${other}/class`).pipe(
+          Effect.map((deviceClass) => ({ address: other, deviceClass: deviceClass.trim() })),
+        ),
+      ),
+    );
+  });
+
+  // Only cards, not the processor's own graphics, and only drivers that publish their load in
+  // sysfs, as amdgpu does; asking a vendor tool would start a process every sample.
   const readGpus = Effect.gen(function* () {
     const cards = (yield* fs
       .readDirectory("/sys/class/drm")
@@ -657,6 +699,7 @@ const make = Effect.fn("makeHostResources")(function* () {
         const busyPercent = number(yield* read("gpu_busy_percent"));
         const memoryTotalBytes = number(yield* read("mem_info_vram_total"));
         if (busyPercent === null && memoryTotalBytes === null) return null;
+        if (yield* builtInGraphics(card)) return null;
         return {
           id: card,
           vendor: GPU_VENDORS[yield* read("vendor")] ?? null,

@@ -10979,7 +10979,7 @@
   "1c528b5b00db717f": [["available"], " disponibles"],
   "2a38ecc77815d9a8": "Les agents attendent sans cesse que le système libère de la mémoire.",
   "b4d3e3d43fd03323": "Disque",
-  "d541721f525637ac": [["free"], " libres · occupé à ", ["busy"], " %"],
+  "3298954588097cdd": [["free"], " libres · occupé"],
   "76e2fbdd0af19a6b": [["free"], " libres"],
   "dad537d19fd2b20d": [["free"], " libres sur ", ["total"]],
   "77e21b9b57db6e3b": ["En lecture ou écriture ", ["busy"], " % du temps"],

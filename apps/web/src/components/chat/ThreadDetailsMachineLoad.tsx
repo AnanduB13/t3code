@@ -20,7 +20,7 @@ function gaugeToneOf(utilization: number | null, level?: HostPressureLevel): Usa
   if (level === "severe" || busy >= SATURATED) return "error";
   return level === "elevated" || busy >= BUSY ? "warning" : null;
 }
-// A drive this busy says so in its row; below it the tooltip does.
+// A drive this busy says so in its row; the tooltip always gives the share.
 const DRIVE_BUSY = 0.5;
 
 const percent = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
@@ -61,7 +61,8 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      {/* Values stay on one line; a long drive name is cut short instead. */}
+      <div className="grid grid-cols-[minmax(0,auto)_minmax(3rem,1fr)_max-content] gap-x-3 text-xs">
         <UsageRow
           label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percent(snapshot.cpuUtilization)}
@@ -105,6 +106,7 @@ export function ThreadDetailsMachineLoad({
         {volumes.map((volume) => {
           const free = formatBytes(volume.freeBytes);
           const busy = volume.busy === null ? null : percent(volume.busy);
+          const isBusy = volume.busy !== null && volume.busy >= DRIVE_BUSY;
           return (
             <UsageRow
               key={volume.mountPoint}
@@ -113,8 +115,10 @@ export function ThreadDetailsMachineLoad({
               tone={toneOf(volume.spaceLevel)}
               muted
               value={
-                busy !== null && volume.busy !== null && volume.busy >= DRIVE_BUSY
-                  ? gt`${{ free }} free · ${{ busy }}% busy`
+                isBusy
+                  ? gt({
+                      context: "a drive's free space, while it reads or writes",
+                    })`${{ free }} free · busy`
                   : gt`${{ free }} free`
               }
               tooltip={

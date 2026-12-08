@@ -209,6 +209,29 @@ describe("parseMounts", () => {
   });
 });
 
+describe("isBuiltInGraphics", () => {
+  it("tells a processor's graphics from a card by what else sits on its bus", () => {
+    expect(
+      HostResources.isBuiltInGraphics("0000:c6:00.0", [
+        { address: "0000:c6:00.1", deviceClass: "0x040300" },
+        { address: "0000:c6:00.2", deviceClass: "0x108000" },
+        { address: "0000:c6:00.3", deviceClass: "0x0c0330" },
+      ]),
+    ).toBe(true);
+    expect(
+      HostResources.isBuiltInGraphics("0000:00:02.0", [
+        { address: "0000:00:00.0", deviceClass: "0x060000" },
+      ]),
+    ).toBe(true);
+    expect(
+      HostResources.isBuiltInGraphics("0000:03:00.0", [
+        { address: "0000:03:00.1", deviceClass: "0x040300" },
+        { address: "0000:03:00.2", deviceClass: "0x0c0330" },
+      ]),
+    ).toBe(false);
+  });
+});
+
 const quiet: HostResources.PressureSample = {
   memorySome: 0,
   memoryFull: 0,
