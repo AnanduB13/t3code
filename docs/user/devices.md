@@ -9,7 +9,7 @@ Open the right panel in a project thread and choose **Device** (first-time setup
 - Start a stopped device or attach to a running one; open additional devices via **+ → Device**.
 - Click, drag, and type directly on the live screen (on Android, focus a text field to type or paste with `Ctrl+V`/`Cmd+V`; some emulator input backends accept only ASCII); use the toolbar for Home, Back, Recents, rotate, power off, **3D view** (and fold/unfold on foldables), **Tools**, or **Float device over chat**.
 - **Tools drawer**: Inspect the foreground app, toggle dark mode, text size, accessibility overlays, mock location, app permissions, iOS VoiceOver / test push notifications, and Android orientation / network toggles.
-- Closing a tab stops streaming without powering off the device. Turn off **Settings → Devices → Use devices** to stop helper processes.
+- Closing a tab stops streaming without powering off the device. A device T3 Code started powers off on its own after about 10 minutes with no open tab and no running agent using it, and when the server stops; devices you started yourself keep running. Turn off **Settings → Devices → Use devices** to stop helper processes.
 
 ## Host prerequisites
 

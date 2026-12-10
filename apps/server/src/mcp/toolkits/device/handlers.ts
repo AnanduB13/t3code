@@ -11,7 +11,6 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as DeviceService from "../../../device/DeviceService.ts";
@@ -261,13 +260,7 @@ const settleClaims = Effect.fn("handlers.settleClaims")(function* (opened: {
       Effect.map((shell) => {
         const thread = Option.getOrUndefined(shell);
         holder = thread ? `'${slicePrefix(thread.title, 64)}' (${thread.id})` : claim.threadId;
-        return (
-          Option.isSome(shell) &&
-          (!thread ||
-            // Work the thread resumes after keeps the device; a dev server left running does not.
-            (thread.activeRunId === null &&
-              !backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])))
-        );
+        return Option.isSome(shell) && (!thread || !DeviceService.threadHoldsDevice(thread));
       }),
     );
     const released = yield* devices

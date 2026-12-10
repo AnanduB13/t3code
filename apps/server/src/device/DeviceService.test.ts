@@ -26,6 +26,7 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -33,6 +34,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
@@ -2109,6 +2111,144 @@ describe("Android boot and stream readiness", () => {
         deviceId: avd.id,
         reason: "launch_failed",
       });
+    }),
+  );
+});
+
+describe("idle shutdown of devices this server booted", () => {
+  const threadId = ThreadId.make("idle-thread");
+  const shutdowns = (requests: ReadonlyArray<string>) =>
+    requests.filter((url) => url.endsWith("/shutdown")).length;
+  const almost = Duration.subtract(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY, Duration.seconds(1));
+
+  /** A fixture whose threads report `running` as their active run. */
+  const idleFixture = Effect.fn("idleFixture")(function* () {
+    const running = { value: false };
+    const projections = {
+      getThreadShell: () =>
+        Effect.sync(() => ({
+          activeRunId: running.value ? "run-1" : null,
+          pendingBackgroundTasks: [],
+        })),
+    } as unknown as ProjectionStore.ProjectionStoreV2["Service"];
+    const fixed = yield* fixture().pipe(
+      Effect.provideService(ProjectionStore.ProjectionStoreV2, projections),
+    );
+    yield* fixed.service.configure({ enabled: true });
+    return { ...fixed, running };
+  });
+
+  const openAvd = (service: DeviceService.DeviceService["Service"]) =>
+    service.open({ threadId, deviceId: "Pixel_API_35", platform: "android" });
+
+  it.effect("shuts down a booted device once it has been idle for the delay", () =>
+    Effect.gen(function* () {
+      const { service, requests } = yield* idleFixture();
+      const session = yield* openAvd(service);
+      yield* TestClock.adjust(almost);
+      expect(shutdowns(requests)).toBe(0);
+      yield* TestClock.adjust(Duration.seconds(1));
+      expect(shutdowns(requests)).toBe(1);
+      const state = yield* service.state;
+      expect(state.sessions).toEqual([]);
+      expect(state.devices.some((device) => device.id === session.deviceId)).toBe(false);
+    }),
+  );
+
+  it.effect("never shuts down a device it did not boot", () =>
+    Effect.gen(function* () {
+      const { service, requests, devices } = yield* idleFixture();
+      devices.push({
+        id: DeviceId.make("emulator-5556"),
+        name: "Users_Own_AVD",
+        platform: "android",
+        version: "Android 15",
+        booted: true,
+        physical: false,
+      });
+      yield* service.open({ threadId, deviceId: "emulator-5556", platform: "android" });
+      yield* TestClock.adjust(Duration.times(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY, 3));
+      yield* service.stopServerBootedDevices;
+      expect(shutdowns(requests)).toBe(0);
+    }),
+  );
+
+  it.effect("forgets a device that stopped without it, so a reused id is not shut down", () =>
+    Effect.gen(function* () {
+      const { service, requests, devices, endDevice } = yield* idleFixture();
+      yield* openAvd(service);
+      endDevice();
+      yield* service.list;
+      // The user's own emulator takes the same serial.
+      devices.push({
+        id: DeviceId.make("emulator-5554"),
+        name: "Users_Own_AVD",
+        platform: "android",
+        version: "Android 15",
+        booted: true,
+        physical: false,
+      });
+      yield* TestClock.adjust(Duration.times(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY, 2));
+      expect(shutdowns(requests)).toBe(0);
+    }),
+  );
+
+  it.effect("keeps a device while a holding thread runs, then stops it after the run", () =>
+    Effect.gen(function* () {
+      const { service, requests, running } = yield* idleFixture();
+      running.value = true;
+      yield* openAvd(service);
+      yield* TestClock.adjust(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY);
+      expect(shutdowns(requests)).toBe(0);
+      running.value = false;
+      yield* TestClock.adjust(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY);
+      expect(shutdowns(requests)).toBe(1);
+    }),
+  );
+
+  it.effect("keeps a watched device, and counts the delay from when the last viewer leaves", () =>
+    Effect.gen(function* () {
+      const { service, requests } = yield* idleFixture();
+      const session = yield* openAvd(service);
+      const viewer = yield* Scope.make();
+      yield* Scope.provide(service.watch(session), viewer);
+      yield* TestClock.adjust(Duration.times(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY, 2));
+      expect(shutdowns(requests)).toBe(0);
+      yield* Scope.close(viewer, Exit.void);
+      yield* TestClock.adjust(almost);
+      expect(shutdowns(requests)).toBe(0);
+      yield* TestClock.adjust(Duration.seconds(1));
+      expect(shutdowns(requests)).toBe(1);
+    }),
+  );
+
+  it.effect("restarts the delay when the device is opened again", () =>
+    Effect.gen(function* () {
+      const { service, requests } = yield* idleFixture();
+      yield* openAvd(service);
+      yield* TestClock.adjust(almost);
+      yield* service.open({ threadId, deviceId: "emulator-5554", platform: "android" });
+      yield* TestClock.adjust(almost);
+      expect(shutdowns(requests)).toBe(0);
+      yield* TestClock.adjust(Duration.seconds(1));
+      expect(shutdowns(requests)).toBe(1);
+    }),
+  );
+
+  it.effect("shuts down the devices it booted at exit without waiting past the timeout", () =>
+    Effect.gen(function* () {
+      const { service, requests, connection, shutdownRequested } = yield* idleFixture();
+      yield* openAvd(service);
+      connection.shutdownDelay = Duration.minutes(1);
+      const exiting = yield* Effect.forkChild(service.stopServerBootedDevices);
+      yield* Deferred.await(shutdownRequested);
+      yield* TestClock.adjust(DeviceService.DEVICE_EXIT_SHUTDOWN_TIMEOUT);
+      yield* Fiber.join(exiting);
+      expect(shutdowns(requests)).toBe(1);
+      // Exit forgot it, so its idle timer never fires a second shutdown.
+      connection.shutdownDelay = undefined;
+      yield* TestClock.adjust(DeviceService.DEVICE_IDLE_SHUTDOWN_DELAY);
+      expect(shutdowns(requests)).toBe(1);
     }),
   );
 });

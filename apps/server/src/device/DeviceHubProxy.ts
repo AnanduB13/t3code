@@ -5,6 +5,7 @@ import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3to
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import {
   HttpClient,
@@ -69,6 +70,24 @@ const DROPPED_REQUEST_HEADERS = new Set([
   // The client's HTTPS hop makes the hub reject our loopback Origin over T3 Connect.
   "x-forwarded-proto",
 ]);
+
+/**
+ * The device a long-lived Device panel connection shows: a video stream or the input socket every
+ * view keeps open. WebRTC video bypasses the proxy, but its input socket does not.
+ */
+const watchedDeviceId = (hubPath: string, search: URLSearchParams, upgrade: boolean) => {
+  if (upgrade) return hubPath === "/api/devices/ws" ? null : search.get("device");
+  const stream =
+    /^\/vendor\/serve-sim\/helper\/([^/]+)\/(?:panel\/\d\/)?stream\.(?:mjpeg|avcc)$/.exec(
+      hubPath,
+    )?.[1];
+  if (stream === undefined) return null;
+  try {
+    return decodeURIComponent(stream);
+  } catch {
+    return null;
+  }
+};
 
 const isWebSocketUpgrade = (request: HttpServerRequest.HttpServerRequest) =>
   request.headers.upgrade?.toLowerCase() === "websocket";
@@ -141,6 +160,7 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   upstreamUrl: string,
   invalidated: Effect.Effect<void>,
   extraHeaders: Readonly<Record<string, string>> = {},
+  watching: Effect.Effect<void, never, Scope.Scope> = Effect.void,
 ) {
   const httpClient = HttpClient.withScope(yield* HttpClient.HttpClient);
   const method = request.method;
@@ -184,7 +204,9 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   const body = headers["content-type"]?.startsWith("multipart/x-mixed-replace")
     ? repeatStillFrame(response.stream)
     : response.stream;
-  return HttpServerResponse.stream(body.pipe(Stream.interruptWhen(invalidated)), {
+  // The view lasts as long as its body streams.
+  const watched = Stream.unwrap(Effect.as(watching, body));
+  return HttpServerResponse.stream(watched.pipe(Stream.interruptWhen(invalidated)), {
     status: response.status,
     headers,
     ...(headers["content-type"] ? { contentType: headers["content-type"] } : {}),
@@ -253,18 +275,29 @@ const handler = Effect.gen(function* () {
   const upstreamHeaders =
     routed?.headers ??
     (ready.hub.token === undefined ? undefined : { authorization: `Bearer ${ready.hub.token}` });
+  const watchedDevice = watchedDeviceId(hubPath, upstreamSearch, upgrade);
+  // A watched device this server booted is not shut down as idle.
+  const watching = watchedDevice
+    ? devices.watch({ hostId: ready.hostId, deviceId: watchedDevice })
+    : Effect.void;
   if (upgrade) {
-    return yield* Effect.raceFirst(
-      proxyWebSocket(
-        request,
-        upstreamUrl.replace(/^http/, "ws"),
-        routed?.protocols,
-        upstreamHeaders,
+    // The view lasts as long as the socket is proxied.
+    return yield* Effect.scoped(
+      Effect.andThen(
+        watching,
+        Effect.raceFirst(
+          proxyWebSocket(
+            request,
+            upstreamUrl.replace(/^http/, "ws"),
+            routed?.protocols,
+            upstreamHeaders,
+          ),
+          invalidated.pipe(Effect.as(HttpServerResponse.empty())),
+        ),
       ),
-      invalidated.pipe(Effect.as(HttpServerResponse.empty())),
     );
   }
-  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders);
+  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders, watching);
 });
 
 export const layer = HttpRouter.add("*", `${DeviceService.DEVICE_HUB_ROUTE_PREFIX}/*`, handler);

@@ -57,10 +57,13 @@ import {
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
@@ -88,6 +91,21 @@ import * as Exit from "effect/Exit";
 import * as LocalDeviceHost from "./LocalDeviceHost.ts";
 
 export const DEVICE_HUB_ROUTE_PREFIX = "/api/device-hub";
+
+/** How long a device this server booted may sit unused before the server shuts it down. */
+export const DEVICE_IDLE_SHUTDOWN_DELAY = Duration.minutes(10);
+/** The most server exit waits to shut down the devices this server booted. */
+export const DEVICE_EXIT_SHUTDOWN_TIMEOUT = Duration.seconds(5);
+
+/**
+ * Whether a thread is still using the devices it opened: a run in progress, or background work
+ * the thread resumes after. A dev server left running does not count.
+ */
+export const threadHoldsDevice = (thread: {
+  readonly activeRunId: unknown;
+  readonly pendingBackgroundTasks?: Parameters<typeof backgroundWorkHoldsCompletion>[0] | undefined;
+}): boolean =>
+  thread.activeRunId !== null || backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []);
 
 const isSshCommandError = Schema.is(SshCommandError);
 
@@ -301,6 +319,14 @@ export class DeviceService extends Context.Service<
       claim: DeviceSession,
       idle: Effect.Effect<boolean>,
     ) => Effect.Effect<boolean, DeviceError>;
+    /**
+     * Counts a live view of a device (a Device panel stream) until the scope closes. A device this
+     * server booted is not shut down as idle while anyone watches it.
+     */
+    readonly watch: (target: {
+      readonly hostId: DeviceHostId;
+      readonly deviceId: DeviceId;
+    }) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/device/DeviceService") {}
 
@@ -361,6 +387,21 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   );
   const digest = yield* Digest.Digest;
   const lifecycleLock = yield* Semaphore.make(1);
+
+  const deviceKey = (hostId: DeviceHostId, deviceId: DeviceId) => `${hostId}\u0000${deviceId}`;
+  interface ServerBootedDevice {
+    readonly hostId: DeviceHostId;
+    readonly deviceId: DeviceId;
+    readonly platform: DevicePlatform;
+    /** The host's listing revision when the boot was confirmed; only later listings can drop it. */
+    readonly listedAt: number;
+  }
+  /** Devices this server booted, by `deviceKey`. Only these are ever shut down as idle or at exit. */
+  const serverBooted = new Map<string, ServerBootedDevice>();
+  /** Live Device panel views, by `deviceKey`. */
+  const viewers = new Map<string, number>();
+  /** One idle timer per device in `serverBooted`; running one again restarts it. */
+  const idleTimers = yield* FiberMap.make<string>();
   const readDeviceSettings = settings.getSettings.pipe(
     Effect.map((value) => ({
       enabled: value.enableDeviceSupport,
@@ -682,6 +723,17 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
         if (!(yield* readDeviceSettings).enabled || !host || hosts.get(ready.hostId) !== host)
           return (yield* SynchronizedRef.get(stateRef)).state;
         listingRevisions.set(ready.hostId, (listingRevisions.get(ready.hostId) ?? 0) + 1);
+        // A device that stopped without us is no longer ours; its id may next name someone else's.
+        for (const [key, booted] of serverBooted) {
+          if (
+            booted.hostId === ready.hostId &&
+            booted.listedAt <= startedAt &&
+            !incompletePlatforms.includes(booted.platform) &&
+            !(booted.platform === "android" && androidDiscoveryIncomplete) &&
+            !devices.some((device) => device.id === booted.deviceId && device.booted)
+          )
+            serverBooted.delete(key);
+        }
         if (incompletePlatforms.length > 0 || androidDiscoveryIncomplete) {
           failedListings.set(ready.hostId, {
             detail: detail ?? "Device listing was incomplete.",
@@ -1030,6 +1082,12 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
         if (!device) {
           return yield* missingAfterRefresh(state, host.id, bootedId, bootedPlatform);
         }
+        serverBooted.set(deviceKey(host.id, device.id), {
+          hostId: host.id,
+          deviceId: device.id,
+          platform: device.platform,
+          listedAt: listingRevisions.get(host.id) ?? 0,
+        });
       } else if (device.booted) {
         yield* ready.devices.attach(device);
       }
@@ -1071,6 +1129,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           }));
         }),
       );
+      yield* touch(host.id, device.id);
       return session;
     },
   );
@@ -1088,6 +1147,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     platform: DevicePlatform,
   ) {
     yield* ready.devices.shutdown({ id: deviceId, platform });
+    // Its idle timer finds it untracked and ends; removing it here could interrupt that very timer.
+    serverBooted.delete(deviceKey(ready.hostId, deviceId));
     yield* publish((state) => ({
       ...state,
       devices: state.devices.map((device) =>
@@ -1096,6 +1157,31 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           : device,
       ),
     }));
+  });
+
+  /** Ends the agent-device sessions behind `sessions`, which releases their claims. */
+  const releaseAgentSessions = Effect.fn("DeviceService.releaseAgentSessions")(function* (
+    sessions: ReadonlyArray<DeviceSession>,
+  ) {
+    for (const session of sessions) {
+      const host = yield* resolveHost(session.hostId);
+      const ready = yield* host.current;
+      // A lost SSH tunnel does not establish that the remote daemon stopped.
+      if (!ready && (yield* host.summary).kind === "ssh")
+        return yield* new DeviceHostUnavailableError({
+          hostId: session.hostId,
+          hostLabel: host.label,
+          reason: "Device host is reconnecting. Retry close after it reconnects.",
+        });
+      if (ready?.releaseAgentSession) {
+        const name = yield* agentDeviceSession(
+          session.threadId,
+          session.hostId,
+          session.deviceId,
+        ).pipe(Effect.provideService(Digest.Digest, digest));
+        yield* ready.releaseAgentSession(name, session.deviceId);
+      }
+    }
   });
 
   const close: DeviceService["Service"]["close"] = Effect.fn("DeviceService.close")(
@@ -1118,25 +1204,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                 ),
               )
             : closing;
-          for (const session of ending) {
-            const host = yield* resolveHost(session.hostId);
-            const ready = yield* host.current;
-            // A lost SSH tunnel does not establish that the remote daemon stopped.
-            if (!ready && (yield* host.summary).kind === "ssh")
-              return yield* new DeviceHostUnavailableError({
-                hostId: session.hostId,
-                hostLabel: host.label,
-                reason: "Device host is reconnecting. Retry close after it reconnects.",
-              });
-            if (ready?.releaseAgentSession) {
-              const name = yield* agentDeviceSession(
-                session.threadId,
-                session.hostId,
-                session.deviceId,
-              ).pipe(Effect.provideService(Digest.Digest, digest));
-              yield* ready.releaseAgentSession(name, session.deviceId);
-            }
-          }
+          yield* releaseAgentSessions(ending);
           if (input.shutdown) yield* releaseLaunchers(ending);
           if (input.shutdown) {
             for (const session of closing) {
@@ -1185,9 +1253,136 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     },
   );
 
+  // An unreadable thread is treated as running, so a read failure never stops a device in use.
+  const threadUsesDevice = (threadId: ThreadId) =>
+    Option.match(projections, {
+      onNone: () => Effect.succeed(false),
+      onSome: (store) =>
+        store.getThreadShell(threadId).pipe(
+          Effect.map((thread) => thread !== null && threadHoldsDevice(thread)),
+          Effect.orElseSucceed(() => true),
+        ),
+    });
+
+  /**
+   * Shuts down a device this server booted when nobody watches it and no thread holding it is
+   * running. Returns false while it is still in use or cannot be reached, so its timer checks again.
+   */
+  const stopIfIdle = Effect.fn("DeviceService.stopIfIdle")(function* (key: string) {
+    const tracked = serverBooted.get(key);
+    if (!tracked) return true;
+    if (!hosts.has(tracked.hostId)) {
+      serverBooted.delete(key);
+      return true;
+    }
+    const ready = yield* currentReadiness(tracked.hostId);
+    if (!ready) return false;
+    // A fresh listing drops the device if it stopped without us, before anything is shut down.
+    yield* refresh(ready);
+    const stopped = yield* lifecycleLock.withPermit(
+      Effect.gen(function* () {
+        const booted = serverBooted.get(key);
+        if (!booted) return true;
+        if ((viewers.get(key) ?? 0) > 0) return false;
+        const { state } = yield* SynchronizedRef.get(stateRef);
+        const holders = state.sessions.filter(
+          (session) => session.hostId === booted.hostId && session.deviceId === booted.deviceId,
+        );
+        for (const session of holders) {
+          if (yield* threadUsesDevice(session.threadId)) return false;
+        }
+        yield* releaseAgentSessions(holders);
+        yield* releaseLaunchers(holders);
+        yield* shutdownDevice(ready, booted.deviceId, booted.platform);
+        yield* publish((current) => ({
+          ...current,
+          sessions: current.sessions.filter((session) => !holders.includes(session)),
+        }));
+        yield* Effect.logInfo("Shut down an idle device this server booted", {
+          hostId: booted.hostId,
+          deviceId: booted.deviceId,
+        });
+        return true;
+      }),
+    );
+    if (stopped) yield* refreshAfterShutdown(ready);
+    return stopped;
+  });
+
+  const idleShutdown = Effect.fnUntraced(function* (key: string) {
+    while (true) {
+      yield* Effect.sleep(DEVICE_IDLE_SHUTDOWN_DELAY);
+      const done = yield* stopIfIdle(key).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not shut down an idle device", { cause }).pipe(Effect.as(false)),
+        ),
+      );
+      if (done) return;
+    }
+  });
+
+  /** Restarts the idle timer of a device this server booted; any other device is left alone. */
+  const touch = (hostId: DeviceHostId, deviceId: DeviceId) =>
+    Effect.suspend(() => {
+      const key = deviceKey(hostId, deviceId);
+      return serverBooted.has(key)
+        ? FiberMap.run(idleTimers, key, idleShutdown(key)).pipe(Effect.asVoid)
+        : Effect.void;
+    });
+
+  const watch: DeviceService["Service"]["watch"] = ({ hostId, deviceId }) => {
+    const key = deviceKey(hostId, deviceId);
+    return Effect.acquireRelease(
+      Effect.sync(() => {
+        viewers.set(key, (viewers.get(key) ?? 0) + 1);
+      }),
+      () =>
+        Effect.suspend(() => {
+          const count = (viewers.get(key) ?? 1) - 1;
+          if (count > 0) viewers.set(key, count);
+          else viewers.delete(key);
+          // The idle delay counts from when the last viewer left.
+          return touch(hostId, deviceId);
+        }),
+    );
+  };
+
+  /**
+   * Best effort at exit: shuts down every device this server booted, within
+   * `DEVICE_EXIT_SHUTDOWN_TIMEOUT`, so a restart never leaves one running unowned.
+   */
+  const stopServerBootedDevices = Effect.gen(function* () {
+    yield* FiberMap.clear(idleTimers);
+    const booted = [...serverBooted.values()];
+    serverBooted.clear();
+    yield* Effect.forEach(
+      booted,
+      (device) =>
+        currentReadiness(device.hostId).pipe(
+          Effect.flatMap((ready) =>
+            ready
+              ? ready.devices.shutdown({ id: device.deviceId, platform: device.platform })
+              : Effect.void,
+          ),
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not shut down a device this server booted", {
+              hostId: device.hostId,
+              deviceId: device.deviceId,
+              cause,
+            }),
+          ),
+        ),
+      { concurrency: "unbounded", discard: true },
+    ).pipe(Effect.interruptible);
+  }).pipe(
+    Effect.timeout(DEVICE_EXIT_SHUTDOWN_TIMEOUT),
+    Effect.catch(() => Effect.logWarning("Timed out shutting down the devices this server booted")),
+  );
+
   const screenshot: DeviceService["Service"]["screenshot"] = Effect.fn("DeviceService.screenshot")(
     function* (input) {
       const { ready, device } = yield* resolveDevice(input.hostId, input.deviceId);
+      yield* touch(ready.hostId, device.id);
       const bytes = yield* ready.devices.screenshot(device);
       const png = extractPng(bytes);
       if (png === undefined) {
@@ -1231,6 +1426,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   const action: DeviceService["Service"]["action"] = Effect.fn("DeviceService.action")(
     function* (input) {
       const { ready, device } = yield* resolveDevice(input.hostId, input.deviceId);
+      yield* touch(ready.hostId, device.id);
       yield* runDeviceAction(ready, device.platform, input);
       return yield* detail({ hostId: ready.hostId, deviceId: device.id });
     },
@@ -1517,7 +1713,9 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       sessionsForThread,
       agentClaims,
       releaseIdleClaim,
+      watch,
     }),
+    stopServerBootedDevices,
     setHostStatus,
     withLifecycleLock: lifecycleLock.withPermit,
     refreshHosts: Effect.gen(function* () {
@@ -1748,6 +1946,9 @@ export const make = Effect.gen(function* () {
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
   );
   const configured = new Map<string, { config: DeviceHostConfig; scope: Scope.Closeable }>();
+  // Every host scope hangs off this one, so however late a host was added it closes after the exit
+  // finalizer below; devices must shut down while their SSH tunnels are still up.
+  const hostsScope = yield* Scope.fork(scope);
   const unchanged = (current: DeviceHostConfig, previous: DeviceHostConfig) =>
     current.kind === "ssh" && previous.kind === "ssh"
       ? current.label === previous.label &&
@@ -1790,7 +1991,7 @@ export const make = Effect.gen(function* () {
         for (const host of next) {
           if (configured.has(host.id)) continue;
           added = true;
-          const hostScope = yield* Scope.fork(scope);
+          const hostScope = yield* Scope.fork(hostsScope);
           if (host.kind === "simlock") {
             // Closing this scope releases the host's leases back to the pool.
             const instance = yield* SimlockDeviceHost.make(
@@ -1877,10 +2078,14 @@ export const make = Effect.gen(function* () {
     Effect.forkIn(scope),
   );
   yield* Effect.addFinalizer(() =>
-    Effect.forEach(configured.values(), (value) => Scope.close(value.scope, Exit.void), {
-      discard: true,
-      concurrency: 4,
-    }),
+    service.stopServerBootedDevices.pipe(
+      Effect.andThen(
+        Effect.forEach(configured.values(), (value) => Scope.close(value.scope, Exit.void), {
+          discard: true,
+          concurrency: 4,
+        }),
+      ),
+    ),
   );
   const easAccount: DeviceService["Service"]["easAccount"] = Effect.fn("DeviceService.easAccount")(
     function* (input) {

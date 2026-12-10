@@ -66,12 +66,13 @@ it.effect("preserves binary input and admission frames through the real socket p
         ),
         Layer.provide(
           Layer.succeed(DeviceService.DeviceService, {
+            watch: () => Effect.void,
             currentReadiness: () =>
               Effect.succeed({
                 hostId: LOCAL_DEVICE_HOST_ID,
                 hub: { origin: `http://127.0.0.1:${address.port}` },
               }),
-          } as DeviceService.DeviceService["Service"]),
+          } as unknown as DeviceService.DeviceService["Service"]),
         ),
       ),
     );
