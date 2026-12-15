@@ -1,4 +1,6 @@
 import {
+  ComputerUseActInput,
+  ComputerUseActResult,
   ComputerUseActionResult,
   ComputerUseAppList,
   ComputerUseAppState,
@@ -51,7 +53,7 @@ const observation = <T extends Tool.Any>(tool: T): T =>
 const ComputerListDevicesTool = readonly(
   Tool.make("computer_list_devices", {
     description:
-      "List real computers currently connected to this T3 Code backend, with human-readable names, permission status, platformSupport, and sessionIsolation. A shared session uses that login's real focus and pointer; an isolated session is safe for concurrent user work. Treat experimental platform support as unverified and report failures plainly. Always call this before the first Computer Use action. If selectionRequired is true, ask which named device to use.",
+      "List real computers currently connected to this T3 Code backend, with human-readable names, permission status, platformSupport, and sessionIsolation. A shared session uses that login's real focus and pointer; an isolated session is safe for concurrent user work. Treat experimental platform support as unverified and report failures plainly. You do not need it before acting: with one connected device every action routes there, and with several, actions fail until one is selected. If selectionRequired is true, ask which named device to use.",
     parameters: ComputerUseRefreshInput,
     success: ComputerUseDeviceList,
     failure: ComputerUseError,
@@ -95,7 +97,7 @@ const ComputerOpenAppTool = navigationAction(
 const ComputerGetAppStateTool = observation(
   Tool.make("computer_get_app_state", {
     description:
-      "Observe one exact window before acting. Pass windowId from computer_list_apps. Returns a cropped PNG, a fresh observationId, a hierarchical accessibility tree with parent/depth, focus, enabled and interactive state, screenshot-relative rectangles, and explicit coordinate scaling. Use role + label + ancestry to understand navigation. The app title fallback is only for a unique exact match.",
+      "Observe one exact window before acting. Pass windowId from computer_list_apps. Returns a cropped PNG, a fresh observationId, a hierarchical accessibility tree with parent/depth, focus, enabled and interactive state, screenshot-relative rectangles, and explicit coordinate scaling. Use role + label + ancestry to understand navigation. The app title fallback is only for a unique exact match. For tasks with more than one step, computer_act is faster.",
     parameters: ComputerUseAppTargetInput,
     success: ComputerUseAppState,
     failure: ComputerUseError,
@@ -164,11 +166,23 @@ const ComputerTypeTextTool = action(
   }).annotate(Tool.Title, "Type desktop text"),
 );
 
+const ComputerActTool = action(
+  Tool.make("computer_act", {
+    description:
+      'The fastest way to operate the computer: runs a whole sequence of steps in one call, so do not spend one call per click. Steps run in order on the window in front; start with open_app (which also brings a running app forward) or pass windowId/app so the right window is in front. It stops at the first failed step, or when the user moves the mouse. Actions: open_app (app, optional url); click (target, optional role); type (text, with optional target to click first); key (key and modifiers, such as Meta+L); scroll (deltaY or deltaX in wheel steps, optional target); wait_for (target appears, timeoutMs up to 15000, default 5000); wait (timeoutMs). target is visible label or value text, ignoring case; add role when several controls share it. Only the first step may use elementIndex or x/y, with the windowId and observationId they came from. Returns the completed and failed steps, then by default a text snapshot of the front window whose observationId accepts elementIndex. Ask for observe="screenshot" only when you need to see pixels. Plan the whole sequence when the result of each step is predictable, and prefer URLs and keyboard shortcuts to clicking through menus. Never type passwords, authentication secrets, or payment details.',
+    parameters: ComputerUseActInput,
+    success: ComputerUseActResult,
+    failure: ComputerUseError,
+    dependencies,
+  }).annotate(Tool.Title, "Act on desktop"),
+);
+
 export const ComputerUseToolkit = Toolkit.make(
   ComputerListDevicesTool,
   ComputerSelectDeviceTool,
   ComputerListAppsTool,
   ComputerOpenAppTool,
+  ComputerActTool,
   ComputerGetAppStateTool,
   ComputerMoveTool,
   ComputerClickTool,
@@ -186,6 +200,7 @@ export const ComputerUseStandardToolkit = Toolkit.make(
 );
 
 export const ComputerUseSnapshotToolkit = Toolkit.make(
+  ComputerActTool,
   ComputerGetAppStateTool,
   ComputerMoveTool,
   ComputerClickTool,

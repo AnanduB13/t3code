@@ -64,10 +64,15 @@ Code prefers an isolated native window capture, so another application's overlap
 normally included. Some systems require a display-crop fallback; the agent reports when capture or
 native input is unavailable.
 
-The agent can receive the updated window immediately after an action, reducing the back-and-forth
-needed to continue. If the action opens a different window or its screenshot cannot be captured,
-the agent is told that the action completed so it can inspect the result before trying anything
-again. Long typing operations can be stopped between characters.
+The agent finishes most requests in a single step: "open Safari, search for flights to Goa, and
+press Enter" runs as one sequence on the computer instead of a separate round trip for every click.
+It finds buttons and fields by their visible text and reads the result back as text, so it only
+captures a screenshot when it needs to see the screen. Speed depends mostly on the model you pick
+for the thread; a fast model with low reasoning effort responds quickest.
+
+Move the mouse at any time to take over. The agent stops before its next step and leaves the rest
+to you. **Stop** in the Computer Use monitor also cancels the current work, and long typing can be
+stopped between characters.
 
 Most desktop sessions are shared sessions: Computer Use moves the real pointer and changes the real
 keyboard focus. Do not use the computer at the same time. Concurrent use requires a Desktop host

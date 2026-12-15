@@ -1,5 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - Electron computer use drives native capture and input with Node timers and hashes.
 import type {
+  ComputerUseActInput,
+  ComputerUseActResult,
+  ComputerUseActStep,
   ComputerUseActionResult,
   ComputerUseAppState,
   ComputerUseDevice,
@@ -28,6 +31,12 @@ import {
   flattenAccessibilityTree,
   summarizeNavigation,
 } from "./computerUseAccessibility.ts";
+import {
+  describeCompactTree,
+  findTargetCandidates,
+  resolveTarget,
+  targetPoint,
+} from "./computerUseTargeting.ts";
 import { createSerializedAbortableExecutor } from "@t3tools/shared/serializedAbortableExecutor";
 
 interface ComputerUseRuntime {
@@ -113,6 +122,7 @@ export const describeComputerUseDevice = (runtime = readRuntime()): ComputerUseD
     "scroll",
     "typeText",
     ...(runtime.platform === "darwin" ? (["openApp"] as const) : []),
+    "act",
   ],
 });
 
@@ -190,21 +200,28 @@ const nativeWindowKey = async (window: NativeWindow, title: string): Promise<str
   return `fallback:${title}\u0000${bounds.x}:${bounds.y}:${bounds.width}:${bounds.height}`;
 };
 
+const windowRecord = async (window: NativeWindow): Promise<WindowRecord> => {
+  const [title, bounds] = await Promise.all([window.title, windowBounds(window)]);
+  const nativeKey = await nativeWindowKey(window, title);
+  let windowId = windowIds.get(nativeKey);
+  if (!windowId) {
+    windowId = `window-${NodeCrypto.randomUUID()}`;
+    windowIds.set(nativeKey, windowId);
+  }
+  return { windowId, nativeKey, window, title, bounds };
+};
+
 const enumerateWindows = async (): Promise<WindowRecord[]> => {
   const { getWindows } = await loadNut();
   const windows = await getWindows();
   const records = await Promise.all(
     windows.slice(0, 200).map(async (window) => {
       try {
-        const [title, bounds] = await Promise.all([window.title, windowBounds(window)]);
-        if (!title.trim() || bounds.width <= 1 || bounds.height <= 1) return null;
-        const nativeKey = await nativeWindowKey(window, title);
-        let windowId = windowIds.get(nativeKey);
-        if (!windowId) {
-          windowId = `window-${NodeCrypto.randomUUID()}`;
-          windowIds.set(nativeKey, windowId);
+        const record = await windowRecord(window);
+        if (!record.title.trim() || record.bounds.width <= 1 || record.bounds.height <= 1) {
+          return null;
         }
-        return { windowId, nativeKey, window, title, bounds } satisfies WindowRecord;
+        return record;
       } catch {
         // A window can disappear between enumeration and reading its title/bounds.
         return null;
@@ -219,7 +236,10 @@ const enumerateWindows = async (): Promise<WindowRecord[]> => {
   return visible;
 };
 
-const resolveWindow = async (input: { windowId?: string; app?: string }): Promise<WindowRecord> => {
+const resolveWindow = async (input: {
+  readonly windowId?: string | undefined;
+  readonly app?: string | undefined;
+}): Promise<WindowRecord> => {
   const windows = await enumerateWindows();
   if (input.windowId) {
     const match = windows.find((window) => window.windowId === input.windowId);
@@ -274,6 +294,28 @@ const openApp = (app: string, url: string | undefined, signal: AbortSignal) =>
       },
     );
   });
+
+const activeWindowSignature = async () => {
+  const { getActiveWindow } = await loadNut();
+  const active = await getActiveWindow().catch(() => null);
+  if (!active) return null;
+  const title = await active.title;
+  return `${await nativeWindowKey(active, title)}\u0000${title}`;
+};
+
+/** Returns once the foreground window changes after launch, instead of always sleeping. */
+const openAppAndSettle = async (app: string, url: string | undefined, signal: AbortSignal) => {
+  const before = await activeWindowSignature();
+  await openApp(app, url, signal);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await wait(100, signal);
+    const current = await activeWindowSignature();
+    if (current !== null && current !== before) {
+      await wait(150, signal);
+      return;
+    }
+  }
+};
 
 const captureDisplayCrop = async (bounds: ComputerUseBounds) => {
   const display = electronScreen.getDisplayMatching(bounds);
@@ -599,6 +641,92 @@ const keyFromName = async (name: string) => {
   return key;
 };
 
+const nutButton = (nut: NutModule, name: unknown) =>
+  name === "right" ? nut.Button.RIGHT : name === "middle" ? nut.Button.MIDDLE : nut.Button.LEFT;
+
+const clickAt = async (
+  nut: NutModule,
+  point: { readonly x: number; readonly y: number },
+  options: { readonly mouseButton?: unknown; readonly clickCount?: unknown },
+  signal: AbortSignal,
+) => {
+  await moveVisibleCursor(nut, point, signal);
+  const button = nutButton(nut, options.mouseButton);
+  const count = Math.max(1, Math.min(3, Number(options.clickCount ?? 1)));
+  requireNotAborted(signal);
+  if (count === 2) {
+    await nut.mouse.doubleClick(button);
+    return;
+  }
+  for (let index = 0; index < count; index += 1) {
+    requireNotAborted(signal);
+    await nut.mouse.click(button);
+  }
+};
+
+const pressKeys = async (
+  nut: NutModule,
+  runtime: ComputerUseRuntime,
+  key: string,
+  modifiers: readonly unknown[],
+  signal: AbortSignal,
+) => {
+  const modifierKeys = await Promise.all(
+    modifiers.map((modifier) =>
+      keyFromName(
+        modifier === "Meta"
+          ? runtime.platform === "darwin"
+            ? "LeftCmd"
+            : "LeftMeta"
+          : modifier === "Control"
+            ? "LeftControl"
+            : modifier === "Alt"
+              ? "LeftAlt"
+              : "LeftShift",
+      ),
+    ),
+  );
+  const keys = [...modifierKeys, await keyFromName(key)];
+  requireNotAborted(signal);
+  try {
+    await nut.keyboard.pressKey(...keys);
+  } finally {
+    // nut-js expects modifiers followed by the key for both press and release.
+    await nut.keyboard.releaseKey(...keys);
+  }
+};
+
+const scrollAt = async (
+  nut: NutModule,
+  point: { readonly x: number; readonly y: number },
+  deltaX: number,
+  deltaY: number,
+  signal: AbortSignal,
+) => {
+  await moveVisibleCursor(nut, point, signal);
+  requireNotAborted(signal);
+  if (deltaY > 0) await nut.mouse.scrollDown(Math.ceil(deltaY));
+  if (deltaY < 0) await nut.mouse.scrollUp(Math.ceil(-deltaY));
+  requireNotAborted(signal);
+  if (deltaX > 0) await nut.mouse.scrollRight(Math.ceil(deltaX));
+  if (deltaX < 0) await nut.mouse.scrollLeft(Math.ceil(-deltaX));
+};
+
+const typeCharacters = async (nut: NutModule, text: string, signal: AbortSignal) => {
+  for (const character of text) {
+    requireNotAborted(signal);
+    // Each call yields to IPC, so Stop can interrupt long text without using the clipboard.
+    await nut.keyboard.type(character);
+  }
+};
+
+const prepareNut = async () => {
+  const nut = await loadNut();
+  nut.keyboard.config.autoDelayMs = 0;
+  nut.providerRegistry.getKeyboard().setKeyboardDelay(0);
+  return nut;
+};
+
 async function executeComputerUseNow(
   operation: ComputerUseOperation,
   rawInput: unknown,
@@ -622,15 +750,17 @@ async function executeComputerUseNow(
   if (operation === "openApp") {
     if (runtime.platform !== "darwin")
       throw new Error("Opening applications is supported on macOS.");
-    await openApp(String(input.app), typeof input.url === "string" ? input.url : undefined, signal);
-    await wait(1_000, signal);
+    await openAppAndSettle(
+      String(input.app),
+      typeof input.url === "string" ? input.url : undefined,
+      signal,
+    );
     return await listApps();
   }
+  if (operation === "act") return await executeAct(rawInput as ComputerUseActInput, signal);
 
   const { observation } = await requireFreshObservation(input, signal);
-  const nut = await loadNut();
-  nut.keyboard.config.autoDelayMs = 0;
-  nut.providerRegistry.getKeyboard().setKeyboardDelay(0);
+  const nut = await prepareNut();
   requireNotAborted(signal);
   switch (operation) {
     case "move": {
@@ -639,26 +769,14 @@ async function executeComputerUseNow(
       await wait(250, signal);
       return null;
     }
-    case "click": {
-      const point = pointFromInput(observation, input);
-      await moveVisibleCursor(nut, point, signal);
-      const button =
-        input.mouseButton === "right"
-          ? nut.Button.RIGHT
-          : input.mouseButton === "middle"
-            ? nut.Button.MIDDLE
-            : nut.Button.LEFT;
-      const count = Math.max(1, Math.min(3, Number(input.clickCount ?? 1)));
-      requireNotAborted(signal);
-      if (count === 2) await nut.mouse.doubleClick(button);
-      else {
-        for (let index = 0; index < count; index += 1) {
-          requireNotAborted(signal);
-          await nut.mouse.click(button);
-        }
-      }
+    case "click":
+      await clickAt(
+        nut,
+        pointFromInput(observation, input),
+        { mouseButton: input.mouseButton, clickCount: input.clickCount },
+        signal,
+      );
       return null;
-    }
     case "drag": {
       const from = screenshotPointToScreen(observation.coordinateSpace, {
         x: Number(input.fromX),
@@ -679,33 +797,15 @@ async function executeComputerUseNow(
       }
       return null;
     }
-    case "pressKey": {
-      const modifierNames = Array.isArray(input.modifiers) ? input.modifiers : [];
-      const modifierKeys = await Promise.all(
-        modifierNames.map((modifier) =>
-          keyFromName(
-            modifier === "Meta"
-              ? runtime.platform === "darwin"
-                ? "LeftCmd"
-                : "LeftMeta"
-              : modifier === "Control"
-                ? "LeftControl"
-                : modifier === "Alt"
-                  ? "LeftAlt"
-                  : "LeftShift",
-          ),
-        ),
+    case "pressKey":
+      await pressKeys(
+        nut,
+        runtime,
+        String(input.key),
+        Array.isArray(input.modifiers) ? input.modifiers : [],
+        signal,
       );
-      const keys = [...modifierKeys, await keyFromName(String(input.key))];
-      requireNotAborted(signal);
-      try {
-        await nut.keyboard.pressKey(...keys);
-      } finally {
-        // nut-js expects modifiers followed by the key for both press and release.
-        await nut.keyboard.releaseKey(...keys);
-      }
       return null;
-    }
     case "scroll": {
       const point = screenshotPointToScreen(observation.coordinateSpace, {
         x:
@@ -715,26 +815,204 @@ async function executeComputerUseNow(
             ? observation.coordinateSpace.screenshotHeight / 2
             : Number(input.y),
       });
-      await moveVisibleCursor(nut, point, signal);
-      requireNotAborted(signal);
-      const deltaY = Number(input.deltaY ?? 0);
-      const deltaX = Number(input.deltaX ?? 0);
-      if (deltaY > 0) await nut.mouse.scrollDown(Math.ceil(deltaY));
-      if (deltaY < 0) await nut.mouse.scrollUp(Math.ceil(-deltaY));
-      requireNotAborted(signal);
-      if (deltaX > 0) await nut.mouse.scrollRight(Math.ceil(deltaX));
-      if (deltaX < 0) await nut.mouse.scrollLeft(Math.ceil(-deltaX));
+      await scrollAt(nut, point, Number(input.deltaX ?? 0), Number(input.deltaY ?? 0), signal);
       return null;
     }
     case "typeText":
-      for (const character of String(input.text ?? "")) {
-        requireNotAborted(signal);
-        // Each call yields to IPC, so Stop can interrupt long text without using the clipboard.
-        await nut.keyboard.type(character);
-      }
+      await typeCharacters(nut, String(input.text ?? ""), signal);
       return null;
   }
 }
+
+// The cursor lands on rounded points; more drift than this is the user's hand.
+const POINTER_TAKEOVER_TOLERANCE_PX = 4;
+// Lets the UI react to input before the next step reads the accessibility tree.
+const ACT_SETTLE_MS = 120;
+const WAIT_FOR_POLL_MS = 250;
+
+/** Reads the foreground window's accessibility tree in window points, without capturing pixels. */
+const snapshotForeground = async () => {
+  const { getActiveWindow } = await loadNut();
+  const target = await windowRecord(await getActiveWindow());
+  const coordinateSpace: ComputerUseCoordinateSpace = {
+    ...target.bounds,
+    screenshotWidth: Math.max(1, Math.round(target.bounds.width)),
+    screenshotHeight: Math.max(1, Math.round(target.bounds.height)),
+  };
+  const root = await target.window.getElements(1_000).catch(() => null);
+  const elements = root ? flattenAccessibilityTree(root, coordinateSpace) : [];
+  return { target, coordinateSpace, elements };
+};
+
+const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
+/**
+ * Runs a whole sequence of steps in one request so the agent does not pay a model
+ * round trip per click. Steps act on whatever window is in front, like a person
+ * would, and stop at the first failure or as soon as the user moves the mouse.
+ */
+const executeAct = async (
+  input: ComputerUseActInput,
+  signal: AbortSignal,
+): Promise<ComputerUseActResult> => {
+  const startedAt = NodePerfHooks.performance.now();
+  const runtime = readRuntime();
+  let observation: Observation | undefined;
+  if (input.observationId) {
+    ({ observation } = await requireFreshObservation(input, signal));
+  } else {
+    if ((input.windowId || input.app) && input.steps[0]?.action !== "open_app") {
+      await focusWindowIfNeeded(await resolveWindow(input), signal);
+    }
+    observations.clear();
+  }
+  const nut = await prepareNut();
+  let pointer: { x: number; y: number } | null = null;
+
+  const hasPointerReference = (step: ComputerUseActStep) =>
+    step.elementIndex !== undefined || step.x !== undefined;
+  const pointFor = async (step: ComputerUseActStep, index: number) => {
+    if (index === 0 && observation && hasPointerReference(step)) {
+      return pointFromInput(observation, step);
+    }
+    const snapshot = await snapshotForeground();
+    if (!step.target) {
+      return screenshotPointToScreen(snapshot.coordinateSpace, {
+        x: snapshot.coordinateSpace.screenshotWidth / 2,
+        y: snapshot.coordinateSpace.screenshotHeight / 2,
+      });
+    }
+    const element = resolveTarget(snapshot.elements, { target: step.target, role: step.role });
+    return screenshotPointToScreen(snapshot.coordinateSpace, targetPoint(element));
+  };
+
+  const runStep = async (step: ComputerUseActStep, index: number) => {
+    switch (step.action) {
+      case "open_app":
+        if (runtime.platform !== "darwin") {
+          throw new Error("Opening applications is supported on macOS.");
+        }
+        await openAppAndSettle(step.app ?? "", step.url, signal);
+        return null;
+      case "click": {
+        const point = await pointFor(step, index);
+        await clickAt(nut, point, step, signal);
+        await wait(ACT_SETTLE_MS, signal);
+        return point;
+      }
+      case "type": {
+        const point =
+          step.target !== undefined || hasPointerReference(step)
+            ? await pointFor(step, index)
+            : null;
+        if (point) {
+          await clickAt(nut, point, {}, signal);
+          await wait(ACT_SETTLE_MS, signal);
+        }
+        await typeCharacters(nut, step.text ?? "", signal);
+        await wait(ACT_SETTLE_MS, signal);
+        return point;
+      }
+      case "key":
+        await pressKeys(nut, runtime, step.key ?? "", step.modifiers ?? [], signal);
+        await wait(ACT_SETTLE_MS, signal);
+        return null;
+      case "scroll": {
+        const point = await pointFor(step, index);
+        await scrollAt(nut, point, step.deltaX ?? 0, step.deltaY ?? 0, signal);
+        await wait(ACT_SETTLE_MS, signal);
+        return point;
+      }
+      case "wait_for": {
+        const target = step.target ?? "";
+        const timeoutMs = step.timeoutMs ?? 5_000;
+        const deadline = NodePerfHooks.performance.now() + timeoutMs;
+        const attempts = Math.max(1, Math.ceil(timeoutMs / WAIT_FOR_POLL_MS));
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          const { elements } = await snapshotForeground();
+          if (findTargetCandidates(elements, { target, role: step.role }).length > 0) return null;
+          if (NodePerfHooks.performance.now() >= deadline) break;
+          await wait(WAIT_FOR_POLL_MS, signal);
+        }
+        throw new Error(`${JSON.stringify(target)} did not appear within ${timeoutMs} ms.`);
+      }
+      case "wait":
+        await wait(step.timeoutMs ?? 0, signal);
+        return null;
+    }
+  };
+
+  let completedSteps = 0;
+  let failedStep: ComputerUseActResult["failedStep"];
+  let stoppedByUser = false;
+  for (const [index, step] of input.steps.entries()) {
+    requireNotAborted(signal);
+    if (pointer) {
+      const position = await nut.mouse.getPosition();
+      if (
+        Math.hypot(position.x - pointer.x, position.y - pointer.y) > POINTER_TAKEOVER_TOLERANCE_PX
+      ) {
+        stoppedByUser = true;
+        failedStep = {
+          index,
+          action: step.action,
+          reason: "You moved the mouse, so the agent stopped and left the rest to you.",
+        };
+        break;
+      }
+    }
+    try {
+      pointer = (await runStep(step, index)) ?? pointer;
+      completedSteps += 1;
+    } catch (cause) {
+      if (signal.aborted) throw abortError();
+      failedStep = { index, action: step.action, reason: errorMessage(cause) };
+      break;
+    }
+  }
+
+  const outcome = {
+    completedSteps,
+    totalSteps: input.steps.length,
+    ...(failedStep ? { failedStep } : {}),
+    ...(stoppedByUser ? { stoppedByUser: true } : {}),
+  };
+  const observe = stoppedByUser ? "none" : (input.observe ?? "text");
+  const elapsedMs = () => Math.round(NodePerfHooks.performance.now() - startedAt);
+  if (observe === "none") return { ...outcome, elapsedMs: elapsedMs() };
+  try {
+    if (observe === "screenshot") {
+      const { getActiveWindow } = await loadNut();
+      const active = await windowRecord(await getActiveWindow());
+      const state = await getAppState({ windowId: active.windowId }, signal, false);
+      return { ...outcome, elapsedMs: elapsedMs(), observation: state };
+    }
+    const snapshot = await snapshotForeground();
+    const observationId = `observation-${NodeCrypto.randomUUID()}`;
+    observations.set(observationId, {
+      observationId,
+      windowId: snapshot.target.windowId,
+      createdAt: NodePerfHooks.performance.now(),
+      bounds: snapshot.target.bounds,
+      coordinateSpace: snapshot.coordinateSpace,
+      elements: snapshot.elements,
+    });
+    discardExpiredObservations();
+    return {
+      ...outcome,
+      elapsedMs: elapsedMs(),
+      snapshot: {
+        app: snapshot.target.title,
+        windowId: snapshot.target.windowId,
+        observationId,
+        text: describeCompactTree(snapshot.elements),
+      },
+    };
+  } catch (cause) {
+    if (signal.aborted) throw abortError();
+    return { ...outcome, elapsedMs: elapsedMs(), observationError: errorMessage(cause) };
+  }
+};
 
 const executor = createSerializedAbortableExecutor(
   async (
@@ -745,7 +1023,8 @@ const executor = createSerializedAbortableExecutor(
     if (
       input.operation === "listApps" ||
       input.operation === "getAppState" ||
-      input.operation === "openApp"
+      input.operation === "openApp" ||
+      input.operation === "act"
     ) {
       return result;
     }

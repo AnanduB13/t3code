@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  ComputerUseActInput,
   ComputerUseActionResult,
   ComputerUseClickInput,
   ComputerUseMoveInput,
@@ -38,5 +39,38 @@ describe("Computer Use action inputs", () => {
     expect(() => decode(observedWindow)).toThrow();
     expect(() => decode({ ...observedWindow, x: 10, deltaY: 20 })).toThrow();
     expect(decode({ ...observedWindow, deltaY: 20 }).deltaY).toBe(20);
+  });
+
+  it("checks each act step and keeps observation references to the first step", () => {
+    const decode = Schema.decodeUnknownSync(ComputerUseActInput);
+    expect(
+      decode({
+        steps: [
+          { action: "open_app", app: "Safari", url: "https://example.com" },
+          { action: "click", target: "Search", role: "textfield" },
+          { action: "type", text: "cats" },
+          { action: "key", key: "Enter" },
+        ],
+      }).steps,
+    ).toHaveLength(4);
+    expect(() => decode({ steps: [{ action: "click" }] })).toThrow("Step 1 (click)");
+    expect(() => decode({ steps: [{ action: "type", target: "Search" }] })).toThrow(
+      "type needs text",
+    );
+    expect(() =>
+      decode({
+        ...observedWindow,
+        steps: [
+          { action: "key", key: "Tab" },
+          { action: "click", elementIndex: 4 },
+        ],
+      }),
+    ).toThrow("only the first step");
+    expect(() => decode({ steps: [{ action: "click", elementIndex: 4 }] })).toThrow(
+      "observationId",
+    );
+    expect(
+      decode({ ...observedWindow, steps: [{ action: "click", elementIndex: 4 }] }).steps,
+    ).toEqual([{ action: "click", elementIndex: 4 }]);
   });
 });

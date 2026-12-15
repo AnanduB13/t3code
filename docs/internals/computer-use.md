@@ -35,6 +35,17 @@ follow-up capture reports the focus change rather than stealing focus back. Olde
 `null`; agents then observe separately. This contract is shared by every provider using the T3 MCP
 endpoint, including agents directed from web or mobile clients.
 
+`computer_act` exists because model round trips, not input, dominate task time. It runs a batch of
+steps in one host request. Unlike the single-action tools, its steps act on whatever window is in
+front when each step runs, and `target` text is resolved against a fresh accessibility read at that
+moment, so a batch never holds a stale observation and follows dialogs and app switches the way a
+person would. Element indices and pixels from an observation are only valid before the first input,
+so only the first step may use them. Ambiguous text fails with the candidates instead of guessing.
+After the host first moves the pointer, any further pointer drift between steps counts as the user
+taking over and ends the batch. A failed step returns the steps that completed so agents never
+replay them. The default result is a compact text tree with no image; the cheapest observation is
+the one the model does not have to read.
+
 Observations capture and encode one bounded PNG after a short settling interval, with accessibility
 inspection in parallel. Already focused windows are not refocused. Window geometry comes from the
 native provider rather than nut-js's primary-display-clipped `Window.region`, and is checked again

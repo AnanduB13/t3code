@@ -3,6 +3,7 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import {
+  ComputerUseActInput,
   ComputerUseClickInput,
   ComputerUseAppTargetInput,
   ComputerUseDevice,
@@ -1676,6 +1677,11 @@ export const DesktopComputerUseExecuteInput = Schema.Union([
     requestId: ComputerUseRequestId,
     operation: Schema.Literal("openApp"),
     input: ComputerUseOpenAppInput,
+  }),
+  Schema.Struct({
+    requestId: ComputerUseRequestId,
+    operation: Schema.Literal("act"),
+    input: ComputerUseActInput,
   }),
 ]);
 export const DesktopComputerUseCancelInput = Schema.Struct({ requestId: ComputerUseRequestId });

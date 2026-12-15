@@ -1,4 +1,6 @@
 import type {
+  ComputerUseActInput,
+  ComputerUseActResult,
   ComputerUseActionResult,
   ComputerUseAppList,
   ComputerUseAppState,
@@ -23,10 +25,30 @@ const context = Effect.fn("ComputerUseToolkit.context")(function* () {
 const invoke = Effect.fn("ComputerUseToolkit.invoke")(function* <A>(
   operation: import("@t3tools/contracts").ComputerUseOperation,
   input: unknown,
+  timeoutMs?: number,
 ) {
   const { scope, broker } = yield* context();
-  return yield* broker.invoke<A>({ scope, operation, input });
+  return yield* broker.invoke<A>({
+    scope,
+    operation,
+    input,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+  });
 });
+
+/** A batch may wait and type for a while, so its deadline grows with what it asks for. */
+const actTimeoutMs = (input: ComputerUseActInput) =>
+  Math.min(
+    180_000,
+    input.steps.reduce(
+      (total, step) =>
+        total +
+        2_000 +
+        (step.action === "wait" || step.action === "wait_for" ? (step.timeoutMs ?? 5_000) : 0) +
+        (step.text?.length ?? 0) * 10,
+      20_000,
+    ),
+  );
 
 // Every handler checks the thread's computer-use capability itself, so access
 // is declared as `reads`: no further caller checks apply.
@@ -39,6 +61,9 @@ const handlers = {
   ),
   computer_list_apps: McpToolAccess.reads(() => invoke<ComputerUseAppList>("listApps", {})),
   computer_open_app: McpToolAccess.reads((input) => invoke<ComputerUseAppList>("openApp", input)),
+  computer_act: McpToolAccess.reads((input) =>
+    invoke<ComputerUseActResult>("act", input, actTimeoutMs(input)),
+  ),
   computer_get_app_state: McpToolAccess.reads((input) =>
     invoke<ComputerUseAppState>("getAppState", input),
   ),

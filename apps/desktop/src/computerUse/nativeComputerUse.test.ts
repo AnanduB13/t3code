@@ -1,4 +1,8 @@
-import { ComputerUseActionResult, ComputerUseAppState } from "@t3tools/contracts";
+import {
+  ComputerUseActResult,
+  ComputerUseActionResult,
+  ComputerUseAppState,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -9,7 +13,7 @@ const native = vi.hoisted(() => {
     title: "Editor",
     region: bounds,
     focus: vi.fn(async () => true),
-    getElements: vi.fn(async () => ({ role: "AXWindow", children: [] })),
+    getElements: vi.fn(async (): Promise<object> => ({ role: "AXWindow", children: [] })),
   };
   return {
     bounds,
@@ -98,6 +102,31 @@ let host: typeof import("./nativeComputerUse.ts");
 let request = 0;
 const decodeState = Schema.decodeUnknownSync(ComputerUseAppState);
 const decodeAction = Schema.decodeUnknownSync(ComputerUseActionResult);
+const decodeAct = Schema.decodeUnknownSync(ComputerUseActResult);
+const act = async (input: unknown) =>
+  decodeAct(await host.executeComputerUse(`act-${request++}`, "act", input));
+// The real cursor stays where the host last put it unless a test moves it.
+let cursor = { x: 0, y: 0 };
+const trackCursor = () => {
+  cursor = { x: 0, y: 0 };
+  native.mouse.setPosition.mockImplementation(async (point) => {
+    cursor = point;
+  });
+  native.mouse.getPosition.mockImplementation(async () => cursor);
+};
+const mailWindow = {
+  role: "AXWindow",
+  region: { left: 100, top: 50, width: 800, height: 600 },
+  children: [
+    {
+      role: "AXTextField",
+      subRole: "AXSearchField",
+      title: "Search",
+      region: { left: 300, top: 80, width: 200, height: 20 },
+    },
+    { role: "AXButton", title: "Send", region: { left: 150, top: 80, width: 60, height: 20 } },
+  ],
+};
 const observe = async () =>
   decodeState(
     await host.executeComputerUse(`observe-${request++}`, "getAppState", { app: "Editor" }),
@@ -316,5 +345,78 @@ describe("native Computer Use adapter", () => {
       }),
     ).rejects.toThrow("cancelled");
     expect(native.mouse.doubleClick).not.toHaveBeenCalled();
+  });
+
+  it("runs a whole task in one request and answers with a text snapshot", async () => {
+    trackCursor();
+    native.execFile.mockImplementation(
+      (_file: string, _args: string[], _options: unknown, callback: (error: null) => void) =>
+        callback(null),
+    );
+    native.window.getElements.mockResolvedValue(mailWindow);
+    const result = await act({
+      steps: [
+        { action: "open_app", app: "Mail" },
+        { action: "type", target: "Search", text: "hi" },
+        { action: "key", key: "Enter" },
+        { action: "click", target: "send" },
+      ],
+    });
+    expect(result).toMatchObject({ completedSteps: 4, totalSteps: 4, snapshot: { app: "Editor" } });
+    expect(result.failedStep).toBeUndefined();
+    expect(result.snapshot?.text).toContain('button "Send"');
+    expect(native.execFile.mock.calls[0]?.slice(0, 2)).toEqual(["/usr/bin/open", ["-a", "Mail"]]);
+    expect(native.keyboard.type.mock.calls.map(([text]) => text).join("")).toBe("hi");
+    expect(native.keyboard.pressKey).toHaveBeenCalledWith(3);
+    expect(native.mouse.click).toHaveBeenCalledTimes(2);
+    expect(native.mouse.setPosition).toHaveBeenLastCalledWith({ x: 180, y: 90 });
+    expect(native.getSources).not.toHaveBeenCalled();
+
+    await host.executeComputerUse("click-from-snapshot", "click", {
+      windowId: result.snapshot!.windowId,
+      observationId: result.snapshot!.observationId,
+      elementIndex: 1,
+    });
+    expect(native.mouse.setPosition).toHaveBeenLastCalledWith({ x: 400, y: 90 });
+  });
+
+  it("stops the moment the user moves the mouse", async () => {
+    trackCursor();
+    native.window.getElements.mockResolvedValue(mailWindow);
+    native.mouse.click.mockImplementationOnce(async () => {
+      cursor = { x: 640, y: 420 };
+    });
+    const result = await act({
+      steps: [
+        { action: "click", target: "Send" },
+        { action: "type", text: "never typed" },
+      ],
+    });
+    expect(result).toMatchObject({
+      completedSteps: 1,
+      stoppedByUser: true,
+      failedStep: { index: 1, action: "type" },
+    });
+    expect(result.snapshot).toBeUndefined();
+    expect(native.keyboard.type).not.toHaveBeenCalled();
+  });
+
+  it("reports the failed step with the current screen so completed steps are not repeated", async () => {
+    trackCursor();
+    native.window.getElements.mockResolvedValue(mailWindow);
+    const result = await act({
+      steps: [
+        { action: "key", key: "Enter" },
+        { action: "click", target: "Delete everything" },
+        { action: "key", key: "Enter" },
+      ],
+    });
+    expect(result).toMatchObject({
+      completedSteps: 1,
+      failedStep: { index: 1, action: "click", reason: expect.stringContaining("No visible") },
+      snapshot: { app: "Editor" },
+    });
+    expect(native.keyboard.pressKey).toHaveBeenCalledTimes(1);
+    expect(native.mouse.click).not.toHaveBeenCalled();
   });
 });

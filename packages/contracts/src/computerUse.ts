@@ -13,6 +13,7 @@ const COMPUTER_USE_OPERATIONS = [
   "scroll",
   "typeText",
   "openApp",
+  "act",
 ] as const;
 
 export const ComputerUseOperation = Schema.Literals(COMPUTER_USE_OPERATIONS);
@@ -128,6 +129,124 @@ export const ComputerUseOpenAppInput = Schema.Struct({
   }),
 });
 
+const COMPUTER_USE_ACT_STEP_ACTIONS = [
+  "open_app",
+  "click",
+  "type",
+  "key",
+  "scroll",
+  "wait_for",
+  "wait",
+] as const;
+export const ComputerUseActStepAction = Schema.Literals(COMPUTER_USE_ACT_STEP_ACTIONS);
+export type ComputerUseActStepAction = typeof ComputerUseActStepAction.Type;
+
+/** One flat shape for every `computer_act` step. The desktop host validates the fields each action needs. */
+export const ComputerUseActStep = Schema.Struct({
+  action: ComputerUseActStepAction,
+  app: Schema.optional(ComputerUseOpenAppInput.fields.app).annotate({
+    description: 'open_app: application name, such as "Safari" or "System Settings".',
+  }),
+  url: ComputerUseOpenAppInput.fields.url,
+  target: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(512))).annotate({
+    description:
+      "Visible text of the control or content: its label, title, or value. Case and spacing are ignored.",
+  }),
+  role: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))).annotate({
+    description:
+      'Narrows target to a role such as "button", "link", "textfield", "checkbox", "tab", or "menuitem".',
+  }),
+  elementIndex: ComputerUsePointerTargetInput.elementIndex,
+  x: ComputerUsePointerTargetInput.x,
+  y: ComputerUsePointerTargetInput.y,
+  text: Schema.optional(Schema.String.check(Schema.isMaxLength(32_000))).annotate({
+    description: "type: literal text to type.",
+  }),
+  key: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))).annotate({
+    description: 'key: a key such as "Enter", "Tab", "Escape", "ArrowDown", or a letter.',
+  }),
+  modifiers: Schema.optional(Schema.Array(Schema.Literals(["Alt", "Control", "Meta", "Shift"]))),
+  deltaX: Schema.optional(Schema.Finite),
+  deltaY: Schema.optional(Schema.Finite).annotate({
+    description: "scroll: wheel steps; positive scrolls down.",
+  }),
+  mouseButton: Schema.optional(Schema.Literals(["left", "right", "middle"])),
+  clickCount: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3 }))),
+  timeoutMs: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 15_000 })),
+  ).annotate({
+    description: "wait_for: how long to wait, default 5000. wait: how long to pause.",
+  }),
+});
+export type ComputerUseActStep = typeof ComputerUseActStep.Type;
+
+export const ComputerUseActObserve = Schema.Literals(["none", "text", "screenshot"]);
+export type ComputerUseActObserve = typeof ComputerUseActObserve.Type;
+
+const usesPointerReference = (step: ComputerUseActStep) =>
+  step.elementIndex !== undefined || step.x !== undefined || step.y !== undefined;
+
+const actStepProblem = (step: ComputerUseActStep, index: number): string | undefined => {
+  const pointer = usesPointerReference(step);
+  if ((step.x === undefined) !== (step.y === undefined)) return "x and y go together";
+  if (step.elementIndex !== undefined && step.x !== undefined) {
+    return "use elementIndex or x/y, not both";
+  }
+  if (pointer && index > 0) {
+    return "elementIndex and x/y refer to an observation, so only the first step may use them; later steps use target";
+  }
+  if (pointer && step.target) return "use target or a pointer reference, not both";
+  switch (step.action) {
+    case "open_app":
+      return step.app ? undefined : "open_app needs app";
+    case "click":
+      return step.target || pointer ? undefined : "click needs target, elementIndex, or x/y";
+    case "type":
+      return step.text === undefined ? "type needs text" : undefined;
+    case "key":
+      return step.key ? undefined : "key needs key";
+    case "scroll":
+      return step.deltaX !== undefined || step.deltaY !== undefined
+        ? undefined
+        : "scroll needs deltaX or deltaY";
+    case "wait_for":
+      return step.target ? undefined : "wait_for needs target";
+    case "wait":
+      return step.timeoutMs === undefined ? "wait needs timeoutMs" : undefined;
+  }
+};
+
+export const ComputerUseActInput = Schema.Struct({
+  windowId: Schema.optional(ComputerUseWindowId).annotate({
+    description: "A window from computer_list_apps to bring forward before the steps.",
+  }),
+  app: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(512))).annotate({
+    description: "The exact title of a visible window to bring forward before the steps.",
+  }),
+  observationId: Schema.optional(ComputerUseObservationId).annotate({
+    description:
+      "The latest observation of windowId. Needed only when the first step uses elementIndex or x/y.",
+  }),
+  steps: Schema.Array(ComputerUseActStep).check(Schema.isMinLength(1), Schema.isMaxLength(25)),
+  observe: Schema.optional(ComputerUseActObserve).annotate({
+    description:
+      'What to return after the steps: "text" (default) is the accessibility tree without an image, "screenshot" adds an image, "none" returns only the outcome.',
+  }),
+}).check(
+  Schema.makeFilter((input) => {
+    for (const [index, step] of input.steps.entries()) {
+      const problem = actStepProblem(step, index);
+      if (problem) return `Step ${index + 1} (${step.action}): ${problem}.`;
+    }
+    const [first] = input.steps;
+    if (first && usesPointerReference(first) && (!input.observationId || !input.windowId)) {
+      return "A first step with elementIndex or x/y needs the windowId and observationId it came from.";
+    }
+    return true;
+  }),
+);
+export type ComputerUseActInput = typeof ComputerUseActInput.Type;
+
 export const ComputerUseApp = Schema.Struct({
   windowId: ComputerUseWindowId,
   index: Schema.Int,
@@ -197,6 +316,33 @@ export const ComputerUseActionResult = Schema.NullOr(
   }),
 );
 export type ComputerUseActionResult = typeof ComputerUseActionResult.Type;
+
+/** A text-only observation: elementIndex values in `text` work with its observationId. */
+export const ComputerUseTextSnapshot = Schema.Struct({
+  app: Schema.String,
+  windowId: ComputerUseWindowId,
+  observationId: ComputerUseObservationId,
+  text: Schema.String,
+});
+export type ComputerUseTextSnapshot = typeof ComputerUseTextSnapshot.Type;
+
+export const ComputerUseActResult = Schema.Struct({
+  completedSteps: Schema.Int,
+  totalSteps: Schema.Int,
+  elapsedMs: Schema.Int,
+  failedStep: Schema.optional(
+    Schema.Struct({
+      index: Schema.Int,
+      action: ComputerUseActStepAction,
+      reason: Schema.String,
+    }),
+  ),
+  stoppedByUser: Schema.optional(Schema.Boolean),
+  snapshot: Schema.optional(ComputerUseTextSnapshot),
+  observation: Schema.optional(ComputerUseAppState),
+  observationError: Schema.optional(Schema.String),
+});
+export type ComputerUseActResult = typeof ComputerUseActResult.Type;
 
 export const ComputerUseClientId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
 export const ComputerUseConnectionId = TrimmedNonEmptyString.check(Schema.isMaxLength(64));

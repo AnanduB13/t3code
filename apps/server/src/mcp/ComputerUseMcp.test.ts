@@ -90,6 +90,41 @@ it("distinguishes a completed action with failed capture from a failed input", (
   expect(computerUseToolResult(null).content).toEqual([{ type: "text", text: "null" }]);
 });
 
+it("leads an act result with its outcome and sends a text snapshot without an image", () => {
+  const result = computerUseToolResult({
+    completedSteps: 1,
+    totalSteps: 2,
+    elapsedMs: 640,
+    failedStep: { index: 1, action: "click", reason: 'No visible enabled element matches "Sned".' },
+    snapshot: {
+      app: "Mail",
+      windowId: "window-1",
+      observationId: "observation-3",
+      text: '[4] button "Send"',
+    },
+  });
+  expect(result.isError).toBe(false);
+  expect(result.structuredContent).toMatchObject({
+    completedSteps: 1,
+    failedStep: { index: 1 },
+    observationId: "observation-3",
+  });
+  expect(result.content).toHaveLength(1);
+  const [text] = result.content;
+  expect(text?.type === "text" && text.text.split("\n")).toEqual([
+    expect.stringContaining('"failedStep"'),
+    '[4] button "Send"',
+  ]);
+  expect(
+    computerUseToolResult({
+      completedSteps: 2,
+      totalSteps: 2,
+      elapsedMs: 900,
+      observation: state,
+    }).content.map((content) => content.type),
+  ).toEqual(["text", "image"]);
+});
+
 it.effect(
   "routes action observations through the broker and returns an image without base64 JSON or duplicate trees",
   () =>
@@ -127,7 +162,7 @@ it.effect(
         yield* Deferred.await(connected);
 
         expect(server.tools.filter(({ tool }) => tool.name.startsWith("computer_")).length).toBe(
-          11,
+          12,
         );
         expect(
           server.tools.find(({ tool }) => tool.name === "computer_click")?.tool.annotations,

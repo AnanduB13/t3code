@@ -1,4 +1,8 @@
-import type { ComputerUseActionResult, ComputerUseAppState } from "@t3tools/contracts";
+import type {
+  ComputerUseActResult,
+  ComputerUseActionResult,
+  ComputerUseAppState,
+} from "@t3tools/contracts";
 import * as ComputerUseBroker from "./ComputerUseBroker.ts";
 import {
   ComputerUseSnapshotToolkitHandlersLive,
@@ -1692,7 +1696,10 @@ const registerComputerUseSnapshot = Effect.fn("McpHttpServer.registerComputerUse
                             "reason" in firstFailure &&
                             typeof firstFailure.reason === "string"
                               ? firstFailure.reason
-                              : "Computer Use request failed. List devices and observe the window again before continuing.",
+                              : // Invalid parameters fail before the host; their message says what to fix.
+                                firstFailure instanceof Error && firstFailure.message
+                                ? firstFailure.message
+                                : "Computer Use request failed. List devices and observe the window again before continuing.",
                         },
                       ],
                     }),
@@ -1701,7 +1708,10 @@ const registerComputerUseSnapshot = Effect.fn("McpHttpServer.registerComputerUse
                 onSuccess: ({ encodedResult }) =>
                   Effect.succeed(
                     computerUseToolResult(
-                      encodedResult as ComputerUseAppState | ComputerUseActionResult,
+                      encodedResult as
+                        | ComputerUseAppState
+                        | ComputerUseActionResult
+                        | ComputerUseActResult,
                     ),
                   ),
               }),
