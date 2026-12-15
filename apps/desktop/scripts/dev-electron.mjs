@@ -24,6 +24,7 @@ if (!Number.isInteger(port) || port <= 0) {
 
 const requiredFiles = [
   "dist-electron/main.cjs",
+  "dist-electron/computerUse/BackgroundWorker.cjs",
   "dist-electron/electron/WindowsForegroundFocusWorker.cjs",
   "dist-electron/preload.cjs",
   "dist-electron/snapShot/GlobalShiftShortcutWorker.cjs",
@@ -32,6 +33,7 @@ const requiredFiles = [
   "../server/dist/bin.mjs",
 ];
 const watchedDirectories = [
+  { directory: "dist-electron/computerUse", files: new Set(["BackgroundWorker.cjs"]) },
   { directory: "dist-electron", files: new Set(["main.cjs", "preload.cjs"]) },
   {
     directory: "dist-electron/electron",
