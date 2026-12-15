@@ -2980,6 +2980,12 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           Config.map(Option.map((identity) => identity.trim())),
           Config.map(Option.filter((identity) => identity.length > 0)),
         );
+    const localIdentity = yield* Config.String("T3CODE_MAC_LOCAL_SIGN_IDENTITY").pipe(
+      Config.withDefault(""),
+      Config.map((value) => value.trim()),
+    );
+    const localDevelopment = !signed && Option.isNone(selfSignIdentity) && localIdentity !== "";
+    if (localDevelopment) buildConfig.forceCodeSigning = true;
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
@@ -3028,6 +3034,16 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         },
       ],
       ...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),
+      ...(localDevelopment
+        ? {
+            // Non-App-Store builds need a custom hook to select an Apple Development identity.
+            identity: "-",
+            sign: path.join(repoRoot, "scripts/sign-macos.ts"),
+            type: "development",
+            hardenedRuntime: false,
+            notarize: false,
+          }
+        : {}),
       ...(Option.isSome(selfSignIdentity)
         ? { identity: selfSignIdentity.value, hardenedRuntime: false, notarize: false }
         : {}),

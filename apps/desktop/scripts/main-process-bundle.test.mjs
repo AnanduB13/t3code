@@ -9,6 +9,47 @@ import { assert, it } from "vite-plus/test";
 
 import desktopConfig from "../vite.config.ts";
 
+it("keeps native Computer Use package files beside their runtime module", async () => {
+  const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-native-bundle-"));
+  try {
+    const packageDirectory = NodePath.join(directory, "node_modules/@nut-tree-fork/nut-js");
+    await NodeFSP.mkdir(packageDirectory, { recursive: true });
+    await NodeFSP.mkdir(NodePath.join(directory, "src"));
+    await NodeFSP.writeFile(
+      NodePath.join(packageDirectory, "package.json"),
+      JSON.stringify({ name: "@nut-tree-fork/nut-js", main: "index.cjs" }),
+    );
+    await NodeFSP.writeFile(NodePath.join(packageDirectory, "native-resource.txt"), "window-42");
+    await NodeFSP.writeFile(
+      NodePath.join(packageDirectory, "index.cjs"),
+      `const windows = require("node:fs").readFileSync(require("node:path").join(__dirname, "native-resource.txt"), "utf8");
+exports.getWindows = async () => [windows];`,
+    );
+    await NodeFSP.writeFile(
+      NodePath.join(directory, "src/main.ts"),
+      `void import("@nut-tree-fork/nut-js").then(async ({ getWindows }) => console.log((await getWindows())[0]));`,
+    );
+    await build({
+      ...desktopConfig.pack[0],
+      config: false,
+      cwd: directory,
+      tsconfig: false,
+      sourcemap: false,
+      onSuccess: undefined,
+      logLevel: "silent",
+    });
+    const child = NodeChildProcess.spawnSync(
+      process.execPath,
+      [NodePath.join(directory, "dist-electron/main.cjs")],
+      { encoding: "utf8" },
+    );
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.stdout.trim(), "window-42");
+  } finally {
+    await NodeFSP.rm(directory, { recursive: true, force: true });
+  }
+});
+
 it("keeps lazy Linux imports and worker bundles from executing desktop startup twice", async () => {
   const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-desktop-bundle-"));
   try {

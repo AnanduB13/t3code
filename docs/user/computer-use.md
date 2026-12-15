@@ -43,8 +43,9 @@ Computer Use is available only through T3 Code Desktop. To make a device availab
 
 1. Open **Settings → General** in the Desktop app.
 2. Turn on **Computer Use on this device**.
-3. Grant screen-capture and accessibility permissions in your operating-system settings, then turn
-   the setting off and on once so T3 Code can refresh the device status.
+3. Grant screen-capture and accessibility permissions in your operating-system settings, then
+   return to T3 Code. It checks again automatically. If macOS asks you to quit and reopen the
+   app, do so to finish granting access.
 
 Once a device is enabled, you can ask for Computer Use from any client connected to that
 environment, including the mobile app: the agent runs on the server and acts through the Desktop

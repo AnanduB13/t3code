@@ -5,9 +5,53 @@ import {
   ComputerUseActInput,
   ComputerUseActionResult,
   ComputerUseClickInput,
+  ComputerUseHost,
   ComputerUseMoveInput,
+  ComputerUseRequest,
   ComputerUseScrollInput,
 } from "./computerUse.ts";
+
+describe("Computer Use registration", () => {
+  const hostCodec = Schema.toCodecJson(ComputerUseHost);
+  const decode = Schema.decodeUnknownSync(hostCodec);
+  const encode = Schema.encodeSync(hostCodec);
+  const decodeRequest = Schema.decodeUnknownSync(ComputerUseRequest);
+  const register = (supportedOperations: unknown[]) =>
+    decode({
+      clientId: "desktop",
+      environmentId: "remote",
+      device: {
+        deviceId: "mac",
+        label: "Mac",
+        platform: "macos",
+        architecture: "arm64",
+        kind: "prompting-device",
+        sessionIsolation: "shared",
+        available: true,
+        supportedOperations,
+      },
+    });
+
+  it("keeps shared capabilities across desktop and server upgrades", () => {
+    expect(register(["click"]).device.supportedOperations).toEqual(["click"]);
+    const host = register(["click", "futureAction", "act"]);
+    expect(host.device.supportedOperations).toEqual(["click", "act"]);
+    expect(encode(host)).toEqual(host);
+  });
+
+  it("still rejects malformed capabilities and unknown actions in requests", () => {
+    expect(() => register(["click", 42])).toThrow();
+    expect(() =>
+      decodeRequest({
+        requestId: "request",
+        threadId: "thread",
+        operation: "futureAction",
+        input: {},
+        timeoutMs: 100,
+      }),
+    ).toThrow();
+  });
+});
 
 const observedWindow = { windowId: "window-1", observationId: "observation-1" };
 

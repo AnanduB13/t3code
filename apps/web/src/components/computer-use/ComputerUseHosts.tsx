@@ -5,6 +5,7 @@ import type {
   ComputerUseDevice,
   ComputerUseHost,
   ComputerUseRequest,
+  ComputerUseResponse,
   EnvironmentId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -73,12 +74,31 @@ export function ComputerUseHosts() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Asks the native desktop bridge to describe this machine while hosting.
   useEffect(() => {
     if (describeKey === null) return;
+    const bridge = window.desktopBridge?.computerUse;
+    if (!bridge) return;
     let active = true;
-    void window.desktopBridge?.computerUse?.describe().then((value) => {
-      if (active) setDescribed({ key: describeKey, device: value });
-    });
+    let probing = false;
+    const probe = () => {
+      if (probing) return;
+      probing = true;
+      void bridge
+        .describe()
+        .then((value) => {
+          if (!active) return;
+          setDescribed({ key: describeKey, device: value });
+          if (value.available) window.removeEventListener("focus", probe);
+        })
+        .catch((cause) => console.warn("Computer Use device check failed", cause))
+        .finally(() => {
+          probing = false;
+        });
+    };
+    // Recheck missing permissions when returning from System Settings.
+    window.addEventListener("focus", probe);
+    probe();
     return () => {
       active = false;
+      window.removeEventListener("focus", probe);
     };
   }, [describeKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancels in-flight native Computer Use actions when hosting is turned off.
@@ -164,7 +184,7 @@ export function ComputerUseHosts() {
     <>
       {hostedEnvironments.map(({ environmentId }) => (
         <ComputerUseHostConnection
-          key={environmentId}
+          key={JSON.stringify([environmentId, device])}
           environmentId={environmentId}
           device={device}
           onRequestStarted={onRequestStarted}
@@ -188,7 +208,6 @@ function ComputerUseHostConnection(props: {
   const gt = useGT();
   const [clientId] = useState(makeClientId);
   const host: ComputerUseHost = { clientId, environmentId, device };
-  const requestsAtom = computerUseEnvironment.requests({ environmentId, input: host });
   const respond = useAtomCommand(computerUseEnvironment.respond, "computer use response");
   const executionId = (requestId: string) => `${environmentId}:${clientId}:${requestId}`;
   const handleRequest = useStableCallback((request: ComputerUseRequest) => {
@@ -220,13 +239,19 @@ function ComputerUseHostConnection(props: {
   const [requestHandlerAtom] = useState(() =>
     Atom.make({ handle: handleRequest, cancel: cancelRequest }),
   );
-  const consumerAtom = createComputerUseRequestConsumerAtom({
-    requestsAtom,
-    clientId,
-    requestHandlerAtom,
-    respond: (response) => respond({ environmentId, input: response }),
-    label: `computer-use:host:${environmentId}:${clientId}`,
-  });
+  const sendResponse = useStableCallback((response: ComputerUseResponse) =>
+    respond({ environmentId, input: response }),
+  );
+  // Disposing a consumer cancels its in-flight actions. Monitor updates must keep it mounted.
+  const [consumerAtom] = useState(() =>
+    createComputerUseRequestConsumerAtom({
+      requestsAtom: computerUseEnvironment.requests({ environmentId, input: host }),
+      clientId,
+      requestHandlerAtom,
+      respond: sendResponse,
+      label: `computer-use:host:${environmentId}:${clientId}`,
+    }),
+  );
   useAtomValue(consumerAtom);
   return null;
 }

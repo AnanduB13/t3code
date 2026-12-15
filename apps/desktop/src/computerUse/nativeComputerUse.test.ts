@@ -20,6 +20,8 @@ const native = vi.hoisted(() => {
     window,
     getWindows: vi.fn(async () => [window]),
     getActiveWindow: vi.fn(async () => window),
+    readActiveWindow: vi.fn(),
+    foregroundApp: vi.fn(),
     getWindowRegion: vi.fn(async () => bounds),
     getSources: vi.fn(),
     execFile: vi.fn(),
@@ -75,8 +77,13 @@ vi.mock("electron", () => ({
   screen: { getDisplayMatching: () => ({ scaleFactor: 1 }) },
 }));
 vi.mock("node:timers/promises", () => ({ setTimeout: native.wait }));
+vi.mock("../snapShot/ActiveWindow.ts", () => ({ activeWindow: native.readActiveWindow }));
+vi.mock("@crowecawcaw/xa11y", () => ({ default: { App: { foreground: native.foregroundApp } } }));
 vi.mock("node:child_process", () => ({ execFile: native.execFile }));
 vi.mock("@nut-tree-fork/nut-js", () => ({
+  Window: function (_registry: unknown, windowHandle: number) {
+    return { ...native.window, windowHandle };
+  },
   getWindows: native.getWindows,
   getActiveWindow: native.getActiveWindow,
   providerRegistry: {
@@ -142,6 +149,11 @@ beforeEach(async () => {
   Object.assign(native.bounds, { left: 100, top: 50, width: 800, height: 600 });
   native.getWindows.mockResolvedValue([native.window]);
   native.getActiveWindow.mockResolvedValue(native.window);
+  native.foregroundApp.mockRejectedValue(new Error("Accessibility unavailable"));
+  native.readActiveWindow.mockImplementation(async () => ({
+    platform: "macos",
+    id: (await native.getActiveWindow()).windowHandle,
+  }));
   native.getWindowRegion.mockImplementation(async () => native.bounds);
   native.mouse.getPosition.mockResolvedValue({ x: 0, y: 0 });
   native.window.focus.mockResolvedValue(true);
@@ -161,6 +173,21 @@ beforeEach(async () => {
 });
 
 describe("native Computer Use adapter", () => {
+  it("uses the accessibility-focused document instead of a stale native window or a macOS helper", async () => {
+    native.getActiveWindow.mockResolvedValue({ ...native.window, windowHandle: 7 });
+    native.readActiveWindow.mockResolvedValue({ platform: "macos", id: 99 });
+    native.foregroundApp.mockResolvedValueOnce({ windows: async () => [] });
+    native.foregroundApp.mockResolvedValue({
+      windows: async () => [
+        { name: "Window", active: false, bounds: { x: 106, y: 56, width: 66, height: 20 } },
+        { name: "Editor", active: true, bounds: { x: 100, y: 50, width: 800, height: 600 } },
+      ],
+    });
+    await expect(observe()).resolves.toMatchObject({ app: "Editor" });
+    expect(native.window.focus).toHaveBeenCalledOnce();
+    expect(native.getActiveWindow).not.toHaveBeenCalled();
+  });
+
   it("opens an application by name without an observation and lists its windows", async () => {
     native.execFile.mockImplementation(
       (_file: string, _args: string[], _options: unknown, callback: (error: null) => void) =>

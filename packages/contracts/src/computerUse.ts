@@ -1,6 +1,11 @@
 import * as Schema from "effect/Schema";
 
-import { EnvironmentId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  EnvironmentId,
+  ForwardCompatibleArray,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 const COMPUTER_USE_OPERATIONS = [
@@ -349,7 +354,13 @@ export const ComputerUseConnectionId = TrimmedNonEmptyString.check(Schema.isMaxL
 export const ComputerUseHost = Schema.Struct({
   clientId: ComputerUseClientId,
   environmentId: EnvironmentId,
-  device: ComputerUseDevice,
+  // Desktops and servers upgrade independently. Only advertise actions both sides understand.
+  device: Schema.Struct({
+    ...ComputerUseDevice.fields,
+    supportedOperations: Schema.Array(Schema.String).pipe(
+      Schema.decodeTo(ForwardCompatibleArray(ComputerUseOperation)),
+    ),
+  }),
 });
 export type ComputerUseHost = typeof ComputerUseHost.Type;
 

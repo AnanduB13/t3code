@@ -1054,6 +1054,16 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.isFalse(selfSigned.notarize);
       assert.notProperty(yield* macConfig({}), "identity");
       assert.notProperty(yield* macConfig(identity, true), "identity");
+      const local = { T3CODE_MAC_LOCAL_SIGN_IDENTITY: "Apple Development: Local Developer" };
+      const development = yield* macConfig(local);
+      assert.equal(development.type, "development");
+      assert.match(String(development.sign), /sign-macos\.ts$/);
+      assert.isFalse(development.notarize);
+      assert.notProperty(yield* macConfig(local, true), "type");
+      assert.equal(
+        (yield* macConfig({ ...local, ...identity })).identity,
+        "After Dark Self-Signed",
+      );
     }),
   );
 
