@@ -6,7 +6,9 @@ import {
 process.once("disconnect", () => process.exit(0));
 
 async function readAccessibility() {
-  const { App } = await import("@crowecawcaw/xa11y");
+  const imported = await import("@crowecawcaw/xa11y");
+  const { App } =
+    (imported as unknown as { readonly default?: typeof imported }).default ?? imported;
   process.send?.("ready");
   const request = await new Promise<SnapShotAccessibilityRequest>((resolve) => {
     process.once("message", resolve);

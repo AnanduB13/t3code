@@ -14,6 +14,7 @@ import Store from "electron-store";
 import * as Effect from "effect/Effect";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
+import * as NodePath from "node:path";
 import * as NodePerfHooks from "node:perf_hooks";
 import * as NodeTimersPromises from "node:timers/promises";
 
@@ -30,6 +31,7 @@ import {
   describeAccessibilityTree,
   flattenAccessibilityTree,
   summarizeNavigation,
+  fromSnapShotTree,
 } from "./computerUseAccessibility.ts";
 import {
   describeCompactTree,
@@ -39,7 +41,8 @@ import {
 } from "./computerUseTargeting.ts";
 import { createSerializedAbortableExecutor } from "@t3tools/shared/serializedAbortableExecutor";
 
-import { activeWindow } from "../snapShot/ActiveWindow.ts";
+import { activeWindow, type ActiveWindow } from "../snapShot/ActiveWindow.ts";
+import { startSnapShotAccessibilityProcess } from "../snapShot/SnapShotAccessibilityProcess.ts";
 
 interface ComputerUseRuntime {
   readonly platform: NodeJS.Platform;
@@ -238,33 +241,39 @@ const enumerateWindows = async (): Promise<WindowRecord[]> => {
   return visible;
 };
 
-const getActiveNativeWindow = async (windows?: readonly WindowRecord[]): Promise<NativeWindow> => {
+interface ActiveRecord extends WindowRecord {
+  readonly macWindow?: ActiveWindow;
+}
+
+// Calling macOS accessibility APIs in Electron's process can crash it when
+// T3 itself is frontmost. Use the Core Graphics window ID for focus checks.
+const getActiveRecord = async (): Promise<ActiveRecord> => {
   const nut = await loadNut();
-  const platform = Effect.runSync(HostProcess.Platform);
-  if (platform !== "darwin") return nut.getActiveWindow();
-  // macOS can put a sharing indicator above the actual document. Prefer the
-  // focused accessibility window only when its title and geometry identify one window.
-  const focusedWindows = await import("@crowecawcaw/xa11y")
-    .then(async (imported) => {
-      const { App } =
-        (imported as unknown as { readonly default?: typeof imported }).default ?? imported;
-      return (await (await App.foreground({ timeout: 0 })).windows()).filter(
-        (window) => window.active,
-      );
-    })
-    .catch(() => []);
-  const focused = focusedWindows.length === 1 ? focusedWindows[0] : undefined;
-  const bounds = focused?.bounds;
-  if (focused?.name && bounds) {
-    const matches = (windows ?? (await enumerateWindows())).filter(
-      (window) => window.title === focused.name && boundsMatch(window.bounds, bounds),
-    );
-    if (matches.length === 1) return matches[0]!.window;
-  }
+  const platform = readRuntime().platform;
+  if (platform !== "darwin") return windowRecord(await nut.getActiveWindow());
   const active = await activeWindow(platform);
-  if (!active)
-    throw new Error("The active window is not visible. List windows and select an exact windowId.");
-  return new nut.Window(nut.providerRegistry, active.id);
+  if (!active) {
+    throw new Error("The active window is not visible. Unlock the Mac and bring a window forward.");
+  }
+  const record = await windowRecord(new nut.Window(nut.providerRegistry, active.id));
+  return { ...record, macWindow: active };
+};
+
+const readElements = async (target: ActiveRecord, bounds: ComputerUseBounds) => {
+  const active = target.macWindow;
+  if (!active) return target.window.getElements(1_000).catch(() => null);
+  const worker = startSnapShotAccessibilityProcess(
+    NodePath.join(__dirname, "snapShot", "SnapShotAccessibilityWorker.cjs"),
+  );
+  const context = await worker.read({
+    active: { ...active, bounds },
+    sourceTitle: target.title,
+    platform: "darwin",
+    imageSize: { width: bounds.width, height: bounds.height },
+    elementsOnly: true,
+  }).result;
+  const tree = context?.accessibility;
+  return tree?.format === "element-tree" ? fromSnapShotTree(tree.root, bounds) : null;
 };
 
 const resolveWindow = async (input: {
@@ -288,8 +297,7 @@ const resolveWindow = async (input: {
     }
   }
 
-  const active = await getActiveNativeWindow(windows);
-  const activeKey = await nativeWindowKey(active, await active.title);
+  const activeKey = (await getActiveRecord()).nativeKey;
   const match = windows.find((window) => window.nativeKey === activeKey);
   if (match) return match;
   throw new Error("The active window is not visible. List windows and select an exact windowId.");
@@ -297,14 +305,13 @@ const resolveWindow = async (input: {
 
 const listApps = async () => {
   const windows = await enumerateWindows();
-  const active = await getActiveNativeWindow(windows).catch(() => null);
-  const activeKey = active ? await nativeWindowKey(active, await active.title) : null;
+  const active = await getActiveRecord().catch(() => null);
   return {
     apps: windows.slice(0, 100).map((window, index) => ({
       windowId: window.windowId,
       index,
       title: window.title,
-      focused: window.nativeKey === activeKey,
+      focused: window.nativeKey === active?.nativeKey,
       ...window.bounds,
     })),
   };
@@ -325,10 +332,9 @@ const openApp = (app: string, url: string | undefined, signal: AbortSignal) =>
   });
 
 const activeWindowSignature = async () => {
-  const active = await getActiveNativeWindow().catch(() => null);
+  const active = await getActiveRecord().catch(() => null);
   if (!active) return null;
-  const title = await active.title;
-  return `${await nativeWindowKey(active, title)}\u0000${title}`;
+  return `${active.nativeKey}\u0000${active.title}`;
 };
 
 /** Returns once the foreground window changes after launch, instead of always sleeping. */
@@ -470,9 +476,8 @@ const focusWindowIfNeeded = async (
   allowFocus = true,
 ) => {
   requireNotAborted(signal);
-  const active = await getActiveNativeWindow().catch(() => null);
-  const activeKey = active ? await nativeWindowKey(active, await active.title) : null;
-  if (activeKey === target.nativeKey) return;
+  const active = await getActiveRecord().catch(() => null);
+  if (active?.nativeKey === target.nativeKey) return active;
   if (!allowFocus) {
     throw new Error(
       "The active window changed after the action. List windows and observe the new target.",
@@ -481,10 +486,11 @@ const focusWindowIfNeeded = async (
   requireNotAborted(signal);
   if (!(await target.window.focus())) throw new Error("The target window could not be focused.");
   await wait(150, signal);
-  const focused = await getActiveNativeWindow();
-  if ((await nativeWindowKey(focused, await focused.title)) !== target.nativeKey) {
+  const focused = await getActiveRecord();
+  if (focused.nativeKey !== target.nativeKey) {
     throw new Error("The target window did not gain focus. Observe the active window again.");
   }
+  return focused;
 };
 
 const discardExpiredObservations = () => {
@@ -504,12 +510,12 @@ const getAppState = async (
 ): Promise<ComputerUseAppState> => {
   requireNotAborted(signal);
   const target = await resolveWindow(input);
-  await focusWindowIfNeeded(target, signal, allowFocus);
+  const focused = await focusWindowIfNeeded(target, signal, allowFocus);
   await wait(120, signal);
   const bounds = await windowBounds(target.window);
   const [{ screenshot, coordinateSpace }, root] = await Promise.all([
     captureTargetWindow({ ...target, bounds }),
-    target.window.getElements(1_000).catch(() => null),
+    readElements(focused, bounds),
   ]);
   requireNotAborted(signal);
   if (!boundsMatch(bounds, await windowBounds(target.window))) {
@@ -859,13 +865,13 @@ const WAIT_FOR_POLL_MS = 250;
 
 /** Reads the foreground window's accessibility tree in window points, without capturing pixels. */
 const snapshotForeground = async () => {
-  const target = await windowRecord(await getActiveNativeWindow());
+  const target = await getActiveRecord();
   const coordinateSpace: ComputerUseCoordinateSpace = {
     ...target.bounds,
     screenshotWidth: Math.max(1, Math.round(target.bounds.width)),
     screenshotHeight: Math.max(1, Math.round(target.bounds.height)),
   };
-  const root = await target.window.getElements(1_000).catch(() => null);
+  const root = await readElements(target, target.bounds);
   const elements = root ? flattenAccessibilityTree(root, coordinateSpace) : [];
   return { target, coordinateSpace, elements };
 };
@@ -909,6 +915,13 @@ const executeAct = async (
       });
     }
     const element = resolveTarget(snapshot.elements, { target: step.target, role: step.role });
+    const current = await getActiveRecord();
+    if (
+      current.nativeKey !== snapshot.target.nativeKey ||
+      !boundsMatch(current.bounds, snapshot.target.bounds)
+    ) {
+      throw new Error("The target window changed while reading its controls. Observe again.");
+    }
     return screenshotPointToScreen(snapshot.coordinateSpace, targetPoint(element));
   };
 
@@ -1008,7 +1021,7 @@ const executeAct = async (
   if (observe === "none") return { ...outcome, elapsedMs: elapsedMs() };
   try {
     if (observe === "screenshot") {
-      const active = await windowRecord(await getActiveNativeWindow());
+      const active = await getActiveRecord();
       const state = await getAppState({ windowId: active.windowId }, signal, false);
       return { ...outcome, elapsedMs: elapsedMs(), observation: state };
     }

@@ -21,7 +21,7 @@ const native = vi.hoisted(() => {
     getWindows: vi.fn(async () => [window]),
     getActiveWindow: vi.fn(async () => window),
     readActiveWindow: vi.fn(),
-    foregroundApp: vi.fn(),
+    readTree: vi.fn(),
     getWindowRegion: vi.fn(async () => bounds),
     getSources: vi.fn(),
     execFile: vi.fn(),
@@ -78,7 +78,9 @@ vi.mock("electron", () => ({
 }));
 vi.mock("node:timers/promises", () => ({ setTimeout: native.wait }));
 vi.mock("../snapShot/ActiveWindow.ts", () => ({ activeWindow: native.readActiveWindow }));
-vi.mock("@crowecawcaw/xa11y", () => ({ default: { App: { foreground: native.foregroundApp } } }));
+vi.mock("../snapShot/SnapShotAccessibilityProcess.ts", () => ({
+  startSnapShotAccessibilityProcess: () => ({ read: native.readTree }),
+}));
 vi.mock("node:child_process", () => ({ execFile: native.execFile }));
 vi.mock("@nut-tree-fork/nut-js", () => ({
   Window: function (_registry: unknown, windowHandle: number) {
@@ -122,18 +124,19 @@ const trackCursor = () => {
   native.mouse.getPosition.mockImplementation(async () => cursor);
 };
 const mailWindow = {
-  role: "AXWindow",
-  region: { left: 100, top: 50, width: 800, height: 600 },
+  role: "window",
+  bounds: { x: 0, y: 0, width: 800, height: 600 },
   children: [
     {
-      role: "AXTextField",
-      subRole: "AXSearchField",
-      title: "Search",
-      region: { left: 300, top: 80, width: 200, height: 20 },
+      role: "search_field",
+      name: "Search",
+      bounds: { x: 200, y: 30, width: 200, height: 20 },
+      children: [],
     },
-    { role: "AXButton", title: "Send", region: { left: 150, top: 80, width: 60, height: 20 } },
+    { role: "button", name: "Send", bounds: { x: 50, y: 30, width: 60, height: 20 }, children: [] },
   ],
 };
+const activeEditor = { platform: "macos", id: 42, title: "Editor", owner: { processId: 45 } };
 const observe = async () =>
   decodeState(
     await host.executeComputerUse(`observe-${request++}`, "getAppState", { app: "Editor" }),
@@ -149,11 +152,10 @@ beforeEach(async () => {
   Object.assign(native.bounds, { left: 100, top: 50, width: 800, height: 600 });
   native.getWindows.mockResolvedValue([native.window]);
   native.getActiveWindow.mockResolvedValue(native.window);
-  native.foregroundApp.mockRejectedValue(new Error("Accessibility unavailable"));
-  native.readActiveWindow.mockImplementation(async () => ({
-    platform: "macos",
-    id: (await native.getActiveWindow()).windowHandle,
-  }));
+  native.readActiveWindow.mockResolvedValue(activeEditor);
+  native.readTree.mockReturnValue({
+    result: Promise.resolve({ accessibility: { format: "element-tree", root: mailWindow } }),
+  });
   native.getWindowRegion.mockImplementation(async () => native.bounds);
   native.mouse.getPosition.mockResolvedValue({ x: 0, y: 0 });
   native.window.focus.mockResolvedValue(true);
@@ -173,19 +175,40 @@ beforeEach(async () => {
 });
 
 describe("native Computer Use adapter", () => {
-  it("uses the accessibility-focused document instead of a stale native window or a macOS helper", async () => {
+  it("lists the frontmost Mac window without reading accessibility in Electron", async () => {
     native.getActiveWindow.mockResolvedValue({ ...native.window, windowHandle: 7 });
-    native.readActiveWindow.mockResolvedValue({ platform: "macos", id: 99 });
-    native.foregroundApp.mockResolvedValueOnce({ windows: async () => [] });
-    native.foregroundApp.mockResolvedValue({
-      windows: async () => [
-        { name: "Window", active: false, bounds: { x: 106, y: 56, width: 66, height: 20 } },
-        { name: "Editor", active: true, bounds: { x: 100, y: 50, width: 800, height: 600 } },
-      ],
+    await expect(host.executeComputerUse("list", "listApps", {})).resolves.toMatchObject({
+      apps: [{ title: "Editor", focused: true }],
     });
-    await expect(observe()).resolves.toMatchObject({ app: "Editor" });
-    expect(native.window.focus).toHaveBeenCalledOnce();
+    expect(native.readTree).not.toHaveBeenCalled();
     expect(native.getActiveWindow).not.toHaveBeenCalled();
+  });
+
+  it("keeps the screenshot usable when the isolated accessibility worker exits", async () => {
+    native.readTree.mockReturnValueOnce({ result: Promise.resolve(undefined) });
+    await expect(observe()).resolves.toMatchObject({
+      app: "Editor",
+      elements: [],
+      screenshot: { width: 800 },
+    });
+    expect(native.window.getElements).not.toHaveBeenCalled();
+    const state = await observe();
+    expect(state.elements[1]).toMatchObject({ label: "Search", x: 200, y: 30 });
+    expect(native.readTree).toHaveBeenCalledWith(
+      expect.objectContaining({
+        active: expect.objectContaining({ owner: activeEditor.owner }),
+        elementsOnly: true,
+      }),
+    );
+  });
+
+  it("does not click a stale control if focus changes during an accessibility read", async () => {
+    native.readActiveWindow
+      .mockResolvedValueOnce(activeEditor)
+      .mockResolvedValue({ ...activeEditor, id: 99 });
+    const result = await act({ steps: [{ action: "click", target: "Send" }], observe: "none" });
+    expect(result.failedStep?.reason).toContain("window changed");
+    expect(native.mouse.click).not.toHaveBeenCalled();
   });
 
   it("opens an application by name without an observation and lists its windows", async () => {
@@ -225,7 +248,7 @@ describe("native Computer Use adapter", () => {
 
   it("rejects geometry changed by focusing before dispatching input", async () => {
     const state = await observe();
-    native.getActiveWindow.mockResolvedValueOnce({ ...native.window, windowHandle: 7 });
+    native.readActiveWindow.mockResolvedValueOnce({ ...activeEditor, id: 7 });
     native.window.focus.mockImplementationOnce(async () => {
       native.bounds.left += 100;
       return true;
@@ -274,9 +297,9 @@ describe("native Computer Use adapter", () => {
   it("does not refocus the old window when an action opens a new dialog", async () => {
     const state = await observe();
     native.mouse.click.mockImplementationOnce(async () => {
-      native.getActiveWindow.mockResolvedValue({
-        ...native.window,
-        windowHandle: 99,
+      native.readActiveWindow.mockResolvedValue({
+        ...activeEditor,
+        id: 99,
         title: "Dialog",
       });
     });
@@ -380,7 +403,6 @@ describe("native Computer Use adapter", () => {
       (_file: string, _args: string[], _options: unknown, callback: (error: null) => void) =>
         callback(null),
     );
-    native.window.getElements.mockResolvedValue(mailWindow);
     const result = await act({
       steps: [
         { action: "open_app", app: "Mail" },
@@ -409,7 +431,6 @@ describe("native Computer Use adapter", () => {
 
   it("stops the moment the user moves the mouse", async () => {
     trackCursor();
-    native.window.getElements.mockResolvedValue(mailWindow);
     native.mouse.click.mockImplementationOnce(async () => {
       cursor = { x: 640, y: 420 };
     });
@@ -430,7 +451,6 @@ describe("native Computer Use adapter", () => {
 
   it("reports the failed step with the current screen so completed steps are not repeated", async () => {
     trackCursor();
-    native.window.getElements.mockResolvedValue(mailWindow);
     const result = await act({
       steps: [
         { action: "key", key: "Enter" },

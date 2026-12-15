@@ -34,6 +34,7 @@ export type SnapShotAccessibilityRequest = {
   readonly active: AccessibleWindowIdentity;
   readonly platform: NodeJS.Platform;
   readonly sourceTitle: string;
+  readonly elementsOnly?: boolean;
   readonly imageSize: Electron.Size;
 };
 
@@ -163,16 +164,19 @@ async function readCapturedWindowAccessibility(
       (accessibleBounds !== null &&
         Math.abs(accessibleBounds.x - matchingBounds.x) <= 2 &&
         Math.abs(accessibleBounds.y - matchingBounds.y) <= 2));
-  const flatRead = window
-    .tree(MAX_ACCESSIBILITY_TREE_DEPTH)
-    .then((tree) => {
-      progress.accessibleText =
-        accessibleWindowText(tree, SNAP_SHOT_ACCESSIBLE_TEXT_MAX_CHARS) || undefined;
-      progress.flatComplete = true;
-    })
-    .catch(() => {
-      progress.flatComplete = true;
-    });
+  // Computer Use needs locations and must not substitute unpositioned text for controls.
+  const flatRead = request.elementsOnly
+    ? undefined
+    : window
+        .tree(MAX_ACCESSIBILITY_TREE_DEPTH)
+        .then((tree) => {
+          progress.accessibleText =
+            accessibleWindowText(tree, SNAP_SHOT_ACCESSIBLE_TEXT_MAX_CHARS) || undefined;
+          progress.flatComplete = true;
+        })
+        .catch(() => {
+          progress.flatComplete = true;
+        });
   // Preserve the screenshot frame origin and scale so accessibility coordinates include decorations.
   const sourceBounds =
     matchMode === "wayland" && active.clientBounds

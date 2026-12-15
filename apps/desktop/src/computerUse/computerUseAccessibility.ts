@@ -1,4 +1,4 @@
-import type { ComputerUseElement } from "@t3tools/contracts";
+import type { ComputerUseElement, SnapShotAccessibilityNode } from "@t3tools/contracts";
 
 import {
   absoluteBoundsToScreenshot,
@@ -25,6 +25,30 @@ export interface NativeAccessibilityElement {
   readonly subRole?: string | undefined;
   readonly children?: readonly NativeAccessibilityElement[] | undefined;
 }
+
+/** The worker returns window-relative points. Restore desktop coordinates before scaling once. */
+export const fromSnapShotTree = (
+  node: SnapShotAccessibilityNode,
+  origin: ComputerUseBounds,
+): NativeAccessibilityElement => ({
+  role: node.role,
+  title: node.name ?? node.description,
+  value: node.value,
+  isFocused: node.state?.focused,
+  isEnabled: node.state?.enabled,
+  region:
+    node.bounds && node.state?.visible !== false
+      ? {
+          left: origin.x + node.bounds.x,
+          top: origin.y + node.bounds.y,
+          width: node.bounds.width,
+          height: node.bounds.height,
+        }
+      : undefined,
+  children: node.children
+    .filter((child) => child.state?.visible !== false)
+    .map((child) => fromSnapShotTree(child, origin)),
+});
 
 const INTERACTIVE_ROLE_PARTS = [
   "button",
