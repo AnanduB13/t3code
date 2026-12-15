@@ -9,7 +9,7 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 
 Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigravity, Pi, and Muse Code from your selected environments. Estimates reflect API-equivalent rates (not your subscription bill); **Premium** shows Fast/Ultrafast surcharge, and **Other** shows unsplit provider-reported costs.
 
-- **Usage access**: T3 Code reads the local history and sign-in usage of every agent you have turned on, without asking. To leave an agent out, turn off **Settings → Providers → Usage access** for it (web/desktop). Grok Build and OpenCode Go limits, Claude reset credits, and matching Claude limits to your account also stop for an agent you turn off.
+- **Usage access**: T3 Code reads the local history and sign-in usage of every agent you have turned on, without asking. To leave an agent out, turn off **Settings → Providers → Usage access** for it (web/desktop). Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account also stop for an agent you turn off.
 - **Periods**: Web and desktop offer **Past 24h**, **7 days**, **30 days**, **90 days**, and **All time**; mobile shows cost only, with **Past 24h** in hourly detail.
 - **Origin**: The breakdown separates activity from T3 Code, terminal sessions, and unknown origins where the provider history records it. Unknown activity is never counted as T3 Code.
 - **Retention**: After Dark servers keep scanned usage history indefinitely by default (preserving Claude history after Claude's 30-day cleanup). Set `usageHistoryRetentionDays` in `<t3-home>/userdata/settings.json` (e.g. `92` or `365`) to limit it.
@@ -35,7 +35,7 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
+- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or check the **Usage limits** item on the thread details card (web/desktop; shown by default, toggle it in **Settings → Appearance → Thread details**). Drag the grip at an item's left edge to move it on the thread details card.
 - **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset**, which asks before spending a credit (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).

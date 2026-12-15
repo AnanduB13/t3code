@@ -29,6 +29,7 @@ export interface PersistedUiState {
   defaultAdvertisedEndpointKey?: string | null;
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
+  sidebarProjectScopeFollowed?: boolean;
   pullRequestMergeMethod?: string;
 }
 
@@ -36,6 +37,8 @@ export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
+  /** The scope was set by following the open thread's project, not picked by the user. */
+  sidebarProjectScopeFollowed: boolean;
 }
 
 export interface UiThreadState {
@@ -57,6 +60,7 @@ const initialState: UiState = {
   projectExpandedById: {},
   projectOrder: [],
   sidebarProjectScopeKeys: [],
+  sidebarProjectScopeFollowed: false,
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -145,6 +149,7 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
+    sidebarProjectScopeFollowed: parsed.sidebarProjectScopeFollowed === true,
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -191,6 +196,7 @@ export function persistState(state: UiState): void {
           state.sidebarProjectScopeKeys.length === 1
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
+        sidebarProjectScopeFollowed: state.sidebarProjectScopeFollowed,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
@@ -264,9 +270,14 @@ function setDefaultAdvertisedEndpointKey(state: UiState, key: string | null): Ui
   };
 }
 
-function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string[]): UiState {
+function setSidebarProjectScopeKeys(
+  state: UiState,
+  projectKeys: readonly string[],
+  followed: boolean,
+): UiState {
   const nextKeys = sanitizeStringArray(projectKeys);
   if (
+    followed === state.sidebarProjectScopeFollowed &&
     nextKeys.length === state.sidebarProjectScopeKeys.length &&
     nextKeys.every((key, index) => key === state.sidebarProjectScopeKeys[index])
   ) {
@@ -275,6 +286,7 @@ function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string
   return {
     ...state,
     sidebarProjectScopeKeys: nextKeys,
+    sidebarProjectScopeFollowed: followed,
   };
 }
 
@@ -317,62 +329,52 @@ function setProjectExpanded(
   };
 }
 
+type ProjectOrderGroup = {
+  readonly memberProjects: ReadonlyArray<{
+    readonly physicalProjectKey: string;
+    readonly workspaceRoot: string;
+  }>;
+};
+
 export function reorderProjects(
   state: UiState,
-  currentProjectOrder: readonly string[],
-  draggedProjectIds: readonly string[],
-  targetProjectIds: readonly string[],
+  groups: readonly ProjectOrderGroup[],
+  from: number,
+  to: number,
 ): UiState {
-  if (draggedProjectIds.length === 0) {
-    return state;
-  }
-  const draggedSet = new Set(draggedProjectIds);
-  const targetSet = new Set(targetProjectIds);
-  if (draggedProjectIds.every((id) => targetSet.has(id))) {
-    return state;
-  }
-
-  const originalTargetIndex = currentProjectOrder.findIndex((id) => targetSet.has(id));
-  if (originalTargetIndex < 0) {
-    return state;
-  }
-
-  const projectOrder = [...currentProjectOrder];
-
-  const removed: string[] = [];
-  let draggedBeforeTarget = 0;
-  for (let i = projectOrder.length - 1; i >= 0; i--) {
-    if (draggedSet.has(projectOrder[i]!)) {
-      removed.unshift(projectOrder.splice(i, 1)[0]!);
-      if (i < originalTargetIndex) {
-        draggedBeforeTarget++;
-      }
-    }
-  }
-  if (removed.length === 0) {
-    return state;
-  }
-
-  const insertIndex = originalTargetIndex - Math.max(0, draggedBeforeTarget - 1);
-  projectOrder.splice(insertIndex, 0, ...removed);
-  return {
-    ...state,
-    projectOrder,
-  };
+  const dragged = groups[from];
+  if (from === to || !dragged || !groups[to]) return state;
+  const members = groups
+    .toSpliced(from, 1)
+    .toSpliced(to, 0, dragged)
+    .flatMap((group) => group.memberProjects);
+  const ordered = members.map((member) => member.physicalProjectKey);
+  // Upgrade only paths we can resolve. Offline projects keep their saved slots.
+  const byPath = new Map(
+    members.map((member) => [
+      legacyProjectCwdPreferenceKey(member.workspaceRoot),
+      member.physicalProjectKey,
+    ]),
+  );
+  const saved = new Set(state.projectOrder.map((key) => byPath.get(key) ?? key));
+  const loaded = new Set(ordered);
+  let index = 0;
+  const projectOrder = Array.from(saved, (key) => (loaded.has(key) ? ordered[index++]! : key));
+  return { ...state, projectOrder: projectOrder.concat(ordered.slice(index)) };
 }
 
 interface UiStateStore extends UiState {
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
-  setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
+  /** `followed` marks a scope the sidebar set to follow navigation, which notifications ignore. */
+  setSidebarProjectScopeKeys: (
+    projectKeys: readonly string[],
+    options?: { readonly followed?: boolean },
+  ) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
-  reorderProjects: (
-    currentProjectOrder: readonly string[],
-    draggedProjectIds: readonly string[],
-    targetProjectIds: readonly string[],
-  ) => void;
+  reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
 }
 
 export const useUiStateStore = create<UiStateStore>((set) => ({
@@ -393,15 +395,12 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   },
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
-  setSidebarProjectScopeKeys: (projectKeys) =>
-    set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
+  setSidebarProjectScopeKeys: (projectKeys, options) =>
+    set((state) => setSidebarProjectScopeKeys(state, projectKeys, options?.followed === true)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
-  reorderProjects: (currentProjectOrder, draggedProjectIds, targetProjectIds) =>
-    set((state) =>
-      reorderProjects(state, currentProjectOrder, draggedProjectIds, targetProjectIds),
-    ),
+  reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
 }));
 
 useUiStateStore.subscribe((state) => debouncedPersistState.maybeExecute(state));

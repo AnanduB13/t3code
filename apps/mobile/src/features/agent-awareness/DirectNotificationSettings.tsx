@@ -90,3 +90,32 @@ export function DirectNotificationSettings() {
     />
   );
 }
+
+/**
+ * "Only when a thread needs you" for builds without T3 Connect, where the cloud settings that
+ * normally host it are hidden. Direct alerts read the same preference.
+ */
+export function DirectOnlyWhenNeededSetting() {
+  const gt = useGT();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const save = useAtomCommand(saveMobilePreferences, "save notification filter");
+  const [busy, setBusy] = useState(false);
+  if (Platform.OS !== "android" && Platform.OS !== "ios") return null;
+  const change = async (value: boolean) => {
+    setBusy(true);
+    await save({ notificationsOnlyWhenNeeded: value });
+    setBusy(false);
+  };
+  return (
+    <SettingsSwitchRow
+      icon="person.badge.clock"
+      label={gt`Only when a thread needs you`}
+      subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+      disabled={busy || !AsyncResult.isSuccess(preferences) || preferences.waiting}
+      value={
+        AsyncResult.isSuccess(preferences) && preferences.value.notificationsOnlyWhenNeeded === true
+      }
+      onValueChange={(value) => void change(value)}
+    />
+  );
+}

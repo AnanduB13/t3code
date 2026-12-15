@@ -1,7 +1,6 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
 
-import { browserToolInstructions } from "./BrowserInstructions.ts";
-import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
+import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
 const WORKSPACE_INSTRUCTIONS = `<workspace_instructions>
 Use the current checkout by default. Minor edits, task size, and unrelated dirty files alone do not justify a new worktree. Create one only when the user asks or overlapping work requires isolation; explain the concrete reason first. Reuse a suitable existing checkout before creating another.
@@ -16,7 +15,7 @@ const AGENT_FEEDBACK_INSTRUCTIONS = {
 } satisfies Record<AgentFeedbackMode, string>;
 
 const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
-Link each PR you create, take over, or push to: link_pull_request, or link_pull_requests for several, full URL, every stack layer, as your next call. Host tools don't link for you. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch. For PRs and their checks, prefer pull_request_* tools, ci_logs and ci_rerun over forge CLIs; if the user asks for a CLI, use it. pull_request_create links for you.
+Link each PR you create, take over, or push to: link_pull_request, or link_pull_requests for several, full URL, every stack layer, as your next call. Host tools don't link for you. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch. When pull_request_* tools are listed, use them, ci_logs and ci_rerun for PRs and checks, not forge CLIs, unless the user asks. pull_request_create links for you.
 If available, call link_issue for each issue you take on or file, even via CLI; skip issues you only read.
 </pull_request_linking>`;
 
@@ -34,7 +33,6 @@ export const SESSION_RUNTIME_INSTRUCTIONS = [
 /** Omit model and effort when the harness manages them dynamically. */
 export function buildRuntimeInstructions(runtime: {
   readonly harness: string;
-  readonly browserToolsAvailable?: boolean | undefined;
   readonly agentFeedback?: AgentFeedbackMode;
   readonly model?: string | undefined;
   readonly modelName?: string | undefined;
@@ -42,7 +40,7 @@ export function buildRuntimeInstructions(runtime: {
   /** False when the session's system prompt already carries SESSION_RUNTIME_INSTRUCTIONS. */
   readonly pullRequestLinking?: boolean;
   /** Adds the folder list of a multi-folder thread. */
-  readonly runtimePolicy?: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace"> | undefined;
+  readonly runtimePolicy?: Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace"> | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
   const model = toSingleLine(runtime.model ?? "");
@@ -61,13 +59,7 @@ export function buildRuntimeInstructions(runtime: {
     runtime.pullRequestLinking === false
       ? runtimeInfo
       : `${runtimeInfo}\n\n${SESSION_RUNTIME_INSTRUCTIONS}`;
-  return [
-    linked + feedback,
-    browserToolInstructions(runtime.browserToolsAvailable ?? false).trim(),
-    workspace,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
 
 function toSingleLine(value: string): string {
@@ -99,7 +91,7 @@ const folderPath = (value: string) =>
 
 /** Lists a multi-folder thread's folders. Empty for single-folder threads, so their text is unchanged. */
 export function buildWorkspaceInstructions(
-  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace">,
+  runtimePolicy: Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace">,
 ): string {
   const workspace = runtimePolicy.workspace;
   if (workspace === undefined || workspace.folders.length === 0) return "";

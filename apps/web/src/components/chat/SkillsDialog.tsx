@@ -10,7 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import { normalizeSkillName } from "@t3tools/shared/skillName";
 import { BoxIcon, PlusIcon } from "lucide-react";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { formatProviderSkillDisplayName } from "../../providerSkillPresentation";
@@ -30,7 +30,6 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "../../i18n/messages";
 
 export function SkillsDialog(props: {
   open: boolean;
@@ -43,6 +42,7 @@ export function SkillsDialog(props: {
   onUseSkill: (skill: ServerProviderSkill) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const createSkill = useAtomCommand(projectEnvironment.createSkill, { reportFailure: false });
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");

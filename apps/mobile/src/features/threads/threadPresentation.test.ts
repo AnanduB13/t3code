@@ -4,7 +4,7 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
-import { resolveThreadListV2Status } from "./threadListV2";
+import { resolveThreadListStatus } from "./threadList";
 
 const completedThread = presentThreadShell(
   EnvironmentId.make("environment-1"),
@@ -19,6 +19,6 @@ const completedThread = presentThreadShell(
 
 describe("resolveThreadStatus", () => {
   it("does not keep a completed task labeled done without an unread marker", () => {
-    expect(resolveThreadListV2Status(completedThread)).toBe("ready");
+    expect(resolveThreadListStatus(completedThread)).toBe("ready");
   });
 });

@@ -27,6 +27,8 @@ export interface QueuedPrompt {
   readonly queuedAt: string;
   /** Held after Stop or a restart: nothing sends until the user acts. */
   readonly holdUntilUserAction: boolean;
+  /** A fresh session or a requested result runs as its own turn, so it cannot steer into one. */
+  readonly startsOwnTurn?: boolean;
 }
 
 const EMPTY_QUEUED_PROMPTS: ReadonlyArray<QueuedPrompt> = [];
@@ -38,7 +40,7 @@ export function deriveQueuedPrompts(
   if (!projection) return EMPTY_QUEUED_PROMPTS;
   const { queuedRuns } = deriveThreadQueueWorkflowState(projection);
   if (queuedRuns.length === 0) return EMPTY_QUEUED_PROMPTS;
-  return queuedRuns.map(({ run, text, attachments, messageId, context }) => ({
+  return queuedRuns.map(({ run, text, attachments, messageId, context, startsOwnTurn }) => ({
     messageId,
     runId: run.id,
     text,
@@ -46,6 +48,7 @@ export function deriveQueuedPrompts(
     ...(context ? { context } : {}),
     queuedAt: DateTime.formatIso(run.requestedAt),
     holdUntilUserAction: run.queueHeld === true,
+    startsOwnTurn,
   }));
 }
 

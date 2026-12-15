@@ -10,9 +10,10 @@ import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
 import { mergeUsageCopies } from "./usageAggregation.ts";
 import { GUARD_LENGTH, type TranscriptParsePosition } from "./usageTranscriptReader.ts";
 
-// After Dark appends transcript origin after upstream v18's modelCalls. The fork-specific file name
-// and a version above upstream's keep either build from misreading the other's rows.
-const USAGE_SCAN_CACHE_VERSION = 19 as const;
+// After Dark appends transcript origin after upstream's modelCalls (v18) and Claude thinking
+// tokens (v19). The fork-specific file name and a version above upstream's keep either build
+// from misreading the other's rows.
+const USAGE_SCAN_CACHE_VERSION = 20 as const;
 const SPEED_COMPATIBLE_SINCE_VERSION = 4;
 
 /**
@@ -20,8 +21,10 @@ const SPEED_COMPATIBLE_SINCE_VERSION = 4;
  * replace it, dropping saved usage for deleted transcripts. Separate files keep
  * the newer one; older files are removed once it is saved.
  */
-export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v19-after-dark.json";
+export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v20-after-dark.json";
 export const LEGACY_SCAN_CACHE_FILE_NAMES = [
+  "usage-scan-cache-v19-after-dark.json",
+  "usage-scan-cache-v19.json",
   "usage-scan-cache-v18-after-dark.json",
   "usage-scan-cache-v18.json",
   "usage-scan-cache-v17.json",
@@ -401,12 +404,11 @@ export function decodeScanCache(
       entry.cs !== null &&
       !Object.hasOwn(entry.cs, "origin") &&
       isValidState.get(entry.p)?.({ ...entry.cs, origin: "unknown" });
-    // Keep history for deleted rollouts, but re-parse incompatible reducer state:
-    // v13 1h cache writes, v14 Codex ledgers, v15 rewound Codex counters,
-    // v17 time-keyed Grok turns, v18 Grok modelCalls for per-call context tiers (v19 here,
-    // since After Dark v18 lacks them).
+    // Keep history for deleted rollouts, but re-parse incompatible reducer state. After Dark's
+    // versions run one ahead of upstream's: Grok modelCalls need v19 (upstream v18) and Claude
+    // thinking tokens need v20 (upstream v19).
     const legacy =
-      (entry.p === "claude" && version < 13) ||
+      (entry.p === "claude" && version < 20) ||
       (entry.p === "grok" && version < 19) ||
       (format.state !== undefined &&
         (legacyOriginState ||

@@ -18,7 +18,7 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { msg, mSource, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -46,7 +46,7 @@ import { InputGroup, InputGroupAddon } from "../components/ui/input-group";
 import { SidebarInset } from "../components/ui/sidebar";
 import { Textarea } from "../components/ui/textarea";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m as resolveNow, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { cn } from "../lib/utils";
 import { useAgentEnvironment } from "../components/agents/useAgentEnvironment";
 import { hermesAgentEnvironment } from "../state/hermesAgents";
@@ -71,7 +71,7 @@ import {
 } from "../components/agents/ScheduledTaskDialog";
 import { useProjects } from "../state/entities";
 
-function sessionTitle(session: HermesSession, resolve: MessageResolver = resolveNow): string {
+function sessionTitle(session: HermesSession, resolve: MessageResolver = mSource): string {
   return session.title?.trim() || resolve(msg("Untitled Hermes chat"));
 }
 
@@ -140,7 +140,7 @@ function TaskRunView({
 
 const RUN_LABEL = msg({ context: "noun, one execution of a scheduled task" })`Run`;
 
-function runLabelFromTimestamp(value: string, resolve: MessageResolver = resolveNow): string {
+function runLabelFromTimestamp(value: string, resolve: MessageResolver = mSource): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return resolve(RUN_LABEL);
   return date.toLocaleString(undefined, {

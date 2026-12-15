@@ -1,13 +1,32 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, HostPressureLevel } from "@t3tools/contracts";
+import type { EnvironmentId, HostPressureLevel, HostResourcesSnapshot } from "@t3tools/contracts";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
-import { useState } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
+import { HiddenThreadContext } from "./backgroundThread";
+import { type HostDriveRow, hostDriveRows, percentOf } from "./ThreadDetailsMachineLoad.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { UsageRow, type UsageTone } from "./ThreadDetailsUsage";
+
+const IDLE_HOST_RESOURCES_ATOM = Atom.make(
+  AsyncResult.initial<HostResourcesSnapshot, never>(),
+).pipe(Atom.withLabel("thread-details:machine-load:idle"));
+
+function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  document.addEventListener("visibilitychange", onStoreChange);
+  return () => document.removeEventListener("visibilitychange", onStoreChange);
+}
+
+function readDocumentVisible(): boolean {
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+const readServerDocumentVisible = () => true;
 
 const toneOf = (level: HostPressureLevel | undefined): UsageTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
@@ -23,7 +42,38 @@ function gaugeToneOf(utilization: number | null, level?: HostPressureLevel): Usa
 // A drive this busy says so in its row; the tooltip always gives the share.
 const DRIVE_BUSY = 0.5;
 
-const percent = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+function DriveTooltip({ drive }: { readonly drive: HostDriveRow }) {
+  const gt = useGT();
+  const free = formatBytes(drive.freeBytes);
+  const busy = drive.busy === null ? null : percentOf(drive.busy);
+  return (
+    <div className="flex flex-col gap-0.5 text-foreground">
+      {drive.spaceLevel === "severe" ? (
+        <>
+          <span className="text-error-foreground">
+            {gt`Almost out of disk space · ${{ free }} free`}
+          </span>
+          {drive.isT3Storage ? (
+            <span className="text-muted-foreground">
+              {gt`Agents fail once the disk is full. Free space or remove unused worktrees.`}
+            </span>
+          ) : null}
+        </>
+      ) : drive.spaceLevel === "elevated" ? (
+        <span className="text-warning-foreground">
+          {gt`Running low on disk space · ${{ free }} free`}
+        </span>
+      ) : null}
+      {drive.model !== null ? <span>{drive.model}</span> : null}
+      <span>{gt`${{ free }} free of ${{ total: formatBytes(drive.totalBytes) }}`}</span>
+      {busy !== null ? <span>{gt`Reading or writing ${{ busy }}% of the time`}</span> : null}
+      {drive.mount !== null ? <span className="text-muted-foreground">{drive.mount}</span> : null}
+      {drive.isT3Storage ? (
+        <span className="text-muted-foreground">{gt`Where T3 Code keeps its data and worktrees`}</span>
+      ) : null}
+    </div>
+  );
+}
 
 /** CPU, memory, drives and GPUs of the machine the thread runs on, each colored by its own trouble. */
 export function ThreadDetailsMachineLoad({
@@ -32,7 +82,18 @@ export function ThreadDetailsMachineLoad({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const result = useAtomValue(serverEnvironment.liveHostResources({ environmentId, input: {} }));
+  const hiddenThread = use(HiddenThreadContext);
+  const documentVisible = useSyncExternalStore(
+    subscribeDocumentVisibility,
+    readDocumentVisible,
+    readServerDocumentVisible,
+  );
+  const pollingActive = !hiddenThread && documentVisible;
+  const result = useAtomValue(
+    pollingActive
+      ? serverEnvironment.liveHostResources({ environmentId, input: {} })
+      : IDLE_HOST_RESOURCES_ATOM,
+  );
   const pressure = useAtomValue(environmentHostPressureAtom, (pressures) =>
     pressures.get(environmentId),
   );
@@ -48,11 +109,9 @@ export function ThreadDetailsMachineLoad({
   if (!connected || sample === null || sample === staleSample) return null;
   const snapshot = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
-  const diskFree = snapshot.diskFreeBytes ?? null;
-  const diskTotal = snapshot.diskTotalBytes ?? null;
   const cpuWaits = pressure !== undefined && pressure.cpu !== "none";
   const diskSpeedTone = toneOf(pressure?.io);
-  const volumes = snapshot.volumes ?? [];
+  const drives = hostDriveRows(snapshot, pressure?.disk);
   const gpus = snapshot.gpus ?? [];
   return (
     <ThreadDetailsSection
@@ -62,16 +121,16 @@ export function ThreadDetailsMachineLoad({
       data-thread-details-compact-rows
     >
       {/* Values stay on one line; a long drive name is cut short instead. */}
-      <div className="grid grid-cols-[minmax(0,auto)_minmax(3rem,1fr)_max-content] gap-x-3 text-xs">
+      <div className="grid grid-cols-[minmax(0,auto)_minmax(1.5rem,1fr)_max-content] gap-x-3 text-xs">
         <UsageRow
           label={gt({ context: "machine load row label" })`CPU`}
-          fill={snapshot.cpuUtilization === null ? null : percent(snapshot.cpuUtilization)}
+          fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
           tone={gaugeToneOf(snapshot.cpuUtilization, pressure?.cpu)}
           muted
           value={
             snapshot.cpuUtilization === null
               ? gt`Unavailable`
-              : `${percent(snapshot.cpuUtilization)}%`
+              : `${percentOf(snapshot.cpuUtilization)}%`
           }
           tooltip={
             <span className="text-foreground">
@@ -90,7 +149,7 @@ export function ThreadDetailsMachineLoad({
         <UsageRow
           label={gt({ context: "machine load row label" })`Memory`}
           fill={
-            snapshot.totalMemoryBytes > 0 ? percent(usedMemory / snapshot.totalMemoryBytes) : null
+            snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
           }
           tone={toneOf(pressure?.memory)}
           muted
@@ -103,51 +162,26 @@ export function ThreadDetailsMachineLoad({
             </span>
           }
         />
-        {volumes.map((volume) => {
-          const free = formatBytes(volume.freeBytes);
-          const busy = volume.busy === null ? null : percent(volume.busy);
-          const isBusy = volume.busy !== null && volume.busy >= DRIVE_BUSY;
+        {drives.map((drive) => {
+          const free = formatBytes(drive.freeBytes);
           return (
             <UsageRow
-              key={volume.mountPoint}
-              label={volume.name ?? gt({ context: "machine load row label" })`Disk`}
-              fill={percent((volume.totalBytes - volume.freeBytes) / volume.totalBytes)}
-              tone={toneOf(volume.spaceLevel)}
+              key={drive.key}
+              label={drive.name ?? gt({ context: "machine load row label" })`Disk`}
+              fill={drive.usedPercent}
+              tone={toneOf(drive.spaceLevel)}
               muted
               value={
-                isBusy
+                drive.busy !== null && drive.busy >= DRIVE_BUSY
                   ? gt({
                       context: "a drive's free space, while it reads or writes",
                     })`${{ free }} free · busy`
                   : gt`${{ free }} free`
               }
-              tooltip={
-                <div className="flex flex-col gap-0.5 text-foreground">
-                  {volume.model !== null ? <span>{volume.model}</span> : null}
-                  <span>{gt`${{ free }} free of ${{ total: formatBytes(volume.totalBytes) }}`}</span>
-                  {busy !== null ? (
-                    <span>{gt`Reading or writing ${{ busy }}% of the time`}</span>
-                  ) : null}
-                  <span className="text-muted-foreground">{volume.mountPoint}</span>
-                </div>
-              }
+              tooltip={<DriveTooltip drive={drive} />}
             />
           );
         })}
-        {volumes.length === 0 && diskFree !== null && diskTotal !== null && diskTotal > 0 ? (
-          <UsageRow
-            label={gt({ context: "machine load row label" })`Disk`}
-            fill={percent((diskTotal - diskFree) / diskTotal)}
-            tone={toneOf(pressure?.disk)}
-            muted
-            value={gt`${{ free: formatBytes(diskFree) }} free`}
-            tooltip={
-              <span className="text-foreground">
-                {gt`Where T3 Code keeps its data and worktrees`}
-              </span>
-            }
-          />
-        ) : null}
         {/* A slow disk has no gauge of its own, so its row appears only while work waits on it. */}
         {diskSpeedTone !== null ? (
           <UsageRow
@@ -183,16 +217,16 @@ export function ThreadDetailsMachineLoad({
               label={gpus.length > 1 ? `${name} ${index + 1}` : name}
               fill={
                 gpu.utilization !== null
-                  ? percent(gpu.utilization)
+                  ? percentOf(gpu.utilization)
                   : memory === null
                     ? null
-                    : percent(memory.used / memory.total)
+                    : percentOf(memory.used / memory.total)
               }
               tone={gaugeToneOf(gpu.utilization)}
               muted
               value={
                 gpu.utilization !== null
-                  ? `${percent(gpu.utilization)}%`
+                  ? `${percentOf(gpu.utilization)}%`
                   : (memoryText ?? gt`Unavailable`)
               }
               tooltip={

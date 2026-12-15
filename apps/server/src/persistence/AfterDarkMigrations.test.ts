@@ -3,7 +3,8 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { hasPendingMigrations, migrationManifest, runMigrations } from "./Migrations.ts";
+import { hasPendingAfterDarkMigrations } from "./AfterDarkMigrations.ts";
+import { migrationManifest, runMigrations } from "./Migrations.ts";
 import compatibility from "./Migrations/044_AfterDarkUpstreamCompatibility.ts";
 import lastVisited from "./Migrations/045_ProjectionThreadLastVisitedAt.ts";
 import { legacyJobSchedule } from "./Migrations/AfterDarkImportScheduledJobs.ts";
@@ -164,16 +165,16 @@ it.effect("migrates the deployed After Dark ledger through orchestration V2", ()
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );
 
-// Sqlite.runMigrationsAsOwner skips the ownership lock when nothing is pending.
+// Sqlite setup migrates a database at the build's head only when this ledger is behind.
 it.effect("reports a pending After Dark ledger entry on an otherwise current database", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* runMigrations();
-    assert.isFalse(yield* hasPendingMigrations());
+    assert.isFalse(yield* hasPendingAfterDarkMigrations());
     yield* sql`DELETE FROM after_dark_migrations WHERE migration_id = 9`;
-    assert.isTrue(yield* hasPendingMigrations());
+    assert.isTrue(yield* hasPendingAfterDarkMigrations());
     yield* runMigrations();
-    assert.isFalse(yield* hasPendingMigrations());
+    assert.isFalse(yield* hasPendingAfterDarkMigrations());
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );
 
@@ -205,9 +206,9 @@ it.effect("imports After Dark scheduled jobs into scheduled tasks once", () =>
       ('run-2', 'cron', '2026-09-01T09:00:00.000Z', '{"state":"failed","message":"Project missing."}'),
       ('run-3', 'cron', '2026-09-01T10:00:00.000Z', '{"state":"pending","message":null}')`;
     yield* sql`DELETE FROM after_dark_data_migrations`;
-    assert.isTrue(yield* hasPendingMigrations());
+    assert.isTrue(yield* hasPendingAfterDarkMigrations());
     yield* runMigrations();
-    assert.isFalse(yield* hasPendingMigrations());
+    assert.isFalse(yield* hasPendingAfterDarkMigrations());
     // A deleted import stays deleted on later startups.
     yield* sql`DELETE FROM scheduled_tasks WHERE task_id = 'scheduled-task:after-dark-job-interval'`;
     yield* runMigrations();

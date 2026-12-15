@@ -1,7 +1,7 @@
 import type { UsageProviderKind, UsageSource } from "@t3tools/contracts";
-import { msg, part, plural } from "gt-react";
+import { msg, mSource, part, plural } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 const SOURCE_LABEL: Record<UsageProviderKind, string> = {
   codex: "Codex",
@@ -16,7 +16,7 @@ const SOURCE_LABEL: Record<UsageProviderKind, string> = {
 
 export function describeUsageSources(
   sources: readonly UsageSource[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (sources.length === 0) return resolve(msg("No local CLI histories reported"));
   return sources

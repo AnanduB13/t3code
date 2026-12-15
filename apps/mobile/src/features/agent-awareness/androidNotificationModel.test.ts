@@ -15,6 +15,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
 import {
+  chatNeedsUser,
   projectAndroidChatNotification,
   shouldAlertAndroidChat,
   reconcileAndroidChatNotifications,
@@ -75,6 +76,13 @@ describe("Android chat notifications", () => {
       expect(shouldAlertAndroidChat(waiting, waiting)).toBe(false);
       expect(shouldAlertAndroidChat(waiting, running)).toBe(false);
     }
+  });
+  it("counts approvals, questions and failures as needing the user, not finished turns", () => {
+    expect(chatNeedsUser(project(pendingRequest("command")))).toBe(true);
+    expect(chatNeedsUser(project(pendingRequest("user_input")))).toBe(true);
+    expect(chatNeedsUser(project({ status: "failed", activeRunId: null }))).toBe(true);
+    expect(chatNeedsUser(project({ status: "completed", activeRunId: null }))).toBe(false);
+    expect(chatNeedsUser(project())).toBe(false);
   });
   it("does not repeat completion when the run ID disappears", () => {
     const done = project({ status: "completed", activeRunId: null });

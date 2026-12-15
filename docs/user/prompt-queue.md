@@ -16,5 +16,9 @@ stay queued in their original order. Cancel closes the selection without sending
 Drag the handle at the start of a prompt to change the order. Queue changes are stored by the
 environment, so the same order and edits remain after a refresh or reconnect.
 
+Press Esc while an agent is working to stop the turn, just like Stop. A prompt that starts a fresh
+session or asks for a structured result can't steer into the running turn; steering it moves it to
+the front of the queue so it runs as soon as the turn ends.
+
 Images and PDFs stay attached while a prompt waits. Their previews or file icons appear beside the
 queued prompt and the files are sent with it when that prompt runs.

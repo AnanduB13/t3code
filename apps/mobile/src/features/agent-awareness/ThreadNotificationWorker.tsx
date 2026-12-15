@@ -20,6 +20,7 @@ import {
   subscribeAgentAwarenessRegistrationStatus,
 } from "./remoteRegistration";
 import {
+  chatNeedsUser,
   reconcileAndroidChatNotifications,
   shouldAlertAndroidChat,
   type AndroidChatNotification,
@@ -73,6 +74,8 @@ function NotificationWorker() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const enabled =
     AsyncResult.isSuccess(preferences) && directChatNotificationsEnabled(preferences.value);
+  const onlyWhenNeeded =
+    AsyncResult.isSuccess(preferences) && preferences.value.notificationsOnlyWhenNeeded === true;
   const savedChoice = AsyncResult.isSuccess(preferences)
     ? (preferences.value.directChatNotificationsEnabled ??
       preferences.value.androidChatNotificationsEnabled)
@@ -125,7 +128,12 @@ function NotificationWorker() {
       cloudOwnedEnvironments,
     );
     previous.current = change.next;
-    const alerts = enabled && permission ? change.alerts : [];
+    const alerts =
+      enabled && permission
+        ? onlyWhenNeeded
+          ? change.alerts.filter(chatNeedsUser)
+          : change.alerts
+        : [];
     // Keep queued alerts through checkpoint metadata updates, but drop them
     // when work resumes, delivery moves to cloud, or notifications are disabled.
     for (const [key, alert] of pendingAlerts.current) {
@@ -184,6 +192,14 @@ function NotificationWorker() {
       disposed = true;
       if (heartbeat) clearInterval(heartbeat);
     };
-  }, [threads, liveEnvironments, cloudOwnedEnvironments, enabled, permission, appState]);
+  }, [
+    threads,
+    liveEnvironments,
+    cloudOwnedEnvironments,
+    enabled,
+    onlyWhenNeeded,
+    permission,
+    appState,
+  ]);
   return null;
 }

@@ -16,6 +16,7 @@ import {
   type NodeId,
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
+  type OrchestrationV2GetThreadProjectionInput,
   type PlanId,
   type ProjectId,
   type ProjectIconOverride,
@@ -27,6 +28,7 @@ import {
   type RunId,
   type RuntimeMode,
   type RuntimeRequestId,
+  type ThreadGroup,
   type ThreadId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
@@ -59,7 +61,7 @@ import {
   planQueuedRunMoves,
   type QueuedPrompt,
 } from "../state/queuedPrompts.ts";
-import { repositoryCheckpointScopeIds } from "../state/threadRepositories.ts";
+import { findRevertCheckpoint } from "../state/threadCheckpoints.ts";
 import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
 
 interface CommandMetadata {
@@ -100,6 +102,8 @@ export interface UpdateProjectInput extends CommandMetadata {
 export interface DeleteProjectInput extends CommandMetadata {
   readonly projectId: ProjectId;
   readonly force?: boolean;
+  readonly expectedThreadIds?: ReadonlyArray<ThreadId>;
+  readonly snapshotSequence?: number;
 }
 
 export interface CreateThreadInput extends CommandMetadata {
@@ -183,6 +187,12 @@ export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
 
+export interface SetThreadGroupInput extends ThreadCommandInput {
+  readonly group: ThreadGroup | null;
+  /** The group the caller saw. A thread that changed group since then rejects the edit. */
+  readonly expectedGroup?: ThreadGroup | null;
+}
+
 interface StartThreadBootstrap {
   readonly createThread?: {
     readonly projectId: ProjectId;
@@ -193,11 +203,22 @@ interface StartThreadBootstrap {
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
+    /** The group the new thread starts in. */
+    readonly group?: ThreadGroup;
+  };
+  /**
+   * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
+   * Used only with an explicit `modelSelection`; otherwise the server's current one is read.
+   */
+  readonly existingThread?: {
+    readonly projectId: ProjectId;
+    readonly title: string;
   };
   readonly prepareWorktree?: {
     readonly requireWorktree?: boolean;
     readonly projectCwd: string;
-    readonly baseBranch: string;
+    readonly baseBranch?: string;
+    readonly plainProjectBaseBranch?: string;
     readonly branch?: string;
     readonly startFromOrigin?: boolean;
     /** Tracked repositories to give a worktree; absent leaves the choice to the server. */
@@ -288,11 +309,6 @@ export interface ResumeThreadQueueInput extends ThreadCommandInput {
   readonly runId?: RunId;
 }
 
-export interface ReorderQueuedRunInput extends ThreadCommandInput {
-  readonly runId: RunId;
-  readonly beforeRunId: RunId | null;
-}
-
 export interface PromoteQueuedRunInput extends ThreadCommandInput {
   readonly queuedRunId: RunId;
   readonly targetRunId: RunId;
@@ -300,6 +316,11 @@ export interface PromoteQueuedRunInput extends ThreadCommandInput {
 
 export interface CancelQueuedRunInput extends ThreadCommandInput {
   readonly runId: RunId;
+}
+
+export interface ReorderQueuedRunInput extends ThreadCommandInput {
+  readonly runId: RunId;
+  readonly beforeRunId: RunId | null;
 }
 
 export interface RetryWorkspacePreparationInput extends ThreadCommandInput {
@@ -451,8 +472,15 @@ const dispatchMessage = Effect.fn("EnvironmentCommands.dispatchMessage")(functio
   return yield* resend ? resendAfterSocketLoss(attempt, maxResends) : attempt;
 });
 
-const getProjection = (threadId: ThreadId) =>
-  request(ORCHESTRATION_V2_WS_METHODS.getThreadProjection, { threadId });
+const getProjection = (
+  threadId: ThreadId,
+  options?: Omit<OrchestrationV2GetThreadProjectionInput, "threadId">,
+) =>
+  request(ORCHESTRATION_V2_WS_METHODS.getThreadProjection, {
+    threadId,
+    acceptPrunedOffWindowMessages: true,
+    ...options,
+  });
 
 const persistAttachments = Effect.fn("EnvironmentCommands.persistAttachments")(function* (
   threadId: ThreadId,
@@ -512,6 +540,8 @@ const mutateProject = Effect.fn("EnvironmentCommands.mutateProject")(function* (
         readonly commandId: CommandId;
         readonly projectId: ProjectId;
         readonly force?: boolean;
+        readonly expectedThreadIds?: ReadonlyArray<ThreadId>;
+        readonly snapshotSequence?: number;
       },
 ) {
   return yield* request(WS_METHODS.projectsMutate, mutation);
@@ -572,6 +602,10 @@ export const deleteProject = Effect.fn("EnvironmentCommands.deleteProject")(func
     commandId: yield* allocateCommandId(input),
     projectId: input.projectId,
     ...(input.force === undefined ? {} : { force: input.force }),
+    ...(input.expectedThreadIds === undefined
+      ? {}
+      : { expectedThreadIds: input.expectedThreadIds }),
+    ...(input.snapshotSequence === undefined ? {} : { snapshotSequence: input.snapshotSequence }),
   });
 });
 
@@ -862,6 +896,19 @@ export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadTo
     });
   },
 );
+
+export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(function* (
+  input: SetThreadGroupInput,
+) {
+  return yield* dispatch({
+    type: "thread.group.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    group: input.group,
+    ...(input.expectedGroup === undefined ? {} : { expectedGroup: input.expectedGroup }),
+  });
+});
+
 // Servers without native resume dispatch command.text verbatim; newer ones clear
 // it when manualContinuationOfRunId is set.
 const MANUAL_CONTINUATION_FALLBACK_TEXT = "Continue where you left off.";
@@ -883,16 +930,24 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
   const resend = input.resendAfterSocketLoss ?? true;
   const maxResends = input.resendUntilAnswered ? Infinity : undefined;
   const bootstrap = input.bootstrap?.createThread;
+  const existingThread = input.bootstrap?.existingThread;
   const prepareWorktree = input.bootstrap?.prepareWorktree;
   if (bootstrap !== undefined || prepareWorktree !== undefined) {
-    const existingProjection =
-      bootstrap === undefined ? yield* getProjection(input.threadId) : null;
-    const thread = bootstrap ?? existingProjection!.thread;
+    const thread =
+      bootstrap ??
+      (existingThread !== undefined && input.modelSelection !== undefined
+        ? { ...existingThread, modelSelection: input.modelSelection }
+        : (yield* getProjection(input.threadId, { fields: [] })).thread);
     const workspaceStrategy =
       prepareWorktree !== undefined
         ? {
             type: "worktree" as const,
-            baseRef: prepareWorktree.baseBranch,
+            ...(prepareWorktree.baseBranch === undefined
+              ? {}
+              : { baseRef: prepareWorktree.baseBranch }),
+            ...(prepareWorktree.plainProjectBaseBranch === undefined
+              ? {}
+              : { plainProjectBaseRef: prepareWorktree.plainProjectBaseBranch }),
             ...(prepareWorktree.branch === undefined ? {} : { branch: prepareWorktree.branch }),
             ...(prepareWorktree.startFromOrigin === undefined
               ? {}
@@ -925,6 +980,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
+      ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,
@@ -1009,7 +1065,10 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
 ) {
   let threadId = input.threadId;
   if (input.subagentId !== undefined) {
-    const projection = yield* getProjection(input.threadId);
+    const projection = yield* getProjection(input.threadId, {
+      fields: ["subagents"],
+      subagentId: input.subagentId,
+    });
     const subagent = projection.subagents.find((agent) => agent.id === input.subagentId);
     if (subagent?.origin === "app_owned" && subagent.childThreadId !== null) {
       // The parent ends the task even when its child lost track of it. Older
@@ -1050,7 +1109,9 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
     }
   }
   if (runId === undefined) {
-    const projection = yield* getProjection(threadId);
+    const projection = yield* getProjection(threadId, {
+      fields: ["runs", "providerThreads", "turnItems"],
+    });
     runId = projection.runs.findLast(
       (run) =>
         run.status === "preparing" ||
@@ -1150,22 +1211,14 @@ export const revertThreadCheckpoint = Effect.fn("EnvironmentCommands.revertThrea
         checkpointId: CheckpointId.make(input.checkpointId),
       });
     }
-    const projection = yield* getProjection(input.threadId);
-    // A tracked repository's baseline also sits at ordinal zero; it follows the thread's rewind.
-    const repositoryScopeIds = repositoryCheckpointScopeIds(projection.checkpointScopes);
-    const checkpoint =
-      projection.checkpoints.find(
-        (candidate) => candidate.id === input.checkpointId && candidate.scopeId === input.scopeId,
-      ) ??
-      projection.checkpoints.findLast(
-        (candidate) =>
-          !repositoryScopeIds.has(candidate.scopeId) &&
-          (input.turnCount === 0
-            ? candidate.ordinalWithinScope === 0 && candidate.appRunOrdinal === null
-            : candidate.appRunOrdinal === input.turnCount),
-      );
+    const projection = yield* getProjection(input.threadId, {
+      fields: ["checkpoints", "checkpointScopes"],
+      omitCheckpointFiles: true,
+    });
+    const checkpoint = findRevertCheckpoint(projection, input.turnCount);
     if (
       checkpoint === undefined ||
+      (checkpoint.conversationOnly && input.restoreFiles !== false) ||
       // Missing or failed snapshots support conversation rewind only.
       (checkpoint.status !== "ready" &&
         !(input.restoreFiles === false && checkpoint.status !== "stale"))
@@ -1193,7 +1246,9 @@ export const revertThreadCheckpoint = Effect.fn("EnvironmentCommands.revertThrea
 export const stopThreadSession = Effect.fn("EnvironmentCommands.stopThreadSession")(function* (
   input: StopThreadSessionInput,
 ) {
-  const projection = yield* getProjection(input.threadId);
+  const projection = yield* getProjection(input.threadId, {
+    fields: ["providerSessions"],
+  });
   const commandId = yield* allocateCommandId(input);
   let result = { sequence: 0 };
   for (const session of projection.providerSessions) {
@@ -1273,18 +1328,6 @@ export const resumeThreadQueue = Effect.fn("EnvironmentCommands.resumeThreadQueu
   );
 });
 
-export const reorderQueuedRun = Effect.fn("EnvironmentCommands.reorderQueuedRun")(function* (
-  input: ReorderQueuedRunInput,
-) {
-  return yield* dispatch({
-    type: "queued-run.reorder",
-    commandId: yield* allocateCommandId(input),
-    threadId: input.threadId,
-    runId: input.runId,
-    beforeRunId: input.beforeRunId,
-  });
-});
-
 export const promoteQueuedRun = Effect.fn("EnvironmentCommands.promoteQueuedRun")(function* (
   input: PromoteQueuedRunInput,
 ) {
@@ -1307,6 +1350,18 @@ export const cancelQueuedRun = Effect.fn("EnvironmentCommands.cancelQueuedRun")(
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     runId: input.runId,
+  });
+});
+
+export const reorderQueuedRun = Effect.fn("EnvironmentCommands.reorderQueuedRun")(function* (
+  input: ReorderQueuedRunInput,
+) {
+  return yield* dispatch({
+    type: "queued-run.reorder",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    runId: input.runId,
+    beforeRunId: input.beforeRunId,
   });
 });
 
@@ -1401,7 +1456,10 @@ export const steerQueuedMessage = Effect.fn("EnvironmentCommands.steerQueuedMess
   }
   const [first, ...rest] = selected as [QueuedPrompt, ...QueuedPrompt[]];
   const activeRun = workflow.activeRun;
-  if (activeRun !== null && workflow.canPromoteToSteer) {
+  // A prompt that starts its own turn can't steer into the running one; it is sent next instead.
+  const canSteerSelection =
+    workflow.promoteSkipsCompaction || !selected.some((prompt) => prompt.startsOwnTurn === true);
+  if (activeRun !== null && workflow.canPromoteToSteer && canSteerSelection) {
     if (rest.length > 0) {
       yield* editQueuedRun({
         threadId: input.threadId,

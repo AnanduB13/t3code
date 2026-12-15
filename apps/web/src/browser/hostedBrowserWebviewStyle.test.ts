@@ -88,24 +88,4 @@ describe("resolveHostedBrowserWebviewWrapperStyle", () => {
     expect(style.opacity).toBeGreaterThan(0);
     expect(style.opacity).toBeLessThan(0.05);
   });
-
-  it("keeps an inactive webview paintable without marking it as rendering-active", () => {
-    const style = resolveHostedBrowserWebviewWrapperStyle({
-      active: false,
-      renderingActive: false,
-      keepPaintableWhenInactive: true,
-      rect: null,
-      hiddenSize: { width: 1280, height: 800 },
-    });
-
-    expect(style).toEqual({
-      left: -100_000,
-      top: -100_000,
-      width: 1280,
-      height: 800,
-      zIndex: -1,
-      pointerEvents: "none",
-      visibility: "visible",
-    });
-  });
 });

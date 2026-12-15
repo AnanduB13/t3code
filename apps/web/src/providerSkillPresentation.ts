@@ -1,7 +1,7 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 function titleCaseWords(value: string): string {
   return value
@@ -19,7 +19,7 @@ export function formatProviderSkillDisplayName(
 
 export function formatProviderSkillInstallSource(
   skill: Pick<ServerProviderSkill, "path" | "scope">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const normalizedPath = skill.path.replaceAll("\\", "/");
   if (normalizedPath.includes("/.codex/plugins/") || normalizedPath.includes("/.agents/plugins/")) {

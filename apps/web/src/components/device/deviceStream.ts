@@ -5,9 +5,7 @@
 import type { DeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
 import { withDeviceHubQuery } from "@t3tools/client-runtime/state/deviceHubAccess";
 import type { DevicePlatform } from "@t3tools/contracts";
-import { msg } from "gt-react";
-
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 
 export type DeviceStreamStatus = "connecting" | "streaming" | "error";
 
@@ -359,6 +357,7 @@ export function createDeviceStreamClient(
     const full: VideoDecoderConfig = { ...config, optimizeForLatency: true };
     const support = await VideoDecoder.isConfigSupported(full).catch(() => ({ supported: false }));
     if (stopped) return false;
+    const m = await getMessages();
     if (!support.supported) {
       setStatus("error", m(msg`This browser cannot decode ${{ codec: config.codec }}.`));
       return false;
@@ -603,9 +602,11 @@ export function createDeviceStreamClient(
     } else if (useWebCodecs) {
       connectAndroid();
     } else {
-      setStatus(
-        "error",
-        m(msg("This browser cannot decode the Android stream (WebCodecs unavailable).")),
+      void getMessages().then((m) =>
+        setStatus(
+          "error",
+          m(msg("This browser cannot decode the Android stream (WebCodecs unavailable).")),
+        ),
       );
     }
   };

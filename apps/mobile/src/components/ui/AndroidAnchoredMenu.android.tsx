@@ -163,32 +163,34 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     });
   };
 
+  // The open menu mounts inside the trigger so the native popup can be hosted on it;
+  // its overlay is projected out of the tree. Nothing but the trigger mounts while closed.
   return (
-    <>
-      <MenuTrigger
-        ref={anchorNode}
-        className={props.className}
-        style={props.style}
-        title={props.title}
-        accessibilityLabel={props.accessibilityLabel}
-        accessibilityHint={props.accessibilityHint}
-        accessibilityState={props.accessibilityState}
-        hitSlop={props.hitSlop}
-        onOpen={open}
-      >
-        {props.children}
-      </MenuTrigger>
-      {anchor && (
-        <OpenAnchoredMenu
-          anchor={anchor}
-          actions={typeof props.actions === "function" ? props.actions() : props.actions}
-          title={props.title}
-          onPressAction={props.onPressAction}
-          renderLeadingAction={props.renderLeadingAction}
-          close={() => setAnchor(null)}
-        />
-      )}
-    </>
+    <MenuTrigger
+      ref={anchorNode}
+      className={props.className}
+      style={props.style}
+      title={props.title}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityHint={props.accessibilityHint}
+      accessibilityState={props.accessibilityState}
+      hitSlop={props.hitSlop}
+      onOpen={open}
+      menu={
+        anchor && (
+          <OpenAnchoredMenu
+            anchor={anchor}
+            actions={typeof props.actions === "function" ? props.actions() : props.actions}
+            title={props.title}
+            onPressAction={props.onPressAction}
+            renderLeadingAction={props.renderLeadingAction}
+            close={() => setAnchor(null)}
+          />
+        )
+      }
+    >
+      {props.children}
+    </MenuTrigger>
   );
 }
 
@@ -196,6 +198,7 @@ function MenuTrigger({
   ref,
   children,
   onOpen,
+  menu,
   ...props
 }: Pick<
   AndroidAnchoredMenuProps,
@@ -210,11 +213,13 @@ function MenuTrigger({
 > & {
   readonly ref: Ref<ViewInstance>;
   readonly onOpen: () => void;
+  readonly menu: ReactNode;
 }) {
   if (typeof children === "function") {
     return (
       <View ref={ref} collapsable={false} className={props.className} style={props.style}>
         {children(onOpen)}
+        {menu}
       </View>
     );
   }
@@ -242,6 +247,7 @@ function MenuTrigger({
       >
         {stripTriggerAccessibility(children)}
       </View>
+      {menu}
     </Pressable>
   );
 }
@@ -338,63 +344,73 @@ function OpenAnchoredMenu(
   };
 
   return (
-    <OverlayPortal>
-      <View
-        ref={overlayRef}
-        collapsable={false}
-        className="absolute inset-0"
-        onLayout={measureOverlay}
-      >
-        <Pressable accessible={false} className="absolute inset-0" onPress={close} />
-        {local === null ? null : !anchor.keyboardWasVisible ? (
-          <MenuPopup
-            renderLeadingAction={props.renderLeadingAction}
-            // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
-            anchor={windowHinge ? { ...local, x: left, width: menuWidth } : local}
-            menuWidth={menuWidth}
-            actions={levelActions}
-            title={props.title}
-            parent={parent}
-            onPress={onPressItem}
-            onBack={() => setPath((current) => current.slice(0, -1))}
-            onClose={close}
-          />
-        ) : (
-          <View
-            // No entering animation: it freezes this frame before the Compose host reports its size.
-            className="absolute overflow-hidden bg-card-alt shadow-md"
-            style={{
-              left,
-              width: menuWidth,
-              borderRadius: 4 * scale,
-              ...verticalPlacement,
-            }}
-          >
-            {/* Compose DropdownMenu takes focus; in-window editor menus preserve the keyboard. */}
-
-            {/* The first item tap must act while the keyboard is open. */}
-            <ScrollView
-              contentContainerStyle={{ paddingVertical: 7 * scale }}
-              bounces={false}
-              keyboardShouldPersistTaps="always"
-              showsVerticalScrollIndicator={false}
+    <>
+      {/* The native popup is hosted on the trigger, so Compose re-places it whenever the trigger
+          moves, as a composer does when the keyboard rises or hides just after opening. */}
+      {local === null || anchor.keyboardWasVisible ? null : (
+        <MenuPopup
+          renderLeadingAction={props.renderLeadingAction}
+          // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
+          anchor={{
+            x: windowHinge ? left - local.x : 0,
+            y: 0,
+            width: windowHinge ? menuWidth : local.width,
+            height: local.height,
+          }}
+          menuWidth={menuWidth}
+          actions={levelActions}
+          title={props.title}
+          parent={parent}
+          onPress={onPressItem}
+          onBack={() => setPath((current) => current.slice(0, -1))}
+          onClose={close}
+        />
+      )}
+      <OverlayPortal>
+        <View
+          ref={overlayRef}
+          collapsable={false}
+          className="absolute inset-0"
+          onLayout={measureOverlay}
+        >
+          <Pressable accessible={false} className="absolute inset-0" onPress={close} />
+          {local === null || !anchor.keyboardWasVisible ? null : (
+            <View
+              // No entering animation: it freezes this frame before the Compose host reports its size.
+              className="absolute overflow-hidden bg-card-alt shadow-md"
+              style={{
+                left,
+                width: menuWidth,
+                borderRadius: 4 * scale,
+                ...verticalPlacement,
+              }}
             >
-              <MenuPopup
-                renderLeadingAction={props.renderLeadingAction}
-                inline
-                anchor={local}
-                menuWidth={menuWidth}
-                actions={levelActions}
-                title={props.title}
-                parent={parent}
-                onPress={onPressItem}
-                onBack={() => setPath((current) => current.slice(0, -1))}
-                onClose={close}
-              />
-            </ScrollView>
-          </View>
-        )}
-      </View>
-    </OverlayPortal>
+              {/* Compose DropdownMenu takes focus; in-window editor menus preserve the keyboard. */}
+
+              {/* The first item tap must act while the keyboard is open. */}
+              <ScrollView
+                contentContainerStyle={{ paddingVertical: 7 * scale }}
+                bounces={false}
+                keyboardShouldPersistTaps="always"
+                showsVerticalScrollIndicator={false}
+              >
+                <MenuPopup
+                  renderLeadingAction={props.renderLeadingAction}
+                  inline
+                  anchor={local}
+                  menuWidth={menuWidth}
+                  actions={levelActions}
+                  title={props.title}
+                  parent={parent}
+                  onPress={onPressItem}
+                  onBack={() => setPath((current) => current.slice(0, -1))}
+                  onClose={close}
+                />
+              </ScrollView>
+            </View>
+          )}
+        </View>
+      </OverlayPortal>
+    </>
   );
 }

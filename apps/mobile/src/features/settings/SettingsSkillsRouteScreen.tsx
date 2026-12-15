@@ -11,14 +11,13 @@ import {
   type ServerProviderSkill,
 } from "@t3tools/contracts";
 import { normalizeSkillName } from "@t3tools/shared/skillName";
-import { msg, T, useGT, Var } from "gt-react-native";
+import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
-import { m } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";
@@ -64,6 +63,7 @@ function Pill(props: {
 
 export function SettingsSkillsRouteScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { environments } = useEnvironments();
@@ -146,7 +146,7 @@ export function SettingsSkillsRouteScreen() {
     return () => {
       active = false;
     };
-  }, [environmentId, readSkill, selectedProvider, selectedSkill]);
+  }, [environmentId, m, readSkill, selectedProvider, selectedSkill]);
 
   const save = async () => {
     if (!environmentId || !selectedProvider || !selectedSkill || !editable) return;

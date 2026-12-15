@@ -12,10 +12,9 @@ import {
 } from "@t3tools/contracts";
 import { normalizeSkillName } from "@t3tools/shared/skillName";
 import { BoxIcon, FileTextIcon, PlusIcon, RefreshCwIcon, SaveIcon } from "lucide-react";
-import { msg, T, useGT, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import {
   useEnvironments,
@@ -248,6 +247,7 @@ function EnvironmentSkills(props: {
   readonly environmentLabel: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(props.environmentId)) ??
     EMPTY_SERVER_PROVIDERS;
@@ -335,7 +335,7 @@ function EnvironmentSkills(props: {
     return () => {
       active = false;
     };
-  }, [props.environmentId, readSkill, selectedProvider, selectedSkill]);
+  }, [m, props.environmentId, readSkill, selectedProvider, selectedSkill]);
 
   const refresh = async () => {
     setIsRefreshing(true);

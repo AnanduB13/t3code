@@ -1,6 +1,12 @@
-// @effect-diagnostics globalTimers:off - Shelf placement timers run in web and native clients, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
-import { activeThreadAnchorTimestampMs, toSortableTimestamp } from "./threadSort.ts";
+import {
+  activeOrderKeyAt,
+  activeThreadAnchorTimestampMs,
+  sortActiveThreadsByOrderKey,
+  type ActiveOrder,
+  toSortableTimestamp,
+} from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 
 type WorkingThreadInput = Pick<
@@ -55,17 +61,63 @@ type InboxThreadInput = Pick<
   EnvironmentThreadShell,
   "id" | "environmentId" | "createdAt" | "unsettledAt" | "latestRun"
 > &
-  Partial<Pick<EnvironmentThreadShell, "latestUserAuthoredMessageAt" | "latestUserMessageAt">>;
+  Partial<
+    Pick<
+      EnvironmentThreadShell,
+      | "latestUserAuthoredMessageAt"
+      | "latestUserMessageAt"
+      | "activeOrderKey"
+      | "activeOrderAt"
+      | "archivedAt"
+      | "group"
+    >
+  >;
+
+const ORDER_CLOCK_SKEW_MS = 60_000;
+
+// Shells are immutable, so an unchanged row keeps its key while others stream updates.
+const inboxKeys = new WeakMap<InboxThreadInput, string>();
+
+/**
+ * A thread comes back to the top when it is created or the user writes in it. A run that ends,
+ * a reopen or an automated send keeps its place, so the list holds still while agents work.
+ */
+function inboxThreadSortKey(thread: InboxThreadInput): string {
+  const cached = inboxKeys.get(thread);
+  if (cached !== undefined) return cached;
+  const returnedAt = activeThreadAnchorTimestampMs(thread);
+  const key = arrangedInboxKey(thread, returnedAt) ?? activeOrderKeyAt(returnedAt);
+  inboxKeys.set(thread, key);
+  return key;
+}
+
+function arrangedInboxKey(thread: InboxThreadInput, returnedAt: number): string | null {
+  const orderedAt = toSortableTimestamp(thread.activeOrderAt ?? undefined);
+  // No stamp: saved before Working allowed moves, or by a server too old to stamp. Sort by return.
+  if (thread.activeOrderKey == null || orderedAt === null || returnedAt > orderedAt) return null;
+  // A midpoint above the first row can sort years into the future. A later return must beat it.
+  // The margin keeps a drop above a fresh return in place when the two servers' clocks differ.
+  const top = activeOrderKeyAt(orderedAt + ORDER_CLOCK_SKEW_MS);
+  return thread.activeOrderKey < top ? top : thread.activeOrderKey;
+}
+
+/**
+ * Active order with the Working section on: a drag holds until the user writes in the thread
+ * again. Callers may pass the returns they track; they do not move a thread.
+ */
+export function inboxActiveOrder<T extends InboxThreadInput>(
+  _observedReturnAt?: (thread: T) => number | undefined,
+): ActiveOrder<T> {
+  return { key: inboxThreadSortKey, arrangedKey: arrangedInboxKey };
+}
 
 /** Keep inbox placement stable until the user writes another message. */
 export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   threads: readonly T[],
   _observedReturnAt?: (thread: T) => number | undefined,
+  context?: readonly T[],
 ): T[] {
-  const timestamps = new Map(
-    threads.map((thread) => [thread, activeThreadAnchorTimestampMs(thread)]),
-  );
-  return sortNewestFirst(threads, timestamps);
+  return sortActiveThreadsByOrderKey(threads, inboxActiveOrder<T>(), context);
 }
 
 type WorkingSortInput = Pick<
@@ -114,7 +166,6 @@ type TrackedInboxThread = WorkingThreadInput &
       | "settledAt"
       | "snoozedAt"
       | "snoozedUntil"
-      | "activeOrderKey"
       | "pendingGuestMessageCount"
     >
   >;
@@ -146,9 +197,10 @@ export function createInboxReturnTracker() {
     string,
     {
       working: boolean;
-      deadline: number | null;
+      pending: { deadline: number; completedAt: number | null } | null;
       placement: string | null;
       endedAt: number | null;
+      orderedAt: string | null;
     }
   >();
   const returns = new Map<string, number>();
@@ -156,7 +208,7 @@ export function createInboxReturnTracker() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let version = 0;
   const now = () => {
-    // @effect-diagnostics-next-line globalDate:off - The grace deadline is wall-clock time shared by web and native clients.
+    // oxlint-disable-next-line effecttsgo/global-date -- The grace deadline is wall-clock time shared by web and native clients.
     return Date.now();
   };
   const schedule = () => {
@@ -164,17 +216,17 @@ export function createInboxReturnTracker() {
     timer = undefined;
     let next = Infinity;
     for (const state of states.values()) {
-      if (state.deadline !== null) next = Math.min(next, state.deadline);
+      if (state.pending !== null) next = Math.min(next, state.pending.deadline);
     }
     if (next === Infinity) return;
     timer = setTimeout(
       () => {
         const at = now();
         for (const [key, state] of states) {
-          if (state.deadline !== null && state.deadline <= at) {
+          if (state.pending !== null && state.pending.deadline <= at) {
             state.working = false;
-            state.deadline = null;
-            returns.set(key, at);
+            returns.set(key, state.pending.completedAt ?? at);
+            state.pending = null;
           }
         }
         schedule();
@@ -205,7 +257,7 @@ export function createInboxReturnTracker() {
       }
       const present = new Set<string>();
       const at = now();
-      // @effect-diagnostics-next-line globalDate:off - Snooze checks compare wall-clock ISO times.
+      // oxlint-disable-next-line effecttsgo/global-date -- Snooze checks compare wall-clock ISO times.
       const observedAt = new Date(at).toISOString();
       for (const thread of threads) {
         const key = keyOf(thread);
@@ -245,13 +297,26 @@ export function createInboxReturnTracker() {
         // A run end already seen while the thread kept working (background subagents) is not stale.
         const endedLongAgo =
           endedAt !== null && endedAt <= at - STALE_EXIT_MS && previous?.endedAt !== endedAt;
-        const deadline =
+        // Use the same completion time before and after reload. The grace delays display only.
+        // Background work can return without a new completion, so keep its observed return time.
+        const completedAt =
+          endedAt !== previous?.endedAt ? endedAt : (previous.pending?.completedAt ?? null);
+        const pending =
           !actual && previous?.working && !actionable && !moved && !excluded && !endedLongAgo
-            ? (previous.deadline ?? at + WORKING_EXIT_GRACE_MS)
+            ? { deadline: previous.pending?.deadline ?? at + WORKING_EXIT_GRACE_MS, completedAt }
             : null;
-        const working = actual || (deadline !== null && deadline > at);
-        if (previous?.working && !working) returns.set(key, at);
-        states.set(key, { working, deadline: working ? deadline : null, placement, endedAt });
+        const working = actual || (pending !== null && pending.deadline > at);
+        if (previous?.working && !working) returns.set(key, completedAt ?? at);
+        // A move seen after the return replaces it, whatever the client and server clocks say.
+        const orderedAt = thread.activeOrderAt ?? null;
+        if (previous !== undefined && previous.orderedAt !== orderedAt) returns.delete(key);
+        states.set(key, {
+          working,
+          pending: working ? pending : null,
+          placement,
+          endedAt,
+          orderedAt,
+        });
       }
       for (const key of states.keys()) {
         if (!present.has(key)) {

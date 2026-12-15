@@ -1,6 +1,6 @@
 import { useUser } from "@clerk/react";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { msg, mSource, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   BarChart3Icon,
   FlameIcon,
@@ -12,7 +12,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { useThreadShells } from "../../state/entities";
 import { cn } from "../../lib/utils";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { SettingsPageContainer } from "./settingsLayout";
 import { deriveUsageStats } from "./usageStats";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
@@ -26,7 +26,7 @@ const EMPTY_USAGE_ATOM = Atom.make(
   }),
 ).pipe(Atom.withLabel("provider-usage:empty"));
 
-function formatReset(value: string | null | undefined, resolve: MessageResolver = m) {
+function formatReset(value: string | null | undefined, resolve: MessageResolver = mSource) {
   if (!value) return resolve(msg("Reset time unavailable"));
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return resolve(msg("Reset time unavailable"));

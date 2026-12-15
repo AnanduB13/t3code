@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import {
   parseAttachmentFileExtension,
+  removeAttachmentFiles,
   resolveAttachmentPathById,
   resolvePdfTextPath,
 } from "../attachmentStore.ts";
@@ -125,8 +126,7 @@ export const layer = Layer.effect(
                 : null);
             return path === null
               ? Effect.void
-              : fileSystem.remove(path, { force: true }).pipe(
-                  Effect.andThen(fileSystem.remove(`${path}.txt`, { force: true })),
+              : removeAttachmentFiles(fileSystem, path).pipe(
                   Effect.andThen(() => {
                     const legacyPdfTextPath = resolvePdfTextPath({
                       attachmentsDir: config.attachmentsDir,

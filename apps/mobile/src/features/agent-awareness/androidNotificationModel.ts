@@ -52,6 +52,15 @@ export function shouldAlertAndroidChat(
   );
 }
 
+/** Approvals, questions and failures: the alerts the "Only when a thread needs you" setting keeps. */
+export function chatNeedsUser(chat: AndroidChatNotification): boolean {
+  return (
+    chat.phase === "waiting_for_approval" ||
+    chat.phase === "waiting_for_input" ||
+    chat.phase === "failed"
+  );
+}
+
 /** Preserve running state across disconnects without treating cached snapshots as new events. */
 export function reconcileAndroidChatNotifications(
   previous: ReadonlyMap<string, AndroidChatNotification>,

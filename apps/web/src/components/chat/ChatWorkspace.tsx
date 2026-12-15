@@ -24,8 +24,10 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { resolveThreadDetailRef, useThreadProjection, useThreadShell } from "../../state/entities";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useThreadPopout } from "../../threadPopoutStore";
 import ChatView from "../ChatView";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
+import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { SidebarInset } from "../ui/sidebar";
 
 const MIN_COLUMN_SIZE_PX = 160;
@@ -215,12 +217,24 @@ const ChatWorkspacePane = memo(function ChatWorkspacePane(props: {
   const hasDraft = useComposerDraftStore(
     (store) => store.getDraftSessionByRef(props.threadRef) !== null,
   );
+  // One view per thread: its own window has the chat, so this pane offers the way back.
+  const poppedOut = useThreadPopout(props.threadRef) !== undefined;
   // Reserved draft IDs must not be fetched before the shell confirms creation.
-  const detailRef = resolveThreadDetailRef(props.threadRef, {
-    shellExists: shell !== null,
-    waitForShell: props.routePane?.routeKind === "draft" || hasDraft,
-  });
+  const detailRef = poppedOut
+    ? null
+    : resolveThreadDetailRef(props.threadRef, {
+        shellExists: shell !== null,
+        waitForShell: props.routePane?.routeKind === "draft" || hasDraft,
+      });
   const projection = useThreadProjection(detailRef);
+
+  if (poppedOut) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 bg-background">
+        <PoppedOutThreadState threadRef={props.threadRef} />
+      </div>
+    );
+  }
 
   if (!shell && !projection && props.routePane?.routeKind !== "draft") {
     return (

@@ -4,9 +4,9 @@ import {
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { isLatestTurnCompleted } from "@t3tools/client-runtime/state/thread-settled";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 import { isThreadCompletionUnread } from "./ThreadCompletionNotifications.logic";
 
@@ -82,7 +82,7 @@ export function resolveThreadActivityStatus(
 
 export function threadActivityStatusLabel(
   status: ActivityCenterRunningThread["status"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (status) {
     case "Working":

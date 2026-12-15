@@ -213,8 +213,18 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     sourceControlClients.get(gitStatus.data?.sourceControlProvider?.kind).changeRequest,
   );
 
+  const branchPullRequestUrl = gitStatus.data?.pr?.state === "open" ? gitStatus.data.pr.url : null;
+  // Linked PRs are listed above, so the branch PR's review row steps aside once it is linked.
+  const showsPullRequestReview =
+    isRepo &&
+    (branchPullRequestUrl === null ||
+      repository !== undefined ||
+      !linkedPrLines.some((line) =>
+        sourceControlClients.isSameChangeRequest(line.link.url, branchPullRequestUrl),
+      ));
+
   const openExistingPr = async () => {
-    const prUrl = gitStatus.data?.pr?.state === "open" ? gitStatus.data.pr.url : null;
+    const prUrl = branchPullRequestUrl;
     if (!prUrl) {
       Dialog.alert(
         gt`${select(
@@ -323,7 +333,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       return undefined;
     }
     if (item.dialogAction === "commit" && status.hasWorkingTreeChanges) {
-      const fileCount = status.workingTree?.files.length ?? 0;
+      const fileCount = status.workingTree?.fileCount ?? status.workingTree?.files.length ?? 0;
       return gt`${plural(
         { count: fileCount },
         {
@@ -420,7 +430,31 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         <RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />
       }
     >
-      {sheetMenuItems.length > 0 || behindCount > 0 || isRepo ? (
+      {repository === undefined && linkedPrLines.length > 0 ? (
+        <ListSection
+          title={gt`${select(
+            { term: changeRequestTermKind(linkedPrActions.terminology) },
+            {
+              mr: "Linked merge requests",
+              cr: "Linked change requests",
+              other: "Linked pull requests",
+            },
+          )}`}
+        >
+          {linkedPrLines.map((line, index) => (
+            <LinkedPullRequestRow
+              key={linkedPullRequestKey(line)}
+              line={line}
+              separator={index < linkedPrLines.length - 1}
+              surfaceClassName="text-grouped-card"
+              openPullRequest={openPullRequest}
+              actions={linkedPrActions}
+            />
+          ))}
+        </ListSection>
+      ) : null}
+
+      {sheetMenuItems.length > 0 || behindCount > 0 || showsPullRequestReview ? (
         <ListSection>
           {sheetMenuItems.map(({ item, disabledReason }) => (
             <ListRow
@@ -432,7 +466,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               onPress={() => void onPressMenuItem(item)}
             />
           ))}
-          {isRepo ? (
+          {showsPullRequestReview ? (
             <>
               {Platform.OS !== "android" && sheetMenuItems.length > 0 ? (
                 <View className="ml-12 h-px bg-border" />
@@ -557,30 +591,6 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               }}
             />
           ) : null}
-        </ListSection>
-      ) : null}
-
-      {repository === undefined && linkedPrLines.length > 0 ? (
-        <ListSection
-          title={gt`${select(
-            { term: changeRequestTermKind(linkedPrActions.terminology) },
-            {
-              mr: "Linked merge requests",
-              cr: "Linked change requests",
-              other: "Linked pull requests",
-            },
-          )}`}
-        >
-          {linkedPrLines.map((line, index) => (
-            <LinkedPullRequestRow
-              key={linkedPullRequestKey(line)}
-              line={line}
-              separator={index < linkedPrLines.length - 1}
-              surfaceClassName="text-grouped-card"
-              openPullRequest={openPullRequest}
-              actions={linkedPrActions}
-            />
-          ))}
         </ListSection>
       ) : null}
 

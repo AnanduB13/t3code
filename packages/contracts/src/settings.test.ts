@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { DEFAULT_READ_ALOUD_SETTINGS } from "./readAloud.ts";
 import { type CommandId, ProjectId } from "./baseSchemas.ts";
 import {
   ProviderDriverKind,
@@ -9,7 +10,7 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
-  ClientSettingsPatch,
+  type ClientSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
@@ -22,7 +23,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -190,7 +190,7 @@ describe("ClientSettings cite selected text", () => {
   });
 
   it.each([false, true])("persists the preference when set to %s", (enabled) => {
-    const patch = decodeClientSettingsPatch({ citeSelectedText: enabled });
+    const patch: ClientSettingsPatch = { citeSelectedText: enabled };
     const settings = decodeClientSettings({ ...decodeClientSettings({}), ...patch });
     expect(decodeClientSettings(encodeClientSettings(settings)).citeSelectedText).toBe(enabled);
   });
@@ -201,27 +201,20 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettings({}).macTaskActivityDisplayId).toBeNull();
     const saved = decodeClientSettings({ macTaskActivityDisplayId: 42 });
     expect(decodeClientSettings(encodeClientSettings(saved)).macTaskActivityDisplayId).toBe(42);
-    const reset = decodeClientSettingsPatch({ macTaskActivityDisplayId: null });
+    const reset: ClientSettingsPatch = { macTaskActivityDisplayId: null };
     expect(decodeClientSettings({ ...saved, ...reset }).macTaskActivityDisplayId).toBeNull();
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("macTaskActivityDisplayId");
   });
 
   it("enables macOS task activity by default and preserves an explicit opt-out", () => {
     expect(decodeClientSettings({}).macTaskActivityEnabled).toBe(true);
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("macTaskActivityEnabled");
     const settings = decodeClientSettings({ macTaskActivityEnabled: false });
     expect(decodeClientSettings(encodeClientSettings(settings)).macTaskActivityEnabled).toBe(false);
-    expect(
-      decodeClientSettingsPatch({ macTaskActivityEnabled: false }).macTaskActivityEnabled,
-    ).toBe(false);
   });
 
   it("defaults to system alerts without overriding an explicit opt-out", () => {
     expect(decodeClientSettings({}).notificationMode).toBe("notifications-and-sound");
     expect(decodeClientSettings({ notificationMode: "off" }).notificationMode).toBe("off");
     expect(decodeClientSettings({}).inAppNotificationsEnabled).toBe(true);
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("inAppNotificationsEnabled");
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
   });
 });
 
@@ -229,9 +222,6 @@ describe("ClientSettings sidebar", () => {
   it("defaults to the current sidebar and preserves an explicit legacy sidebar opt-in", () => {
     expect(decodeClientSettings({}).legacySidebarEnabled).toBe(false);
     expect(decodeClientSettings({ legacySidebarEnabled: true }).legacySidebarEnabled).toBe(true);
-    expect(decodeClientSettingsPatch({ legacySidebarEnabled: true }).legacySidebarEnabled).toBe(
-      true,
-    );
   });
 });
 
@@ -240,11 +230,8 @@ describe("ClientSettings follow-up behavior", () => {
     expect(decodeClientSettings({}).followUpBehavior).toBe("queue");
     for (const followUpBehavior of ["queue", "steer"]) {
       expect(decodeClientSettings({ followUpBehavior }).followUpBehavior).toBe(followUpBehavior);
-      expect(decodeClientSettingsPatch({ followUpBehavior }).followUpBehavior).toBe(
-        followUpBehavior,
-      );
     }
-    expect(() => decodeClientSettingsPatch({ followUpBehavior: "invalid" })).toThrow();
+    expect(() => decodeClientSettings({ followUpBehavior: "invalid" })).toThrow();
   });
 });
 
@@ -392,3 +379,25 @@ describe("server model preferences", () => {
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });
 });
+
+it.each(["chatgpt", "openai"])(
+  "disables retired %s read aloud without resetting other preferences",
+  (provider) => {
+    const settings = decodeClientSettings({
+      speechCorrectionWord: "correct",
+      readAloud: {
+        ...DEFAULT_READ_ALOUD_SETTINGS,
+        provider,
+        speed: 1.25,
+        backgroundPlayback: false,
+      },
+    });
+    expect(settings.readAloud).toEqual({
+      ...DEFAULT_READ_ALOUD_SETTINGS,
+      provider: "off",
+      speed: 1.25,
+      backgroundPlayback: false,
+    });
+    expect(settings.speechCorrectionWord).toBe("correct");
+  },
+);

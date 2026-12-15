@@ -22,6 +22,8 @@ describe("AppRoot", () => {
       (registry as ReactElement<{ readonly children: ReactNode }>).props.children,
     );
     expect(children.map((child) => isValidElement(child) && child.type)).toEqual([
+      // AppNotifications is private to AppRoot.
+      expect.any(Function),
       RouterProvider,
       AgentPreviewTurnCleanup,
       ComputerUseHosts,

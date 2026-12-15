@@ -9,12 +9,11 @@ import type {
   ServerProviderSkill,
 } from "@t3tools/contracts";
 import { normalizeSkillName } from "@t3tools/shared/skillName";
-import { msg, T, useGT, Var } from "gt-react-native";
+import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { m } from "../../i18n/messages";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -28,6 +27,7 @@ export function SkillsSheet(props: {
   readonly onUseSkill: (skill: ServerProviderSkill) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const createSkill = useAtomCommand(projectEnvironment.createSkill, { reportFailure: false });
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");

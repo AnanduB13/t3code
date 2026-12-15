@@ -1,3 +1,4 @@
+/** Sent only to sessions holding the `preview` capability; see orchestrationInstructions.ts. */
 export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code collaborative browser
@@ -15,10 +16,3 @@ Do not switch to global browser skills, Chrome, Node REPL browser automation, st
 - the user asks for another browser, or invokes a skill or documented repository workflow that names one; follow that workflow and report any prerequisite it is missing;
 - preview calls on an open tab have failed twice on the same step (timeouts, \`chrome-error://\` pages, a different client answering). Quote the raw error and switch without asking the user which browser to use.
 `;
-
-/**
- * Omit this block without preview tools so agents can use other available
- * browser automation instead of being directed to tools they do not have.
- */
-export const browserToolInstructions = (browserToolsAvailable: boolean): string =>
-  browserToolsAvailable ? T3_CODE_BROWSER_TOOL_INSTRUCTIONS : "";
