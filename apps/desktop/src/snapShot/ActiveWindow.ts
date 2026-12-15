@@ -100,11 +100,28 @@ function run() {
   });
 }`;
 
-function runMacLookup(): Promise<string> {
+export async function macWindowOwner(windowId: number) {
+  if (!Number.isSafeInteger(windowId) || windowId <= 0) throw new Error("Invalid Mac window.");
+  const pid = Number(
+    await runMacLookup(`
+ObjC.import("CoreGraphics");
+function run() {
+  const list = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionIncludingWindow, ${windowId});
+  $.CFMakeCollectable(list);
+  if ($.CFArrayGetCount(list) !== 1) return "";
+  const window = ObjC.castRefToObject($.CFArrayGetValueAtIndex(list, 0));
+  return String(window.objectForKey("kCGWindowOwnerPID").js);
+}`),
+  );
+  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("Mac window is no longer available.");
+  return pid;
+}
+
+function runMacLookup(script = MAC_LOOKUP_SCRIPT): Promise<string> {
   return new Promise((resolve, reject) => {
     NodeChildProcess.execFile(
       "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", MAC_LOOKUP_SCRIPT],
+      ["-l", "JavaScript", "-e", script],
       { timeout: MAC_LOOKUP_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
       (error, stdout) => {
         if (error) reject(error);

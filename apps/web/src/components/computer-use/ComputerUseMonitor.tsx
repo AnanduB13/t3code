@@ -100,7 +100,14 @@ export function ComputerUseMonitor({
       {!collapsed && (
         <div className="p-2">
           <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-black/90">
-            {screenshot ? (
+            {state.operation === "backgroundAct" ? (
+              <div className="flex max-w-full flex-col items-center gap-2 px-3 text-xs text-white/70">
+                <T>Background controls</T>
+                {state.backgroundTarget && (
+                  <span className="max-w-full truncate text-white">{state.backgroundTarget}</span>
+                )}
+              </div>
+            ) : screenshot ? (
               <img
                 src={`data:${screenshot.mimeType};base64,${screenshot.data}`}
                 alt={gt`Latest Computer Use screenshot of ${{ app: state.observation?.app ?? gt`application` }}`}
@@ -125,9 +132,15 @@ export function ComputerUseMonitor({
             )}
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 px-1 text-3xs text-muted-foreground">
-            <span className="truncate">{state.observation?.app ?? gt`No window captured yet`}</span>
+            <span className="truncate">
+              {state.app ?? state.observation?.app ?? gt`No window captured yet`}
+            </span>
             <span className="shrink-0">
-              {state.sessionIsolation === "isolated" ? gt`Isolated session` : gt`Shared session`}
+              {state.operation === "backgroundAct"
+                ? gt`Virtual pointer`
+                : state.sessionIsolation === "isolated"
+                  ? gt`Isolated session`
+                  : gt`Shared session`}
               {screenshot ? ` · ${screenshot.width}×${screenshot.height}` : ""}
             </span>
           </div>

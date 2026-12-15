@@ -177,6 +177,70 @@ describe("CodexAdapter assistant message streaming", () => {
 });
 
 describe("CodexAdapter runtime policy", () => {
+  it.effect("uses low effort only on marked, supported Astra Computer Use turns", () =>
+    Effect.gen(function* () {
+      for (const [text, enabled, mode, low, expected] of [
+        [
+          "[@T3 Computer Use](plugin://t3-computer-use@personal) click",
+          true,
+          "default",
+          true,
+          "low",
+        ],
+        ["write tests", true, "default", true, "high"],
+        [
+          "[@T3 Computer Use](plugin://t3-computer-use@personal) click",
+          false,
+          "default",
+          true,
+          "high",
+        ],
+        ["[@T3 Computer Use](plugin://t3-computer-use@personal) click", true, "plan", true, "high"],
+        [
+          "[@T3 Computer Use](plugin://t3-computer-use@personal) click",
+          true,
+          "default",
+          false,
+          "high",
+        ],
+      ] as const) {
+        const model = "gpt-6.3-astra";
+        const params = yield* CodexAdapter.buildCodexTurnStartParams({
+          nativeThreadId: "computer-test",
+          codexInput: [{ type: "text", text }],
+          runtimePolicy: { runtimeMode: "full-access", interactionMode: mode, cwd: null },
+          computerUseToolsAvailable: enabled,
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("codex"),
+            model,
+            options: [{ id: "reasoningEffort", value: "high" }],
+          },
+          models: [
+            {
+              slug: model,
+              name: model,
+              isCustom: false,
+              capabilities: {
+                optionDescriptors: [
+                  {
+                    id: "reasoningEffort",
+                    type: "select",
+                    label: "Reasoning",
+                    currentValue: "high",
+                    options: (low ? ["low", "high"] : ["high"]).map((id) => ({ id, label: id })),
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        assert.equal(params.effort, expected);
+        assert.equal(params.collaborationMode?.settings.reasoning_effort, expected);
+        assert.equal(params.model, model);
+      }
+    }),
+  );
+
   it.effect.each([false, true])(
     "selects native collaboration modes without prompt overrides with hasT3Mcp=%s",
     (hasT3Mcp) =>

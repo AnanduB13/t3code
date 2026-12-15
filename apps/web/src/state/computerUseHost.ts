@@ -7,6 +7,9 @@ const COMPUTER_USE_HOST_ENABLED_STORAGE_KEY = "t3code:computer-use-host-enabled"
 const COMPUTER_USE_ALLOWED_ENVIRONMENTS_STORAGE_KEY = "t3code:computer-use-allowed-environments";
 const AllowedEnvironmentIds = Schema.NullOr(Schema.Array(EnvironmentId));
 
+export const useComputerUseForegroundAllowed = () =>
+  useLocalStorage("t3code:computer-use-foreground-allowed", false, Schema.Boolean);
+
 export const useComputerUseHostEnabled = () =>
   useLocalStorage(COMPUTER_USE_HOST_ENABLED_STORAGE_KEY, false, Schema.Boolean);
 

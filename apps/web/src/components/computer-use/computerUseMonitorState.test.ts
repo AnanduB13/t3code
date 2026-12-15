@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { ComputerUseAppState } from "@t3tools/contracts";
 
-import { isComputerUseAppState, pointerForAction } from "./computerUseMonitorState";
+import {
+  isComputerUseAppState,
+  permittedDevice,
+  pointerForAction,
+} from "./computerUseMonitorState";
 
 const observation: ComputerUseAppState = {
   app: "Settings",
@@ -36,6 +40,27 @@ const observation: ComputerUseAppState = {
 };
 
 describe("Computer Use monitor telemetry", () => {
+  it("limits shared Macs by default and restores full operations only during opt-in", () => {
+    const device = {
+      deviceId: "desktop",
+      label: "Mac",
+      platform: "macos",
+      architecture: "arm64",
+      kind: "prompting-device",
+      sessionIsolation: "shared",
+      available: true,
+      supportedOperations: ["listApps", "backgroundAct", "act", "click", "getAppState", "openApp"],
+    } as const;
+    expect(permittedDevice(device, false).supportedOperations).toEqual([
+      "listApps",
+      "backgroundAct",
+    ]);
+    expect(permittedDevice(device, true)).toBe(device);
+    expect(permittedDevice(device, false).supportedOperations).not.toContain("click");
+    expect(
+      permittedDevice({ ...device, sessionIsolation: "isolated" }, false).supportedOperations,
+    ).toEqual(device.supportedOperations);
+  });
   it("recognizes native application observations", () => {
     expect(isComputerUseAppState(observation)).toBe(true);
     expect(isComputerUseAppState({ screenshot: {} })).toBe(false);

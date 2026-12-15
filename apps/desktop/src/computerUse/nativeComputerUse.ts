@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Electron computer use drives native capture and input with Node timers and hashes.
+import { ComputerUseActInput } from "@t3tools/contracts";
 import type {
-  ComputerUseActInput,
   ComputerUseActResult,
   ComputerUseActStep,
   ComputerUseActionResult,
@@ -41,7 +41,9 @@ import {
 } from "./computerUseTargeting.ts";
 import { createSerializedAbortableExecutor } from "@t3tools/shared/serializedAbortableExecutor";
 
-import { activeWindow, type ActiveWindow } from "../snapShot/ActiveWindow.ts";
+import * as Schema from "effect/Schema";
+import { validateBackgroundInput, type BackgroundRequest } from "./backgroundActions.ts";
+import { activeWindow, macWindowOwner, type ActiveWindow } from "../snapShot/ActiveWindow.ts";
 import { startSnapShotAccessibilityProcess } from "../snapShot/SnapShotAccessibilityProcess.ts";
 
 interface ComputerUseRuntime {
@@ -126,7 +128,7 @@ export const describeComputerUseDevice = (runtime = readRuntime()): ComputerUseD
     "pressKey",
     "scroll",
     "typeText",
-    ...(runtime.platform === "darwin" ? (["openApp"] as const) : []),
+    ...(runtime.platform === "darwin" ? (["openApp", "backgroundAct"] as const) : []),
     "act",
   ],
 });
@@ -760,6 +762,55 @@ const prepareNut = async () => {
   return nut;
 };
 
+const decodeBackgroundInput = Schema.decodeUnknownSync(ComputerUseActInput);
+
+const executeBackground = async (raw: unknown, signal: AbortSignal) => {
+  const input = decodeBackgroundInput(raw);
+  validateBackgroundInput(input);
+  const target = await resolveWindow(input);
+  const pid = await macWindowOwner(Number(target.nativeKey.match(/^handle:(\d+)$/)?.[1]));
+  requireNotAborted(signal);
+  const request: BackgroundRequest = { pid, title: target.title, bounds: target.bounds, input };
+  return new Promise<ComputerUseActResult>((resolve, reject) => {
+    const worker = NodeChildProcess.fork(
+      NodePath.join(__dirname, "computerUse", "BackgroundWorker.cjs"),
+      [],
+      {
+        execPath: process.execPath,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        execArgv: [],
+        stdio: ["ignore", "ignore", "inherit", "ipc"],
+      },
+    );
+    let settled = false;
+    const finish = (error?: Error, result?: ComputerUseActResult) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", abort);
+      clearTimeout(timeout);
+      worker.kill();
+      if (result) resolve(result);
+      else
+        reject(error ?? new Error("Background worker exited. Verify the window before retrying."));
+    };
+    const abort = () => finish(abortError());
+    // oxlint-disable-next-line effecttsgo/global-timers -- Reap this child even if its native event loop hangs.
+    const timeout = setTimeout(
+      () => finish(new Error("Background worker timed out. Verify the window before retrying.")),
+      180_000,
+    );
+    signal.addEventListener("abort", abort, { once: true });
+    worker.once("error", finish);
+    worker.once("exit", () => finish());
+    worker.once("message", (message: { result?: ComputerUseActResult; error?: string }) =>
+      finish(message.error ? new Error(message.error) : undefined, message.result),
+    );
+    worker.send(request, (error) => {
+      if (error) finish(error);
+    });
+  });
+};
+
 async function executeComputerUseNow(
   operation: ComputerUseOperation,
   rawInput: unknown,
@@ -778,6 +829,10 @@ async function executeComputerUseNow(
     const result = await listApps();
     requireNotAborted(signal);
     return result;
+  }
+  if (operation === "backgroundAct") {
+    if (runtime.platform !== "darwin") throw new Error("Native background controls require macOS.");
+    return executeBackground(rawInput, signal);
   }
   if (operation === "getAppState") return await getAppState(input, signal);
   if (operation === "openApp") {
@@ -1062,7 +1117,8 @@ const executor = createSerializedAbortableExecutor(
       input.operation === "listApps" ||
       input.operation === "getAppState" ||
       input.operation === "openApp" ||
-      input.operation === "act"
+      input.operation === "act" ||
+      input.operation === "backgroundAct"
     ) {
       return result;
     }

@@ -49,8 +49,7 @@ Computer Use is available only through T3 Code Desktop. To make a device availab
 
 Once a device is enabled, you can ask for Computer Use from any client connected to that
 environment, including the mobile app: the agent runs on the server and acts through the Desktop
-host. On macOS the agent can also launch an application by name and open a link in it, such as a
-page in a specific browser. The host must be awake, logged in, and unlocked with the Desktop app
+host. The host must be awake, logged in, and unlocked with the Desktop app
 open; it cannot act on a sleeping or locked computer. To keep a Mac reachable, add T3 Code to
 **System Settings → General → Login Items** and allow it to stay awake while plugged in.
 
@@ -60,24 +59,28 @@ until you allow them explicitly. Removing an environment or using **Stop** cance
 interruptible in-progress work. An input event already handed to the operating system may still
 finish before the host disconnects.
 
-The Computer Use monitor shows the latest captured application window and the current action. T3
-Code prefers an isolated native window capture, so another application's overlapping window is not
-normally included. Some systems require a display-crop fallback; the agent reports when capture or
-native input is unavailable.
+### Working while an agent runs
 
-The agent finishes most requests in a single step: "open Safari, search for flights to Goa, and
-press Enter" runs as one sequence on the computer instead of a separate round trip for every click.
-It finds buttons and fields by their visible text and reads the result back as text, so it only
-captures a screenshot when it needs to see the screen. Speed depends mostly on the model you pick
-for the thread; a fast model with low reasoning effort responds quickest.
+For a website, try “In the background, open TradingView and search for AAPL.” The agent can
+open a separate T3 browser tab and run several steps together. You can keep working on one
+screen. The tab uses a T3 browser profile, so it may need its own sign-in.
 
-Move the mouse at any time to take over. The agent stops before its next step and leaves the rest
-to you. **Stop** in the Computer Use monitor also cancels the current work, and long typing can be
-stopped between characters.
+On a shared Mac, leave **Allow foreground control** off to keep your mouse and keyboard.
+Name an open, inactive window and a control, such as “In the background, set the Search field
+in Library to AAPL.” The agent can press accessible buttons and replace the entire value of
+a labeled editable field. The monitor shows its last target with a virtual pointer. The agent
+stops if the app comes to the front or a control does not support the requested action.
+An app may bring itself forward when a button opens a new window. Use **Stop** in the
+monitor to cancel the work and turn off sharing.
 
-Most desktop sessions are shared sessions: Computer Use moves the real pointer and changes the real
-keyboard focus. Do not use the computer at the same time. Concurrent use requires a Desktop host
-running in a genuinely separate virtual machine, remote login, or graphical session.
+For shortcuts, scrolling, launching apps or using the real pointer on a shared Mac, turn on
+**Settings → General → Computer use → Allow foreground control** and explicitly request
+foreground work. Leave the mouse and keyboard idle during that work. Move the mouse to stop
+a foreground sequence. For full desktop control while you work, use a separate virtual
+machine, remote login or isolated graphical session.
+
+With Codex on Astra, marked Computer Use turns use low reasoning effort when the model
+supports it. Plan mode and normal coding turns keep their selected effort.
 
 If several devices are connected, the agent must ask which named device to use. It will keep using
 that device for the current provider session and will not silently switch after a disconnect.

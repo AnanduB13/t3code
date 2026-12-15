@@ -9,6 +9,7 @@ import {
   PreviewAutomationRecordingDesktopUpdateRequiredError,
   PreviewAutomationRecordingArtifact,
   PreviewAutomationActInputs,
+  PreviewAutomationWaitForInput,
   OrchestratorMcpFailure,
   type ToolActivityIcon,
   type ThreadId,
@@ -122,6 +123,11 @@ const invokeTargeted = <A extends object>(
 
 const decodeActInput = Record.map(PreviewAutomationActInputs, (schema) =>
   Schema.decodeUnknownEffect(schema),
+);
+
+const decodeBatchStep = Record.map(
+  { ...PreviewAutomationActInputs, waitFor: PreviewAutomationWaitForInput },
+  (schema) => Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" }),
 );
 
 const UploadedRecordingArtifact = Schema.Struct({
@@ -240,6 +246,90 @@ const handlers = {
       },
     );
   }),
+  preview_batch: McpToolAccess.actsAsCaller(({ url, profileId, tabId, steps }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
+      const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
+      // Validate the whole batch before opening a tab or performing the first side effect.
+      const invalid = (message: string) =>
+        new OrchestratorMcpFailure({ code: "invalid_request", message });
+      for (const [index, { action, ...input }] of steps.entries()) {
+        if (action === "type" && !input.locator)
+          return yield* invalid("Background typing requires a locator.");
+        yield* decodeBatchStep[action](input).pipe(
+          Effect.mapError((cause) => invalid(`Step ${index + 1}: ${cause.message}`)),
+        );
+      }
+      const page = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        ...(tabId === undefined
+          ? {
+              operation: "open" as const,
+              input: { url, profileId, open: false, show: false, reuseExistingTab: false },
+            }
+          : { operation: "status" as const, tabId, input: {} }),
+      });
+      const target = page.tabId;
+      if (
+        !target ||
+        (tabId !== undefined && (target !== tabId || !page.control?.ownedByCaller)) ||
+        page.control?.owner === "human"
+      ) {
+        return yield* invalid("Use a new URL or a tab controlled by this agent.");
+      }
+      let completedSteps = 0;
+      const progress = () => ({
+        tabId: target,
+        completedSteps,
+        profileWarning: page.profileWarning,
+      });
+      // One host request per action preserves the host's ownership checks and user takeover.
+      for (const { action, ...input } of steps) {
+        const outcome = yield* Effect.result(
+          broker.invoke({
+            scope,
+            tabId: target,
+            operation: action,
+            input,
+            ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+          }),
+        );
+        if (outcome._tag === "Failure")
+          return {
+            ...progress(),
+            error: `Step ${completedSteps + 1} (${action}): ${outcome.failure.message}`,
+          };
+        completedSteps++;
+      }
+      const snapshot = yield* Effect.result(
+        broker.invoke<PreviewAutomationSnapshotMetadata>({
+          scope,
+          tabId: target,
+          operation: "snapshot",
+          input: { pixelsRequired: false },
+        }),
+      );
+      if (snapshot._tag === "Failure")
+        return { ...progress(), error: `Final snapshot: ${snapshot.failure.message}` };
+      const {
+        title,
+        url: finalUrl,
+        loading,
+        visibleText,
+        accessibilityTree,
+        loadError,
+      } = snapshot.success;
+      const tree = typeof accessibilityTree === "string" ? accessibilityTree : undefined;
+      return {
+        ...progress(),
+        title,
+        url: finalUrl,
+        loading,
+        text: (tree || visibleText).slice(0, 8000),
+        ...(loadError ? { error: loadError.description } : {}),
+      };
+    }),
+  ),
   preview_act: McpToolAccess.actsAsCaller(({ action, ...input }) =>
     // The flat schema offers modifiers to every action; decoding would silently drop them.
     (input.modifiers !== undefined && !("modifiers" in PreviewAutomationActInputs[action].fields)
@@ -310,6 +400,7 @@ export const layerEvidence = McpToolAccess.toLayer(PreviewEvidenceToolkit, {
   preview_capture_evidence: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const invocation = yield* McpInvocationContext.requireThreadMcpCapability("preview").pipe(
+        Effect.tapError((cause) => Effect.logDebug("Preview capability unavailable", cause)),
         Effect.mapError(
           () =>
             new VisualEvidenceCaptureError({

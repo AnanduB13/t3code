@@ -20,6 +20,21 @@ export interface ComputerUseMonitorState {
   readonly observation?: ComputerUseAppState;
   readonly pointer?: ComputerUsePointerState;
   readonly message?: string;
+  readonly backgroundTarget?: string;
+}
+
+export function permittedDevice(
+  device: ComputerUseDevice,
+  foregroundAllowed: boolean,
+): ComputerUseDevice {
+  if (foregroundAllowed || device.platform !== "macos" || device.sessionIsolation === "isolated")
+    return device;
+  return {
+    ...device,
+    supportedOperations: device.supportedOperations.filter(
+      (operation) => operation === "listApps" || operation === "backgroundAct",
+    ),
+  };
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>

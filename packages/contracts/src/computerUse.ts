@@ -19,6 +19,7 @@ const COMPUTER_USE_OPERATIONS = [
   "typeText",
   "openApp",
   "act",
+  "backgroundAct",
 ] as const;
 
 export const ComputerUseOperation = Schema.Literals(COMPUTER_USE_OPERATIONS);
@@ -222,11 +223,15 @@ const actStepProblem = (step: ComputerUseActStep, index: number): string | undef
 };
 
 export const ComputerUseActInput = Schema.Struct({
+  mode: Schema.optional(Schema.Literals(["background", "foreground"])).annotate({
+    description:
+      "Shared Macs default to background accessibility actions. Foreground uses the actual mouse and keyboard and requires permission.",
+  }),
   windowId: Schema.optional(ComputerUseWindowId).annotate({
-    description: "A window from computer_list_apps to bring forward before the steps.",
+    description: "A window from computer_list_apps.",
   }),
   app: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(512))).annotate({
-    description: "The exact title of a visible window to bring forward before the steps.",
+    description: "The exact title of a visible window.",
   }),
   observationId: Schema.optional(ComputerUseObservationId).annotate({
     description:
@@ -343,6 +348,19 @@ export const ComputerUseActResult = Schema.Struct({
     }),
   ),
   stoppedByUser: Schema.optional(Schema.Boolean),
+  background: Schema.optional(
+    Schema.Struct({
+      app: Schema.String,
+      text: Schema.optional(Schema.String),
+      pointer: Schema.optional(
+        Schema.Struct({
+          xPercent: Schema.Finite,
+          yPercent: Schema.Finite,
+          target: Schema.String,
+        }),
+      ),
+    }),
+  ),
   snapshot: Schema.optional(ComputerUseTextSnapshot),
   observation: Schema.optional(ComputerUseAppState),
   observationError: Schema.optional(Schema.String),

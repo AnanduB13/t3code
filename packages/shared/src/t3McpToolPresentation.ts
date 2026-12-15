@@ -293,6 +293,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "browser",
     "Snapshot the preview page",
   ),
+  preview_batch: tool(["Use", "Using", "Used", "a background tab"], "browser", "browser"),
   preview_act: tool(["Use", "Using", "Used", "the preview browser"], "browser", "browser"),
   preview_click: tool(
     ["Click", "Clicking", "Clicked", "in the preview browser"],

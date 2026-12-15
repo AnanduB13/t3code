@@ -4,6 +4,7 @@ import {
   OrchestratorMcpFailure,
   ToolActivityIcon,
   PreviewAutomationActInput,
+  PreviewTabId,
   PreviewAutomationDialogInput,
   PreviewAutomationError,
   PreviewAutomationEvaluateInput,
@@ -183,6 +184,52 @@ export const PreviewCaptureEvidenceTool = Tool.make("preview_capture_evidence", 
   .annotate(Tool.Idempotent, false)
   .annotate(Tool.OpenWorld, true);
 
+const fields = PreviewAutomationActInput.fields;
+const BatchStep = Schema.Struct({
+  action: Schema.Literals(["click", "type", "hover", "press", "scroll", "waitFor"]),
+  locator: fields.locator,
+  text: fields.text,
+  clear: fields.clear,
+  key: fields.key,
+  modifiers: fields.modifiers,
+  deltaX: fields.deltaX,
+  deltaY: fields.deltaY,
+  timeoutMs: fields.timeoutMs,
+});
+
+const PreviewBatchTool = browserTool(
+  Tool.make("preview_batch", {
+    description:
+      "Run predictable browser steps in one call without moving the desktop cursor. Supply url for a NEW background tab or tabId for your own existing tab. Use locator for click, hover and type (text, optional clear). press takes key, scroll takes deltaY or deltaX, waitFor takes text or locator. Use [] to open and inspect. Stops on failure. Check completedSteps before retrying. Never batch across a confirmation boundary.",
+    parameters: Schema.Struct({
+      url: PreviewAutomationOpenInput.fields.url,
+      profileId: PreviewAutomationOpenInput.fields.profileId,
+      tabId: Schema.optional(PreviewTabId),
+      steps: Schema.Array(BatchStep).check(Schema.isMaxLength(20)),
+    }).check(
+      Schema.makeFilter(
+        ({ url, tabId, profileId }) =>
+          (url !== undefined
+            ? tabId === undefined
+            : tabId !== undefined && profileId === undefined) ||
+          "Provide url with optional profileId, or just tabId.",
+      ),
+    ),
+    success: Schema.Struct({
+      tabId: PreviewTabId,
+      completedSteps: Schema.Int,
+      error: Schema.optional(Schema.String),
+      url: Schema.optional(Schema.String),
+      title: Schema.optional(Schema.String),
+      loading: Schema.optional(Schema.Boolean),
+      text: Schema.optional(Schema.String),
+      profileWarning: Schema.optional(Schema.String),
+    }),
+    failure: PreviewToolFailure,
+    dependencies,
+  }).annotate(Tool.Title, "Work in background tab"),
+);
+
 const PreviewActTool = browserTool(
   Tool.make("preview_act", {
     description:
@@ -261,6 +308,7 @@ export const PreviewToolkit = Toolkit.make(
   PreviewSetAppearanceTool,
   PreviewSnapshotTool,
   PreviewActTool,
+  PreviewBatchTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,
@@ -275,6 +323,7 @@ export const PreviewStandardToolkit = Toolkit.make(
   PreviewResizeTool,
   PreviewSetAppearanceTool,
   PreviewActTool,
+  PreviewBatchTool,
   PreviewEvaluateTool,
   PreviewWaitForTool,
   PreviewRecordingStartTool,

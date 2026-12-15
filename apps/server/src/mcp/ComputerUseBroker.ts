@@ -215,6 +215,7 @@ export const make = Effect.gen(function* () {
   interface Route {
     readonly connections: Connection[];
     readonly unsupported: boolean;
+    readonly operation: ComputerUseOperation;
     readonly selectedId: string | undefined;
     readonly connection: Connection | undefined;
     readonly requestId: string | undefined;
@@ -223,23 +224,40 @@ export const make = Effect.gen(function* () {
   const invoke = Effect.fn("ComputerUseBroker.invoke")(function* <A = unknown>(
     request: Parameters<ComputerUseBroker["Service"]["invoke"]>[0],
   ): Effect.fn.Return<A, ComputerUseError> {
-    const { scope, operation, input, timeoutMs = 20_000 } = request;
+    const { scope, input, timeoutMs = 20_000 } = request;
     const deferred = yield* Deferred.make<unknown, ComputerUseError>();
     const route = yield* SynchronizedRef.modify(state, (current): readonly [Route, State] => {
-      const available = availableConnections(current, scope);
-      const connections = available.filter(({ host }) =>
-        host.device.supportedOperations.includes(operation),
-      );
-      const unsupported = connections.length === 0 && available.length > 0;
+      const connections = availableConnections(current, scope);
       const selectedId = current.selections.get(selectionKey(scope));
-      const connection = selectedId
+      const selected = selectedId
         ? connections.find(({ host }) => host.device.deviceId === selectedId)
         : connections.length === 1
           ? connections[0]
           : undefined;
+      const device = selected?.host.device;
+      // A distinct operation prevents an older desktop from silently using physical input.
+      const mode =
+        typeof input === "object" && input !== null && "mode" in input ? input.mode : undefined;
+      const operation =
+        request.operation === "act" &&
+        (mode === "background" ||
+          (mode !== "foreground" &&
+            device?.platform === "macos" &&
+            device.sessionIsolation === "shared"))
+          ? "backgroundAct"
+          : request.operation;
+      const unsupported = device !== undefined && !device.supportedOperations.includes(operation);
+      const connection = unsupported ? undefined : selected;
       if (!connection) {
         return [
-          { connections, unsupported, selectedId, connection: undefined, requestId: undefined },
+          {
+            connections,
+            unsupported,
+            selectedId,
+            operation,
+            connection: undefined,
+            requestId: undefined,
+          },
           current,
         ];
       }
@@ -249,10 +267,11 @@ export const make = Effect.gen(function* () {
       const selections = new Map(current.selections);
       selections.set(selectionKey(scope), connection.host.device.deviceId);
       return [
-        { connections, unsupported, selectedId, connection, requestId },
+        { connections, unsupported, selectedId, operation, connection, requestId },
         { ...current, pending, selections, sequence: current.sequence + 1 },
       ] as const;
     });
+    const { operation } = route;
     if (!route.connection) {
       if (route.connections.length > 1 && !route.selectedId) {
         return yield* new ComputerUseDeviceSelectionRequiredError({
@@ -263,7 +282,7 @@ export const make = Effect.gen(function* () {
       return yield* new ComputerUseUnavailableError({
         ...scopeFields(scope),
         reason: route.unsupported
-          ? `The connected Computer Use device does not support ${operation}. Update T3 Code Desktop on that device.`
+          ? `The connected Computer Use device does not support ${operation}. Check the desktop version and foreground control permission. Do not retry using physical input without permission.`
           : route.selectedId
             ? "The selected Computer Use device is disconnected or does not support this action."
             : "No Computer Use host is connected. Open T3 Code Desktop on the target device, enable Computer Use on this device in Settings → General, and grant screen/accessibility permissions.",

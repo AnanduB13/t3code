@@ -275,3 +275,51 @@ it.effect("cancels host work when the provider invocation is interrupted", () =>
     }),
   ),
 );
+
+it.effect("defaults shared Mac batches to background and never downgrades to physical input", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const broker = yield* makeBroker;
+      const mac = {
+        ...device("mac", "Mac"),
+        platform: "macos",
+        sessionIsolation: "shared",
+        kind: "prompting-device",
+      } as const;
+      const operations: string[] = [];
+      const connect = (background: boolean) =>
+        Effect.gen(function* () {
+          const ready = yield* Deferred.make<void>();
+          const events = yield* broker.connect(
+            host("mac-client", {
+              ...mac,
+              supportedOperations: background ? ["act", "backgroundAct"] : ["act"],
+            }),
+          );
+          yield* Stream.runForEach(events, (event) => {
+            if (event.type === "connected") return Deferred.succeed(ready, undefined);
+            if (event.type !== "request") return Effect.void;
+            operations.push(event.request.operation);
+            return broker.respond({
+              clientId: "mac-client",
+              connectionId: event.connectionId,
+              requestId: event.request.requestId,
+              ok: true,
+              result: {},
+            });
+          }).pipe(Effect.forkScoped);
+          yield* Deferred.await(ready);
+        });
+      yield* connect(false);
+      const unsupported = yield* Effect.result(
+        broker.invoke({ scope, operation: "act", input: {} }),
+      );
+      expect(Result.isFailure(unsupported)).toBe(true);
+      expect(operations).toEqual([]);
+      yield* connect(true);
+      yield* broker.invoke({ scope, operation: "act", input: {} });
+      yield* broker.invoke({ scope, operation: "act", input: { mode: "foreground" } });
+      expect(operations).toEqual(["backgroundAct", "act"]);
+    }),
+  ),
+);

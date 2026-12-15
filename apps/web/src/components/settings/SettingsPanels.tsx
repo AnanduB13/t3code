@@ -104,6 +104,7 @@ import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import {
   useComputerUseAllowedEnvironmentIds,
   useComputerUseHostEnabled,
+  useComputerUseForegroundAllowed,
 } from "../../state/computerUseHost";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
@@ -877,6 +878,7 @@ export function GeneralSettingsPanel() {
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const [foregroundAllowed, setForegroundAllowed] = useComputerUseForegroundAllowed();
   const [computerUseHostEnabled, setComputerUseHostEnabled] = useComputerUseHostEnabled();
   const [computerUseAllowedEnvironmentIds, setComputerUseAllowedEnvironmentIds] =
     useComputerUseAllowedEnvironmentIds();
@@ -896,7 +898,11 @@ export function GeneralSettingsPanel() {
         <SettingsSection id="computer-use" title={gt`Computer use`}>
           <SettingsRow
             title={gt`Computer Use on this device`}
-            description={gt`Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.`}
+            description={
+              isMacDesktop
+                ? gt`Allow selected environments to use controls in inactive windows. Some apps may bring themselves forward.`
+                : gt`Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.`
+            }
             control={
               <Switch
                 checked={computerUseHostEnabled}
@@ -907,12 +913,26 @@ export function GeneralSettingsPanel() {
                       environments.map(({ environmentId }) => environmentId),
                     );
                   }
+                  if (!enabled) setForegroundAllowed(false);
                   setComputerUseHostEnabled(enabled);
                 }}
                 aria-label={gt`Allow Computer Use on this device`}
               />
             }
           />
+          {isMacDesktop && computerUseHostEnabled && (
+            <SettingsRow
+              title={gt`Allow foreground control`}
+              description={gt`Let agents bring windows forward and use your mouse and keyboard. Leave off to restrict shared Macs to background controls.`}
+              control={
+                <Switch
+                  checked={foregroundAllowed}
+                  onCheckedChange={setForegroundAllowed}
+                  aria-label={gt`Allow foreground control`}
+                />
+              }
+            />
+          )}
           {computerUseHostEnabled
             ? environments.map((environment) => (
                 <SettingsRow

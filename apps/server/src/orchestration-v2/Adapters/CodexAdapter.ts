@@ -165,7 +165,10 @@ import {
   resolveCodexLaunchArgs,
   withCodexAutoCompactDefault,
 } from "../../provider/codexLaunchArgs.ts";
-import { prepareCodexInputForComputerUse } from "../../provider/CodexComputerUse.ts";
+import {
+  CODEX_COMPUTER_USE_PLUGIN_REFERENCE,
+  prepareCodexInputForComputerUse,
+} from "../../provider/CodexComputerUse.ts";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
@@ -1020,10 +1023,20 @@ function codexCyberAccess(
 function codexReasoningEffort(
   models: ReadonlyArray<ServerProviderModel>,
   modelSelection: ModelSelection,
+  computerTask = false,
 ): string | undefined {
   const descriptor = models
     .find((candidate) => candidate.slug === modelSelection.model)
     ?.capabilities?.optionDescriptors?.find((candidate) => candidate.id === "reasoningEffort");
+  // Keep the selected model and service tier. Only the current tool turn uses light reasoning.
+  if (
+    computerTask &&
+    /-astra$/.test(modelSelection.model) &&
+    descriptor?.type === "select" &&
+    descriptor.options.some(({ id }) => id === "low")
+  ) {
+    return "low";
+  }
   return (
     getModelSelectionStringOptionValue(modelSelection, "reasoningEffort") ??
     (descriptor?.type === "select" ? descriptor.currentValue : undefined) ??
@@ -1053,7 +1066,19 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     const { approvalPolicy, approvalsReviewer, sandboxPolicy } = yield* codexTurnPermissions(
       input.runtimePolicy,
     );
-    const selectedEffort = codexReasoningEffort(input.models ?? [], input.modelSelection);
+    const computerTask =
+      input.computerUseToolsAvailable === true &&
+      input.runtimePolicy.interactionMode === "default" &&
+      input.codexInput.some(
+        (item) =>
+          item.type === "text" &&
+          item.text.trimStart().startsWith(CODEX_COMPUTER_USE_PLUGIN_REFERENCE),
+      );
+    const selectedEffort = codexReasoningEffort(
+      input.models ?? [],
+      input.modelSelection,
+      computerTask,
+    );
     const effort =
       selectedEffort === undefined ? undefined : yield* decodeTurnReasoningEffort(selectedEffort);
     // ChatGPT subscription sharing rejects service tiers.

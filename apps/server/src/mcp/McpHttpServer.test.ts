@@ -527,6 +527,70 @@ it.effect("advertises the compact input schema for every registered tool", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect(
+  "validates all preview_batch steps before opening and runs a hidden tab with one final observation",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const inputs = yield* serveSnapshots("batch-test", {
+          tabId: "batch-tab",
+          control: { ownedByCaller: true, owner: "agent", generation: 1 },
+          url: "https://example.com/",
+          title: "Example",
+          visibleText: "Apple",
+          accessibilityTree: "Apple",
+          loading: false,
+        });
+        const url = "https://example.com/";
+        const click = { action: "click", locator: "text=Search" };
+        const invalid = yield* callTool("preview_batch", {
+          url,
+          steps: [click, { action: "press" }],
+        });
+        expect(invalid.isError).toBe(true);
+        expect(inputs).toEqual([]);
+        const ok = yield* callTool("preview_batch", {
+          url,
+          steps: [
+            click,
+            { action: "type", locator: "css=input", text: "AAPL" },
+            { action: "waitFor", text: "Apple" },
+          ],
+        });
+        expect(ok.isError).toBe(false);
+        expect(inputs).toEqual([
+          { url, open: false, show: false, reuseExistingTab: false },
+          { locator: "text=Search" },
+          { locator: "css=input", text: "AAPL" },
+          { text: "Apple" },
+          { pixelsRequired: false },
+        ]);
+        expect(ok.structuredContent).toMatchObject({
+          tabId: "batch-tab",
+          completedSteps: 3,
+          text: "Apple",
+        });
+      }),
+    ).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("refuses a background batch on a tab the user drives", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const inputs = yield* serveSnapshots("batch-human", {
+        tabId: "user-tab",
+        control: { ownedByCaller: false, owner: "human", generation: 1 },
+      });
+      const result = yield* callTool("preview_batch", {
+        tabId: "user-tab",
+        steps: [{ action: "press", key: "Enter" }],
+      });
+      expect(result.isError).toBe(true);
+      expect(inputs).toEqual([{}]);
+    }),
+  ).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("checks each preview_act action against that action's own input", () =>
   Effect.scoped(
     Effect.gen(function* () {

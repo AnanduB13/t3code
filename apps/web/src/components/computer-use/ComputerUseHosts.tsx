@@ -8,6 +8,8 @@ import type {
   ComputerUseResponse,
   EnvironmentId,
 } from "@t3tools/contracts";
+import { ComputerUseActResult } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { createSerializedAbortableExecutor } from "@t3tools/shared/serializedAbortableExecutor";
 import { useGT } from "gt-react";
@@ -20,6 +22,7 @@ import { computerUseEnvironment } from "~/state/computerUse";
 import {
   useComputerUseAllowedEnvironmentIds,
   useComputerUseHostEnabled,
+  useComputerUseForegroundAllowed,
 } from "~/state/computerUseHost";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -28,8 +31,11 @@ import { createComputerUseRequestConsumerAtom } from "./computerUseRequestConsum
 import {
   isComputerUseAppState,
   pointerForAction,
+  permittedDevice,
   type ComputerUseMonitorState,
 } from "./computerUseMonitorState";
+
+const isActResult = Schema.is(ComputerUseActResult);
 
 const makeClientId = () => {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
@@ -43,6 +49,7 @@ const desktopExecutor = createSerializedAbortableExecutor(
 export function ComputerUseHosts() {
   const gt = useGT();
   const { environments } = useEnvironments();
+  const [foregroundAllowed, setForegroundAllowed] = useComputerUseForegroundAllowed();
   const [hostEnabled, setHostEnabled] = useComputerUseHostEnabled();
   const [allowedEnvironmentIds, setAllowedEnvironmentIds] = useComputerUseAllowedEnvironmentIds();
   const allowedEnvironmentIdSet = new Set(allowedEnvironmentIds ?? []);
@@ -64,7 +71,10 @@ export function ComputerUseHosts() {
     readonly key: string;
     readonly device: ComputerUseDevice;
   } | null>(null);
-  const device = describeKey !== null && described?.key === describeKey ? described.device : null;
+  const device =
+    describeKey !== null && described?.key === describeKey
+      ? permittedDevice(described.device, foregroundAllowed)
+      : null;
   const pointerSequence = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Seeds the persisted (localStorage) allow-list with every environment the first time the host is enabled.
   useEffect(() => {
@@ -113,6 +123,8 @@ export function ComputerUseHosts() {
   const onRequestStarted = (request: ComputerUseRequest) => {
     pointerSequence.current += 1;
     setMonitor((current) => {
+      if (request.operation === "backgroundAct")
+        return { deviceLabel, sessionIsolation, phase: "acting", operation: request.operation };
       const pointer = pointerForAction(
         current?.observation,
         request.operation,
@@ -131,6 +143,28 @@ export function ComputerUseHosts() {
   };
   const onRequestSucceeded = (request: ComputerUseRequest, result: unknown) => {
     setMonitor((current) => {
+      if (request.operation === "backgroundAct" && isActResult(result) && result.background) {
+        const { pointer, app } = result.background;
+        const error = result.failedStep?.reason ?? result.observationError;
+        return {
+          deviceLabel,
+          sessionIsolation,
+          operation: request.operation,
+          app,
+          phase: error ? "error" : "idle",
+          message: error ?? gt`Background actions completed`,
+          ...(pointer
+            ? {
+                backgroundTarget: pointer.target,
+                pointer: {
+                  ...pointer,
+                  operation: request.operation,
+                  sequence: pointerSequence.current,
+                },
+              }
+            : {}),
+        };
+      }
       const observation = isComputerUseAppState(result)
         ? result
         : typeof result === "object" &&
@@ -192,7 +226,13 @@ export function ComputerUseHosts() {
           onRequestFailed={onRequestFailed}
         />
       ))}
-      <ComputerUseMonitor state={monitor} onStop={() => setHostEnabled(false)} />
+      <ComputerUseMonitor
+        state={monitor}
+        onStop={() => {
+          setForegroundAllowed(false);
+          setHostEnabled(false);
+        }}
+      />
     </>
   );
 }
@@ -215,6 +255,11 @@ function ComputerUseHostConnection(props: {
     return desktopExecutor.execute(id, async (signal) => {
       const bridge = window.desktopBridge?.computerUse;
       if (!bridge) throw new Error(gt`The native Computer Use bridge is unavailable.`);
+      if (!device.supportedOperations.includes(request.operation)) {
+        throw new Error(
+          gt`This action is disabled on this desktop. Check foreground control in Settings.`,
+        );
+      }
       const onAbort = () => {
         void bridge.cancel(id);
       };
