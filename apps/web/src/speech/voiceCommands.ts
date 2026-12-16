@@ -17,7 +17,12 @@ export function voiceDestination(text: string) {
     .toLowerCase()
     .replace(/[.!?]+$/, "")
     .replace(/\s+/g, " ");
-  if (/^(write|compose|draft) (a |an |new )?(mail|email|e-mail)$/.test(command)) return "compose";
+  // Apple Speech can transcribe "write a mail" this way. Only open an empty draft.
+  if (
+    command === "ride a mail" ||
+    /^(write|compose|draft) (a |an )?(new )?(mail|email|e-mail)$/.test(command)
+  )
+    return "compose";
   return shortcuts.get(/^(?:open|launch|go to|switch to) (.+)$/.exec(command)?.[1] ?? "");
 }
 

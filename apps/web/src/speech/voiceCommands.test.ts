@@ -4,6 +4,10 @@ it("only opens complete shortcuts", () => {
   expect(voiceDestination("Open Spotify.")).toBe("Spotify");
   expect(voiceDestination("Go to Gmail")).toBe("gmail");
   expect(voiceDestination("Write a mail")).toBe("compose");
+  expect(voiceDestination("Ride a mail.")).toBe("compose");
+  expect(voiceDestination("Write a new email.")).toBe("compose");
+  expect(voiceDestination("Ride a mail truck")).toBeUndefined();
+  expect(voiceDestination("Write a mail to Chris")).toBeUndefined();
   expect(voiceDestination("Open Spotify and play jazz")).toBeUndefined();
   expect(voiceDestination("Do not open Spotify")).toBeUndefined();
 });
