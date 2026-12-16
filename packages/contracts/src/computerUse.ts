@@ -135,7 +135,23 @@ export const ComputerUseOpenAppInput = Schema.Struct({
   }),
 });
 
+export const ComputerWindowPlacement = Schema.Struct({
+  display: Schema.Literals(["same", "current", "other", "main", "builtin", "external"]),
+  layout: Schema.Literals([
+    "keep",
+    "center",
+    "maximize",
+    "left",
+    "right",
+    "top",
+    "bottom",
+    "minimize",
+  ]),
+});
+export type ComputerWindowPlacement = typeof ComputerWindowPlacement.Type;
+
 const COMPUTER_USE_ACT_STEP_ACTIONS = [
+  "window",
   "open_app",
   "click",
   "type",
@@ -150,6 +166,10 @@ export type ComputerUseActStepAction = typeof ComputerUseActStepAction.Type;
 /** One flat shape for every `computer_act` step. The desktop host validates the fields each action needs. */
 export const ComputerUseActStep = Schema.Struct({
   action: ComputerUseActStepAction,
+  placement: Schema.optional(ComputerWindowPlacement).annotate({
+    description:
+      "window: same keeps this display, current follows the pointer. Use keep to preserve size. Foreground raises the selected window.",
+  }),
   app: Schema.optional(ComputerUseOpenAppInput.fields.app).annotate({
     description: 'open_app: application name, such as "Safari" or "System Settings".',
   }),
@@ -202,7 +222,12 @@ const actStepProblem = (step: ComputerUseActStep, index: number): string | undef
     return "elementIndex and x/y refer to an observation, so only the first step may use them; later steps use target";
   }
   if (pointer && step.target) return "use target or a pointer reference, not both";
+  if (step.placement && step.action !== "window") return "placement requires a window action";
   switch (step.action) {
+    case "window":
+      return step.placement && !pointer
+        ? undefined
+        : "window needs placement without pointer input";
     case "open_app":
       return step.app ? undefined : "open_app needs app";
     case "click":
@@ -245,6 +270,21 @@ export const ComputerUseActInput = Schema.Struct({
 }).check(
   Schema.makeFilter((input) => {
     for (const [index, step] of input.steps.entries()) {
+      if (step.action === "window") {
+        if (
+          input.steps.length !== 1 ||
+          !input.windowId ||
+          input.app ||
+          input.observationId ||
+          input.observe === "screenshot"
+        )
+          return "Use a single window step with an exact windowId and no screenshot or observationId.";
+        if (
+          step.placement?.layout === "minimize" &&
+          (input.mode !== "foreground" || step.placement.display !== "same")
+        )
+          return "Minimizing requires foreground mode on the same display.";
+      }
       const problem = actStepProblem(step, index);
       if (problem) return `Step ${index + 1} (${step.action}): ${problem}.`;
     }

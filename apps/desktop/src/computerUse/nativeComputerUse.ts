@@ -763,10 +763,9 @@ const prepareNut = async () => {
   return nut;
 };
 
-const decodeBackgroundInput = Schema.decodeUnknownSync(ComputerUseActInput);
+const decodeActInput = Schema.decodeUnknownSync(ComputerUseActInput);
 
-const executeBackground = async (raw: unknown, signal: AbortSignal) => {
-  const input = decodeBackgroundInput(raw);
+const executeBackground = async (input: ComputerUseActInput, signal: AbortSignal) => {
   validateBackgroundInput(input);
   const target = await resolveWindow(input);
   const pid = await macWindowOwner(Number(target.nativeKey.match(/^handle:(\d+)$/)?.[1]));
@@ -813,6 +812,70 @@ const executeBackground = async (raw: unknown, signal: AbortSignal) => {
   }).finally(dismiss);
 };
 
+async function arrangeSelectedWindow(
+  input: ComputerUseActInput,
+  foreground: boolean,
+  signal: AbortSignal,
+): Promise<ComputerUseActResult> {
+  const started = NodePerfHooks.performance.now();
+  const placement = input.steps[0]?.placement;
+  if (
+    !placement ||
+    !input.windowId ||
+    (!foreground && (input.mode === "foreground" || placement.layout === "minimize"))
+  )
+    throw new Error("This window action requires foreground control.");
+  const target = await resolveWindow(input);
+  const pid = await macWindowOwner(Number(target.nativeKey.match(/^handle:(\d+)$/)?.[1]));
+  const { x, y, width, height } = target.bounds;
+  const helper = app.isPackaged
+    ? NodePath.join(process.resourcesPath, "apple-speech", "t3-apple-speech")
+    : NodePath.resolve(
+        __dirname,
+        "../../../native/apple-speech/build",
+        readRuntime().architecture,
+        "t3-apple-speech",
+      );
+  requireNotAborted(signal);
+  const dismiss = markControlledWindow(target.bounds);
+  try {
+    const args = [
+      "selected-window",
+      ...[pid, x, y, width, height].map(String),
+      placement.display,
+      placement.layout,
+      foreground ? "front" : "background",
+    ];
+    const status = await new Promise<string>((resolve, reject) =>
+      NodeChildProcess.execFile(helper, args, { timeout: 5000, signal }, (error, output) => {
+        if (error) reject(error);
+        else resolve(output.trim());
+      }),
+    );
+    observations.clear();
+    const ok = status.startsWith("OK:");
+    return {
+      completedSteps: ok ? 1 : 0,
+      totalSteps: 1,
+      elapsedMs: Math.round(NodePerfHooks.performance.now() - started),
+      ...(!ok
+        ? {
+            failedStep: {
+              index: 0,
+              action: "window" as const,
+              reason: status || "Window action failed",
+            },
+          }
+        : {}),
+      ...(!foreground
+        ? { background: { app: target.title, text: status.replace(/^OK:/, "") } }
+        : {}),
+    };
+  } finally {
+    dismiss();
+  }
+}
+
 async function executeComputerUseNow(
   operation: ComputerUseOperation,
   rawInput: unknown,
@@ -832,9 +895,15 @@ async function executeComputerUseNow(
     requireNotAborted(signal);
     return result;
   }
-  if (operation === "backgroundAct") {
+  if (operation === "act" || operation === "backgroundAct") {
+    const act = decodeActInput(rawInput);
+    if (act.steps[0]?.action === "window") {
+      if (runtime.platform !== "darwin") throw new Error("Window placement requires macOS.");
+      return arrangeSelectedWindow(act, operation === "act" && act.mode === "foreground", signal);
+    }
+    if (operation === "act") return executeAct(act, signal);
     if (runtime.platform !== "darwin") throw new Error("Native background controls require macOS.");
-    return executeBackground(rawInput, signal);
+    return executeBackground(act, signal);
   }
   if (operation === "getAppState") return await getAppState(input, signal);
   if (operation === "openApp") {
@@ -847,7 +916,6 @@ async function executeComputerUseNow(
     );
     return await listApps();
   }
-  if (operation === "act") return await executeAct(rawInput as ComputerUseActInput, signal);
 
   const { observation } = await requireFreshObservation(input, signal);
   const nut = await prepareNut();
@@ -984,6 +1052,8 @@ const executeAct = async (
 
   const runStep = async (step: ComputerUseActStep, index: number) => {
     switch (step.action) {
+      case "window":
+        throw new Error("Use a standalone window action.");
       case "open_app":
         if (runtime.platform !== "darwin") {
           throw new Error("Opening applications is supported on macOS.");

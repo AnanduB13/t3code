@@ -1,7 +1,10 @@
+import { ComputerWindowPlacement } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { BrowserWindow, globalShortcut, ipcMain, screen, shell } from "electron";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Launch a fixed macOS app from the Electron IPC callback.
 import * as NodeChildProcess from "node:child_process";
 
+const isPlacement = Schema.is(ComputerWindowPlacement);
 const shortcuts = ["Command+Shift+Space", "Command+Option+Shift+V"];
 let menuToggle: (() => void) | undefined;
 export function toggleVoicePanel() {
@@ -118,26 +121,32 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
         )
         .catch(() => {});
   };
-  const receive = (event: Electron.IpcMainEvent, kind: string, value: string, display?: string) => {
+  const receive = (
+    event: Electron.IpcMainEvent,
+    kind: string,
+    value: string,
+    placement?: unknown,
+    front?: boolean,
+  ) => {
     if (event.sender !== owner.webContents || !panel || typeof value !== "string") return;
     if (kind === "stop") return stop();
     if (muted) return;
     if (kind === "status") return status(value);
     if (kind === "move-window") {
       if (
-        !display ||
-        !["current", "other", "main", "builtin", "external"].includes(display) ||
+        !isPlacement(placement) ||
+        typeof front !== "boolean" ||
         !/^[\p{L}\p{N}][\p{L}\p{N} '’+.-]{0,59}$/u.test(value)
       )
         return status("Check app name");
       const current = panel;
       NodeChildProcess.execFile(
         helperPath,
-        ["move-window", value, display],
+        ["move-window", value, placement.display, placement.layout, front ? "front" : "background"],
         { timeout: 5000 },
         (error, output) => {
           if (panel !== current || muted) return;
-          status(error ? "Move failed" : output.trim() || "Move unconfirmed");
+          status(error ? "Move failed" : output.trim().replace(/^OK:/, "") || "Move unconfirmed");
         },
       );
       return;

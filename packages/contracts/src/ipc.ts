@@ -4,6 +4,7 @@ import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import {
   ComputerUseActInput,
+  type ComputerWindowPlacement,
   ComputerUseClickInput,
   ComputerUseAppTargetInput,
   ComputerUseDevice,
@@ -1442,7 +1443,7 @@ export interface DesktopBridge {
   voiceControl?: {
     subscribe(listener: (state: "listen" | "mute" | "stop") => void): () => void;
     send(kind: "status" | "open" | "stop", value: string): void;
-    moveWindow?(app: string, display: "current" | "other" | "main" | "builtin" | "external"): void;
+    arrangeWindow?(app: string, placement: ComputerWindowPlacement, front: boolean): void;
   };
   appleSpeech?: {
     supportedLocales: () => Promise<readonly string[]>;

@@ -133,3 +133,19 @@ it("accepts a native background batch at the desktop IPC boundary", () => {
   };
   expect(decodeDesktopBatch(request)).toMatchObject(request);
 });
+
+describe("Computer Use window placement", () => {
+  it("binds placement to one window and reserves minimization for foreground control", () => {
+    const decode = Schema.decodeUnknownSync(ComputerUseActInput);
+    const move = { action: "window", placement: { display: "current", layout: "left" } };
+    const input = { windowId: "w", steps: [move] };
+    expect(decode(input).steps[0]?.placement).toEqual(move.placement);
+    expect(() => decode({ steps: [move] })).toThrow(/windowId/);
+    expect(() => decode({ ...input, steps: [move, { action: "key", key: "Enter" }] })).toThrow(
+      /single window/,
+    );
+    const minimize = { ...move, placement: { display: "same", layout: "minimize" } };
+    expect(() => decode({ ...input, steps: [minimize] })).toThrow(/foreground/);
+    expect(decode({ ...input, mode: "foreground", steps: [minimize] }).steps).toHaveLength(1);
+  });
+});

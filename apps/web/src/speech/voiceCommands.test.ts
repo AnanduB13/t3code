@@ -60,7 +60,7 @@ it.each([
   ["Move Google Chrome to the external display", "google chrome", "external"],
   ["Move Finder to the main screen", "finder", "main"],
 ])("targets one window for %s", (phrase, app, display) => {
-  expect(voiceWindowMove(phrase)).toEqual({ app, display });
+  expect(voiceWindowMove(phrase)).toMatchObject({ app, display });
 });
 
 it("leaves negated, incomplete and compound requests alone", () => {
@@ -84,4 +84,20 @@ it("joins only an immediate, known app after a spoken pause", () => {
   expect(hear("WhatsApp", 9000)).toEqual({ destination: undefined });
   hear("Open", 10000);
   expect(hear("my last conversation", 11000)).toEqual({ destination: undefined });
+});
+
+it.each([
+  ["Bring what’s up to my monitor", "whatsapp", "current", "keep", true],
+  ["Bring WhatsApp here", "whatsapp", "current", "keep", true],
+  ["Move WhatsApp here", "whatsapp", "current", "keep", false],
+  ["Move WhatsApp here and bring it to the front", "whatsapp", "current", "keep", true],
+  ["Bring Spotify to the front", "spotify", "same", "keep", true],
+  ["Bring Discord to this screen and maximize it", "discord", "current", "maximize", true],
+  ["Put Safari on the left half of my external monitor", "safari", "external", "left", false],
+  ["Snap Terminal right", "terminal", "same", "right", false],
+  ["Maximize Mail", "mail", "same", "maximize", false],
+  ["Minimize Finder", "finder", "same", "minimize", false],
+  ["Restore WhatsApp", "whatsapp", "same", "keep", true],
+])("combines placement and focus for %s", (request, app, display, layout, front) => {
+  expect(voiceWindowMove(String(request))).toEqual({ app, display, layout, front });
 });

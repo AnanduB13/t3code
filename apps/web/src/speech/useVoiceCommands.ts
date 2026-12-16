@@ -83,9 +83,13 @@ export function useVoiceListener() {
               return;
             }
             const move = voiceWindowMove(text);
-            if (move && bridge.moveWindow) {
-              bridge.send("status", "Moving window…");
-              bridge.moveWindow(move.app, move.display);
+            if (move && bridge.arrangeWindow) {
+              bridge.send("status", "Window · " + move.app);
+              bridge.arrangeWindow(
+                move.app,
+                { display: move.display, layout: move.layout },
+                move.front,
+              );
               return;
             }
             const destination = action.destination;
@@ -96,7 +100,7 @@ export function useVoiceListener() {
               composers.size !== 1 ||
               !target.send(text)
             ) {
-              bridge.send("status", "Check active chat");
+              bridge.send("status", target ? "Check chat or draft" : "Open one chat");
               return;
             }
             bridge.send("status", destination ? "Listening…" : "Sent to chat · listening");

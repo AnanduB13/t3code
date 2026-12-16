@@ -7,7 +7,17 @@ enum VoiceWindow {
     CGRect(x: visible.minX, y: primaryTop - visible.maxY, width: visible.width, height: visible.height)
   }
 
-  static func placement(size: CGSize, in area: CGRect) -> CGRect {
+  static func placement(size: CGSize, in area: CGRect, layout: String = "keep") -> CGRect {
+    switch layout {
+    case "maximize": return area
+    case "left", "right":
+      let halves = area.divided(atDistance: floor(area.width / 2), from: .minXEdge)
+      return layout == "left" ? halves.slice : halves.remainder
+    case "top", "bottom":
+      let halves = area.divided(atDistance: floor(area.height / 2), from: .minYEdge)
+      return layout == "top" ? halves.slice : halves.remainder
+    default: break
+    }
     let width = min(size.width, area.width)
     let height = min(size.height, area.height)
     return CGRect(x: (area.midX - width / 2).rounded(), y: (area.midY - height / 2).rounded(),
@@ -40,7 +50,7 @@ enum VoiceWindow {
   }
 
   @MainActor
-  static func move(appName: String, destination: String) -> String {
+  static func move(appName: String, destination: String, layout: String, front: Bool) -> String {
     guard AXIsProcessTrusted() else { return "Allow Accessibility" }
     let name = appKey(appName)
     guard !name.isEmpty else { return "Name an app" }
@@ -50,9 +60,10 @@ enum VoiceWindow {
       return [app.localizedName, bundleName].compactMap { $0 }.contains { appKey($0) == name }
     }
     guard matches.count == 1, let app = matches.first else {
-      return matches.isEmpty ? "App isn’t running" : "Multiple app instances"
+      return matches.isEmpty ? "Not open · " + appName : "Multiple app instances"
     }
-    guard !app.isHidden else { return "Show the app first" }
+    if app.isHidden && front { app.unhide() }
+    guard !app.isHidden || front else { return "Show the app first" }
     let ax = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(ax, 1)
     let window: AXUIElement
@@ -66,7 +77,55 @@ enum VoiceWindow {
       guard windows.count == 1, let only = windows.first else { return "No unique window" }
       window = only
     }
-    if attribute(window, kAXMinimizedAttribute) as? Bool == true { return "Unminimize first" }
+    return arrange(app, window, destination, layout, front)
+  }
+
+  // Remote actions bind to an already resolved window. Never substitute the app's main window.
+  @MainActor
+  static func selected(pid: pid_t, bounds: CGRect, destination: String, layout: String, front: Bool) -> String {
+    guard AXIsProcessTrusted() else { return "Allow Accessibility" }
+    guard let app = NSRunningApplication(processIdentifier: pid), !app.isHidden else { return "App unavailable" }
+    let ax = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(ax, 1)
+    let matches = (attribute(ax, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { candidate in
+      guard let rect = frame(candidate) else { return false }
+      return abs(rect.minX - bounds.minX) < 1 && abs(rect.minY - bounds.minY) < 1 &&
+        abs(rect.width - bounds.width) < 1 && abs(rect.height - bounds.height) < 1
+    }
+    guard matches.count == 1, let only = matches.first else { return "Window changed or ambiguous" }
+    return arrange(app, only, destination, layout, front)
+  }
+
+  @MainActor
+  private static func raise(_ app: NSRunningApplication, _ window: AXUIElement) -> String {
+    let ax = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    if !app.isActive { app.activate(options: []) }
+    AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+    for _ in 0..<12 {
+      if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+         let focused = attribute(ax, kAXFocusedWindowAttribute), CFEqual(focused, window) {
+        return "OK:In front"
+      }
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
+    }
+    return "Focus unconfirmed"
+  }
+
+  @MainActor
+  private static func arrange(_ app: NSRunningApplication, _ window: AXUIElement,
+                              _ destination: String, _ layout: String, _ front: Bool) -> String {
+    let minimized = attribute(window, kAXMinimizedAttribute) as? Bool == true
+    if layout == "minimize" {
+      guard minimized || AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success
+      else { return "Can’t minimize" }
+      return "OK:Minimized"
+    }
+    if minimized {
+      guard front, AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
+      else { return "Unminimize first" }
+    }
+    if destination == "same" && layout == "keep" && front { return raise(app, window) }
     if attribute(window, "AXFullScreen") as? Bool == true { return "Exit full screen first" }
     guard let original = frame(window) else { return "Can’t read window" }
     let screens = NSScreen.screens
@@ -76,6 +135,7 @@ enum VoiceWindow {
     let pointer = NSEvent.mouseLocation
     let candidates = screens.filter { screen in
       switch destination {
+      case "same": return workArea(screen.frame, primaryTop: top).contains(center)
       case "current": return screen.frame.contains(pointer)
       case "other": return !workArea(screen.frame, primaryTop: top).contains(center)
       case "main": return screen == primary
@@ -90,8 +150,10 @@ enum VoiceWindow {
       return candidates.isEmpty ? "Display unavailable" : "Say “this screen”"
     }
     let area = workArea(target.visibleFrame, primaryTop: top)
-    if area.contains(center) { return "Already on display" }
-    let goal = placement(size: original.size, in: area)
+    if layout == "keep" && area.contains(center) {
+      return front ? raise(app, window) : "OK:Already on display"
+    }
+    let goal = placement(size: original.size, in: area, layout: layout)
     var point = goal.origin
     guard let position = AXValueCreate(.cgPoint, &point),
           AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position) == .success
@@ -105,6 +167,11 @@ enum VoiceWindow {
     }
     guard let moved = frame(window), area.contains(CGPoint(x: moved.midX, y: moved.midY))
     else { return "Move unconfirmed" }
-    return "Window moved"
+    let focus = front ? raise(app, window) : "OK:Window moved"
+    if layout != "keep" && (abs(moved.minX - goal.minX) > 3 || abs(moved.minY - goal.minY) > 3 ||
+        abs(moved.width - goal.width) > 3 || abs(moved.height - goal.height) > 3) {
+      return "App limited layout"
+    }
+    return focus
   }
 }

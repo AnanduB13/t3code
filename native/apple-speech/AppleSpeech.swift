@@ -1,7 +1,7 @@
 // t3-apple-speech available                      -> {"value":"en-US,fr-FR,..."}
 // t3-apple-speech prepare <locale>               -> {"value":"en-US"}  (resolved locale)
 // t3-apple-speech transcribe <locale> <wav-path> -> {"value":"..."}    (transcript)
-// t3-apple-speech move-window <app> <display>   -> plain text panel status
+// t3-apple-speech move-window <app> <display> <layout> <focus> -> status
 // Exit codes are consumed by AppleSpeech.ts; failures print one message line to stderr.
 
 import Foundation
@@ -19,8 +19,16 @@ struct AppleSpeech {
     let arguments = Array(CommandLine.arguments.dropFirst())
     do {
       switch (arguments.first, arguments.count) {
-      case ("move-window", 3):
-        print(VoiceWindow.move(appName: arguments[1], destination: arguments[2]))
+      case ("move-window", 5):
+        print(VoiceWindow.move(appName: arguments[1], destination: arguments[2],
+                               layout: arguments[3], front: arguments[4] == "front"))
+      case ("selected-window", 9):
+        guard let pid = Int32(arguments[1]), pid > 0,
+              let x = Double(arguments[2]), let y = Double(arguments[3]),
+              let width = Double(arguments[4]), let height = Double(arguments[5])
+        else { fail(.usage, "Invalid window identity.") }
+        print(VoiceWindow.selected(pid: pid, bounds: CGRect(x: x, y: y, width: width, height: height),
+                                   destination: arguments[6], layout: arguments[7], front: arguments[8] == "front"))
       case ("available", 1):
         try write(try await AppleSpeechEngine.supportedLocales().joined(separator: ","))
       case ("prepare", 2):

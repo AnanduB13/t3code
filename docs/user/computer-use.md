@@ -109,7 +109,8 @@ These commands bring the destination forward. Say “Quit Spotify” to close Sp
 chat as Computer Use requests under its normal permissions. Audio stays on the Mac.
 Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.
 
-To move an open app’s main window without switching focus, point at the destination display and
-say “Bring WhatsApp here” or “Move WhatsApp to this screen.” You can also name the built-in,
-external, main, or other display. Use “this screen” if several displays match. Exit full screen
-and unminimize the window first. T3 needs macOS Accessibility access to move windows.
+Point at the destination display and say “Bring WhatsApp here” to move it and bring it forward.
+Say “Move WhatsApp here” to leave your current app in front. You can combine display and layout
+requests, such as “Put Safari on the left half of my external monitor” or “Bring Discord here and
+maximize it.” Use “Focus Mail”, “Minimize Mail”, or “Restore Mail” to manage an existing window. You can also name the built-in,
+external, main, or other display. Use “this screen” if several displays match. Exit full screen before resizing a window. T3 needs macOS Accessibility access to move windows.

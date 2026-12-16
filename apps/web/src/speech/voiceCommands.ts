@@ -1,3 +1,4 @@
+import type { ComputerWindowPlacement } from "@t3tools/contracts";
 const shortcuts = new Map([
   ["spotify", "Spotify"],
   ["discord", "Discord"],
@@ -39,27 +40,58 @@ export function voiceShortcutSession() {
   };
 }
 
+function displayFor(words: string): ComputerWindowPlacement["display"] {
+  if (/\b(?:other|second)\b/.test(words)) return "other";
+  if (/\b(?:main|primary)\b/.test(words)) return "main";
+  if (/\bexternal\b/.test(words)) return "external";
+  if (/\b(?:built|mac|macbook|laptop)\b/.test(words)) return "builtin";
+  return "current";
+}
+
+// Parse the verb, destination and layout independently so they compose across apps.
 export function voiceWindowMove(text: string) {
   const command = normalizeRequest(text);
-  const prefix = /^(?:move|bring|send|put|shift) (?:the )?/.exec(command);
-  if (!prefix) return;
-  const target =
-    / (?:over )?(?:(?:on|onto|to) )?(here|(?:(?:the|my) )?(?:this|current|other|second|main|primary|external|built[- ]in|mac|macbook|laptop) (?:monitor|display|screen)|(?:the |my )?(?:monitor|display|screen) (?:that )?i(?: am|['’]m) (?:currently )?(?:using|on)(?: (?:currently|right now))?)$/.exec(
+  const prefix =
+    /^(move|bring|send|put|shift|focus|restore|minimi[sz]e|maximi[sz]e|cent(?:er|re)|tile|snap) (?:the )?/.exec(
       command,
     );
-  if (!target) return;
-  const app = command.slice(prefix[0].length, target.index).replace(/ window$/, "");
+  if (!prefix) return;
+  const verb = prefix[1]!;
+  let rest = command.slice(prefix[0].length);
+  let front = /^(bring|focus|restore)$/.test(verb);
+  let layout: ComputerWindowPlacement["layout"] = "keep";
+  if (/^maximi/.test(verb)) layout = "maximize";
+  if (/^minimi/.test(verb)) layout = "minimize";
+  if (/^cent/.test(verb)) layout = "center";
+  const focusSuffix = / (?:and bring it )?(?:to |in )?(?:the )?(?:front|foreground)$/;
+  if (focusSuffix.test(rest)) {
+    front = true;
+    rest = rest.replace(focusSuffix, "");
+  }
+  if (/ and maximi[sz]e it$/.test(rest)) {
+    layout = "maximize";
+    rest = rest.replace(/ and maximi[sz]e it$/, "");
+  }
+  const target =
+    / (?:over )?(?:(?:on|onto|to|of) )?(here|my (?:screen|monitor|display)|(?:(?:the|my) )?(?:this|current|other|second|main|primary|external|built[- ]in|mac|macbook|laptop) (?:monitor|display|screen)|(?:the |my )?(?:monitor|display|screen) (?:that )?i(?: am|['’]m) (?:currently )?(?:using|on)(?: (?:currently|right now))?)$/.exec(
+      rest,
+    );
+  const display = target ? displayFor(target[1]!) : "same";
+  if (target) rest = rest.slice(0, target.index);
+  const side = / (?:(?:on|to) )?(?:the )?(left|right|top|bottom)(?: half| side)?$/.exec(rest);
+  if (side) {
+    layout = side[1] as ComputerWindowPlacement["layout"];
+    rest = rest.slice(0, side.index);
+  }
+  if (!front && !target && layout === "keep") return;
+  if (layout === "minimize" && (front || target)) return;
+  const app = rest.replace(/ window$/, "").replace(/^what[’']?s up$/, "whatsapp");
   if (
     !/^[\p{L}\p{N}][\p{L}\p{N} '’+.-]{0,59}$/u.test(app) ||
-    /\b(?:and|then|or|from|to|on)\b/.test(app)
+    /\b(?:and|then|or|from|to|on|it|this|that|my|in|please)\b/.test(app)
   )
     return;
-  const display = target[1]!;
-  if (/\b(?:other|second)\b/.test(display)) return { app, display: "other" } as const;
-  if (/\b(?:main|primary)\b/.test(display)) return { app, display: "main" } as const;
-  if (/\bexternal\b/.test(display)) return { app, display: "external" } as const;
-  if (/\b(?:built|mac|macbook|laptop)\b/.test(display)) return { app, display: "builtin" } as const;
-  return { app, display: "current" } as const;
+  return { app, display, layout, front };
 }
 
 export function voiceDestination(text: string) {
