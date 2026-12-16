@@ -1,3 +1,4 @@
+import { helperPath as appleSpeechHelperPath } from "../speech/AppleSpeech.ts";
 import { installVoicePanel } from "./VoicePanel.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -545,7 +546,7 @@ export const make = Effect.gen(function* () {
     yield* rendererHistory.register(window.webContents, { surface: "main" });
     if (environment.platform === "darwin") {
       window.setAutoHideCursor(false);
-      installVoicePanel(window);
+      installVoicePanel(window, appleSpeechHelperPath(environment));
     }
     let boundsPersistFiber: Fiber.Fiber<void, never> | undefined;
     let pendingBoundsPersistFiber: Fiber.Fiber<void, never> | undefined;

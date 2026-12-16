@@ -1,7 +1,7 @@
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useEffect } from "react";
 import workletUrl from "./pcmWorklet.ts?worker&url";
-import { utteranceDetector, voiceDestination } from "./voiceCommands";
+import { utteranceDetector, voiceShortcutSession, voiceWindowMove } from "./voiceCommands";
 
 const composers = new Set<{ owner: string; send: (text: string) => boolean }>();
 
@@ -56,6 +56,7 @@ export function useVoiceListener() {
       if (id !== generation) return;
       const node = new AudioWorkletNode(audio, "t3-pcm-capture", { channelCount: 1 });
       const detect = utteranceDetector();
+      const shortcut = voiceShortcutSession();
       let pending = Promise.resolve();
       node.port.onmessage = ({ data }) => {
         if (id !== generation || !(data instanceof Float32Array)) return;
@@ -76,7 +77,18 @@ export function useVoiceListener() {
               bridge.send("status", "Try again · listening");
               return;
             }
-            const destination = voiceDestination(text);
+            const action = shortcut(text, performance.now());
+            if ("askForApp" in action) {
+              bridge.send("status", "Which app?");
+              return;
+            }
+            const move = voiceWindowMove(text);
+            if (move && bridge.moveWindow) {
+              bridge.send("status", "Moving window…");
+              bridge.moveWindow(move.app, move.display);
+              return;
+            }
+            const destination = action.destination;
             if (destination) bridge.send("open", destination);
             else if (
               !target ||
@@ -87,7 +99,7 @@ export function useVoiceListener() {
               bridge.send("status", "Check active chat");
               return;
             }
-            bridge.send("status", "Listening…");
+            bridge.send("status", destination ? "Listening…" : "Sent to chat · listening");
           })
           .catch(() => {
             if (id === generation) bridge.send("status", "Try again · listening");

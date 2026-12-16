@@ -323,6 +323,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         ipcRenderer.off("voice:state", handler);
       };
     },
+    moveWindow(app, display) {
+      ipcRenderer.send("voice:command", "move-window", app, display);
+    },
     send(kind, value) {
       ipcRenderer.send("voice:command", kind, value);
     },

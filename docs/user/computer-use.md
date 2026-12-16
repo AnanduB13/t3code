@@ -108,3 +108,8 @@ Say “Open Spotify”, “Go to Gmail”, or “Write a mail” to open an app 
 These commands bring the destination forward. Say “Quit Spotify” to close Spotify normally. Other complete phrases go to the active
 chat as Computer Use requests under its normal permissions. Audio stays on the Mac.
 Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.
+
+To move an open app’s main window without switching focus, point at the destination display and
+say “Bring WhatsApp here” or “Move WhatsApp to this screen.” You can also name the built-in,
+external, main, or other display. Use “this screen” if several displays match. Exit full screen
+and unminimize the window first. T3 needs macOS Accessibility access to move windows.

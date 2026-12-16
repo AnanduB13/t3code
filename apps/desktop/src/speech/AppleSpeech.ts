@@ -76,6 +76,19 @@ export class AppleSpeech extends Context.Service<
 const unavailable: DesktopAppleSpeechResult = { ok: false, code: "unavailable" };
 const failed: DesktopAppleSpeechResult = { ok: false, code: "failed" };
 
+export function helperPath(environment: DesktopEnvironment.DesktopEnvironment["Service"]) {
+  return environment.isPackaged
+    ? environment.path.join(environment.resourcesPath, "apple-speech", "t3-apple-speech")
+    : environment.path.join(
+        environment.rootDir,
+        "native",
+        "apple-speech",
+        "build",
+        environment.processArch,
+        "t3-apple-speech",
+      );
+}
+
 export const layer = Layer.effect(
   AppleSpeech,
   Effect.gen(function* () {
@@ -88,16 +101,7 @@ export const layer = Layer.effect(
     let helper: string | undefined;
     // macOS 26 is Darwin 25, the helper's minimum deployment target.
     if (environment.platform === "darwin" && Number.parseInt(kernelRelease, 10) >= 25) {
-      const candidate = environment.isPackaged
-        ? environment.path.join(environment.resourcesPath, "apple-speech", "t3-apple-speech")
-        : environment.path.join(
-            environment.rootDir,
-            "native",
-            "apple-speech",
-            "build",
-            environment.processArch,
-            "t3-apple-speech",
-          );
+      const candidate = helperPath(environment);
       if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false)))
         helper = candidate;
     }

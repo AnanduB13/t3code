@@ -1,6 +1,7 @@
 // t3-apple-speech available                      -> {"value":"en-US,fr-FR,..."}
 // t3-apple-speech prepare <locale>               -> {"value":"en-US"}  (resolved locale)
 // t3-apple-speech transcribe <locale> <wav-path> -> {"value":"..."}    (transcript)
+// t3-apple-speech move-window <app> <display>   -> plain text panel status
 // Exit codes are consumed by AppleSpeech.ts; failures print one message line to stderr.
 
 import Foundation
@@ -18,6 +19,8 @@ struct AppleSpeech {
     let arguments = Array(CommandLine.arguments.dropFirst())
     do {
       switch (arguments.first, arguments.count) {
+      case ("move-window", 3):
+        print(VoiceWindow.move(appName: arguments[1], destination: arguments[2]))
       case ("available", 1):
         try write(try await AppleSpeechEngine.supportedLocales().joined(separator: ","))
       case ("prepare", 2):

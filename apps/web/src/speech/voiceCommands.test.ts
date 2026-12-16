@@ -1,5 +1,10 @@
 import { it, expect } from "vite-plus/test";
-import { utteranceDetector, voiceDestination } from "./voiceCommands";
+import {
+  utteranceDetector,
+  voiceDestination,
+  voiceShortcutSession,
+  voiceWindowMove,
+} from "./voiceCommands";
 it("only opens complete shortcuts", () => {
   expect(voiceDestination("Open Spotify.")).toBe("Spotify");
   expect(voiceDestination("Quit Spotify.")).toBe("quit-spotify");
@@ -36,4 +41,47 @@ it("waits for a pause and ignores noise", () => {
     expect(push(frame)).toBeUndefined();
   expect(push(silence)?.length).toBeGreaterThan(0);
   expect(push(silence)).toBeUndefined();
+});
+
+it("understands polite requests without accepting additional actions", () => {
+  expect(voiceDestination("Can you open Spotify please?")).toBe("Spotify");
+  expect(voiceDestination("Could you please open WhatsApp?")).toBe("WhatsApp");
+  expect(voiceDestination("Please, close Spotify.")).toBe("quit-spotify");
+  expect(voiceDestination("Can you please not close Spotify?")).toBeUndefined();
+});
+
+it.each([
+  ["Move WhatsApp to the monitor that I'm using currently.", "whatsapp", "current"],
+  ["Could you move WhatsApp to the monitor I’m currently using?", "whatsapp", "current"],
+  ["Please bring the WhatsApp window here", "whatsapp", "current"],
+  ["Move WhatsApp to this screen", "whatsapp", "current"],
+  ["Move Discord to my other monitor please.", "discord", "other"],
+  ["Send Safari to my Mac display", "safari", "builtin"],
+  ["Move Google Chrome to the external display", "google chrome", "external"],
+  ["Move Finder to the main screen", "finder", "main"],
+])("targets one window for %s", (phrase, app, display) => {
+  expect(voiceWindowMove(phrase)).toEqual({ app, display });
+});
+
+it("leaves negated, incomplete and compound requests alone", () => {
+  for (const phrase of [
+    "Don’t move Spotify here",
+    "Move WhatsApp",
+    "Move it to a folder",
+    "Move WhatsApp here and open Gmail",
+    "Move Finder and WhatsApp here",
+  ]) {
+    expect(voiceWindowMove(phrase)).toBeUndefined();
+  }
+});
+
+it("joins only an immediate, known app after a spoken pause", () => {
+  const hear = voiceShortcutSession();
+  expect(hear("Can you open?", 100)).toEqual({ askForApp: true });
+  expect(hear("Spotify please.", 1500)).toEqual({ destination: "Spotify" });
+  expect(hear("Spotify", 2000)).toEqual({ destination: undefined });
+  hear("Open", 3000);
+  expect(hear("WhatsApp", 9000)).toEqual({ destination: undefined });
+  hear("Open", 10000);
+  expect(hear("my last conversation", 11000)).toEqual({ destination: undefined });
 });

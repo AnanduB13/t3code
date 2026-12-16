@@ -66,7 +66,7 @@ export function markControlledWindow(bounds: Electron.Rectangle) {
   };
 }
 
-export function installVoicePanel(owner: BrowserWindow) {
+export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
   let panel: BrowserWindow | undefined;
   let muted = false;
   const notify = (state: "listen" | "mute" | "stop") => {
@@ -118,11 +118,30 @@ export function installVoicePanel(owner: BrowserWindow) {
         )
         .catch(() => {});
   };
-  const receive = (event: Electron.IpcMainEvent, kind: string, value: string) => {
+  const receive = (event: Electron.IpcMainEvent, kind: string, value: string, display?: string) => {
     if (event.sender !== owner.webContents || !panel || typeof value !== "string") return;
     if (kind === "stop") return stop();
     if (muted) return;
     if (kind === "status") return status(value);
+    if (kind === "move-window") {
+      if (
+        !display ||
+        !["current", "other", "main", "builtin", "external"].includes(display) ||
+        !/^[\p{L}\p{N}][\p{L}\p{N} '’+.-]{0,59}$/u.test(value)
+      )
+        return status("Check app name");
+      const current = panel;
+      NodeChildProcess.execFile(
+        helperPath,
+        ["move-window", value, display],
+        { timeout: 5000 },
+        (error, output) => {
+          if (panel !== current || muted) return;
+          status(error ? "Move failed" : output.trim() || "Move unconfirmed");
+        },
+      );
+      return;
+    }
     if (kind !== "open") return;
     if (value === "quit-spotify") {
       // Request a normal quit only for an existing Spotify instance. Never force termination.
