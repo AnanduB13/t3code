@@ -46,6 +46,22 @@ describe("Mac background controls", () => {
     expect(field.setValue).toHaveBeenCalledExactlyOnceWith("AAPL");
     expect(button.press).toHaveBeenCalledTimes(1);
   });
+  it("ignores offscreen rows in large folders when matching visible controls", async () => {
+    const { run, children, button } = setup([{ action: "click", target: "Go" }]);
+    const row = { ...control("Go", "button"), bounds: { x: -700, y: 800, width: 100, height: 30 } };
+    children.push(...Array.from({ length: 1600 }, () => row));
+    expect((await run()).completedSteps).toBe(1);
+    expect(button.press).toHaveBeenCalledOnce();
+    expect(row.press).not.toHaveBeenCalled();
+  });
+  it("reports a partial view without acting on ambiguous large groups", async () => {
+    const { run, children, button } = setup([{ action: "click", target: "Go" }]);
+    children.push(...Array.from({ length: 1600 }, () => button));
+    const result = await run();
+    expect(result.background?.text).toContain("omitted");
+    expect(result.completedSteps).toBe(0);
+    expect(button.press).not.toHaveBeenCalled();
+  });
   it("rejects the whole batch before dispatching unsupported physical input", async () => {
     const { run, button } = setup([
       { action: "click", target: "Go" },

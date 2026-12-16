@@ -58,6 +58,8 @@ export const validateBackgroundInput = (input: ComputerUseActInput) => {
 const canPress = (node: Control) => node.actions.some((name) => /^(AX)?press$/i.test(name));
 
 const readControls = async (window: Control) => {
+  const viewport = window.bounds;
+  let truncated = false;
   const elements: ComputerUseElement[] = [];
   const controls: Control[] = [];
   const queue: { node: Control; depth: number; parentIndex?: number }[] = [
@@ -81,12 +83,25 @@ const readControls = async (window: Control) => {
       enabled: node.enabled && node.visible,
       ...node.bounds,
     });
-    const children = await node.children();
-    if (queue.length + children.length > 1500 || (children.length && depth >= 32))
-      throw new Error("Window is too complex to match a unique background control safely.");
+    // Finder exposes every file in a folder, including rows far outside the viewport.
+    const children = (await node.children()).filter((child) => {
+      const rect = child.bounds;
+      if (!rect || !viewport || rect.width <= 0 || rect.height <= 0) return true;
+      return (
+        child.visible &&
+        rect.x < viewport.x + viewport.width &&
+        rect.y < viewport.y + viewport.height &&
+        rect.x + rect.width > viewport.x &&
+        rect.y + rect.height > viewport.y
+      );
+    });
+    if (queue.length + children.length > 1500 || (children.length && depth >= 32)) {
+      truncated = true;
+      continue;
+    }
     for (const child of children) queue.push({ node: child, depth: depth + 1, parentIndex: index });
   }
-  return { elements, controls };
+  return { elements, controls, truncated };
 };
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -111,6 +126,10 @@ export async function runBackgroundActions(
         const deadline = performance.now() + (step.timeoutMs ?? 5000);
         for (;;) {
           latest = await readControls(window);
+          if (latest.truncated && step.action !== "wait_for")
+            throw new Error(
+              "Cannot safely select a unique control in this large window. Narrow the view first.",
+            );
           const target = step.target!;
           let element: ComputerUseElement;
           try {
@@ -148,8 +167,12 @@ export async function runBackgroundActions(
   let text: string | undefined;
   let observationError: string | undefined;
   try {
-    if (input.observe !== "none")
-      text = describeCompactTree((latest ?? (await readControls(window))).elements);
+    if (input.observe !== "none") {
+      const snapshot = latest ?? (await readControls(window));
+      text = describeCompactTree(snapshot.elements);
+      if (snapshot.truncated)
+        text += "\nSome large groups were omitted. Narrow the view before editing.";
+    }
   } catch (error) {
     observationError = reason(error);
   }
