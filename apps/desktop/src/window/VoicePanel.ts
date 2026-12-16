@@ -130,8 +130,10 @@ export function installVoicePanel(owner: BrowserWindow) {
         ObjC.import("AppKit");
         function run() {
           const matches=$.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.spotify.client");
-          if (!matches.count) return "Spotify already closed";
-          if (matches.count!==1) return "Multiple Spotify instances";
+          // JavaScript for Automation bridges NSUInteger to a string on macOS.
+          const count=Number(matches.count);
+          if (count===0) return "Spotify already closed";
+          if (count!==1) return "Multiple Spotify instances";
           const spotify=matches.objectAtIndex(0);
           if (!spotify.terminate) return "Quit declined";
           for(let i=0;i<30&&!spotify.terminated;i++) $.NSThread.sleepForTimeInterval(0.1);
