@@ -105,6 +105,6 @@ Use **Mute** to release the microphone and **Stop** or the shortcut to end the s
 Listening continues across chats. Keep one chat open for agent requests. Stopping listening does not cancel work already submitted.
 
 Say “Open Spotify”, “Go to Gmail”, or “Write a mail” to open an app or browser directly.
-These commands bring the destination forward. Other complete phrases go to the active
+These commands bring the destination forward. Say “Quit Spotify” to close Spotify normally. Other complete phrases go to the active
 chat as Computer Use requests under its normal permissions. Audio stays on the Mac.
 Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.

@@ -124,6 +124,29 @@ export function installVoicePanel(owner: BrowserWindow) {
     if (muted) return;
     if (kind === "status") return status(value);
     if (kind !== "open") return;
+    if (value === "quit-spotify") {
+      // Request a normal quit only for an existing Spotify instance. Never force termination.
+      const script = `
+        ObjC.import("AppKit");
+        function run() {
+          const matches=$.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.spotify.client");
+          if (!matches.count) return "Spotify already closed";
+          if (matches.count!==1) return "Multiple Spotify instances";
+          const spotify=matches.objectAtIndex(0);
+          if (!spotify.terminate) return "Quit declined";
+          for(let i=0;i<30&&!spotify.terminated;i++) $.NSThread.sleepForTimeInterval(0.1);
+          return spotify.terminated ? "Spotify closed" : "Check Spotify";
+        }`;
+      NodeChildProcess.execFile(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 5000 },
+        (error, output) => {
+          if (panel && !muted) status(error ? "Check Spotify" : output.trim());
+        },
+      );
+      return;
+    }
     const url = destinations.get(value);
     if (url) void shell.openExternal(url).catch(() => status("Could not open browser"));
     else if (apps.has(value))

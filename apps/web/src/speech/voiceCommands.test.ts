@@ -2,6 +2,10 @@ import { it, expect } from "vite-plus/test";
 import { utteranceDetector, voiceDestination } from "./voiceCommands";
 it("only opens complete shortcuts", () => {
   expect(voiceDestination("Open Spotify.")).toBe("Spotify");
+  expect(voiceDestination("Quit Spotify.")).toBe("quit-spotify");
+  expect(voiceDestination("Close Spotify")).toBe("quit-spotify");
+  expect(voiceDestination("Do not quit Spotify")).toBeUndefined();
+  expect(voiceDestination("Quit Spotify and reopen it")).toBeUndefined();
   expect(voiceDestination("Go to Gmail")).toBe("gmail");
   expect(voiceDestination("Write a mail")).toBe("compose");
   expect(voiceDestination("Ride a mail.")).toBe("compose");

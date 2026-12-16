@@ -17,6 +17,7 @@ export function voiceDestination(text: string) {
     .toLowerCase()
     .replace(/[.!?]+$/, "")
     .replace(/\s+/g, " ");
+  if (/^(quit|exit|close) spotify$/.test(command)) return "quit-spotify";
   // Apple Speech can transcribe "write a mail" this way. Only open an empty draft.
   if (
     command === "ride a mail" ||
