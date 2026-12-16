@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Electron computer use drives native capture and input with Node timers and hashes.
+import { markControlledWindow } from "../window/VoicePanel.ts";
 import { ComputerUseActInput } from "@t3tools/contracts";
 import type {
   ComputerUseActResult,
@@ -771,6 +772,7 @@ const executeBackground = async (raw: unknown, signal: AbortSignal) => {
   const pid = await macWindowOwner(Number(target.nativeKey.match(/^handle:(\d+)$/)?.[1]));
   requireNotAborted(signal);
   const request: BackgroundRequest = { pid, title: target.title, bounds: target.bounds, input };
+  const dismiss = markControlledWindow(target.bounds);
   return new Promise<ComputerUseActResult>((resolve, reject) => {
     const worker = NodeChildProcess.fork(
       NodePath.join(__dirname, "computerUse", "BackgroundWorker.cjs"),
@@ -808,7 +810,7 @@ const executeBackground = async (raw: unknown, signal: AbortSignal) => {
     worker.send(request, (error) => {
       if (error) finish(error);
     });
-  });
+  }).finally(dismiss);
 };
 
 async function executeComputerUseNow(

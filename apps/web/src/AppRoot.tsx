@@ -1,3 +1,4 @@
+import { useVoiceListener } from "./speech/useVoiceCommands";
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
@@ -45,6 +46,7 @@ function AppNotifications({ router }: { readonly router: AppRouter }) {
 
 // Keep webviews outside the router but inside its atom registry so route changes preserve them.
 export function AppRoot({ router }: { readonly router: AppRouter }) {
+  useVoiceListener();
   return (
     <I18nProvider>
       <AppAtomRegistryProvider>

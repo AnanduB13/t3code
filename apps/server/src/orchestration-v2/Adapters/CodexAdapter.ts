@@ -1031,7 +1031,7 @@ function codexReasoningEffort(
   // Keep the selected model and service tier. Only the current tool turn uses light reasoning.
   if (
     computerTask &&
-    /-astra$/.test(modelSelection.model) &&
+    /-(astra|sol)$/.test(modelSelection.model) &&
     descriptor?.type === "select" &&
     descriptor.options.some(({ id }) => id === "low")
   ) {
@@ -1074,24 +1074,39 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
           item.type === "text" &&
           item.text.trimStart().startsWith(CODEX_COMPUTER_USE_PLUGIN_REFERENCE),
       );
-    const selectedEffort = codexReasoningEffort(
-      input.models ?? [],
-      input.modelSelection,
-      computerTask,
-    );
+    const fastModel =
+      computerTask &&
+      input.modelSelection.model.endsWith("-astra") &&
+      !input.subscriptionSharing &&
+      !getCodexServiceTierOptionValue(input.modelSelection) &&
+      input.models?.find(
+        (candidate) =>
+          candidate.slug === "gpt-6.2-sol" &&
+          !candidate.isCustom &&
+          candidate.capabilities?.optionDescriptors?.some(
+            (option) =>
+              option.id === "reasoningEffort" &&
+              option.type === "select" &&
+              option.options.some((item) => item.id === "low"),
+          ),
+      );
+    const turnSelection = fastModel
+      ? { ...input.modelSelection, model: fastModel.slug }
+      : input.modelSelection;
+    const selectedEffort = codexReasoningEffort(input.models ?? [], turnSelection, computerTask);
     const effort =
       selectedEffort === undefined ? undefined : yield* decodeTurnReasoningEffort(selectedEffort);
     // ChatGPT subscription sharing rejects service tiers.
     const serviceTier =
       input.subscriptionSharing === true
         ? undefined
-        : getCodexServiceTierOptionValue(input.modelSelection);
+        : getCodexServiceTierOptionValue(turnSelection);
     // A chosen program goes as is, even one the model lacks, so Codex rejects it visibly.
     const cyberAccessProgram =
       input.cyberAccess === undefined
         ? undefined
         : [
-            getModelSelectionStringOptionValue(input.modelSelection, "cyberAccessProgram"),
+            getModelSelectionStringOptionValue(turnSelection, "cyberAccessProgram"),
             input.cyberAccess.defaultProgram,
           ].find(isCodexCyberAccessProgram);
     // MCP-written app context must be quoted user input, not developer instructions.
@@ -1105,7 +1120,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       input.hasT3Mcp === true
         ? buildCodexAdditionalContext(
             {
-              model: input.modelSelection.model,
+              model: turnSelection.model,
               reasoningEffort: effort ?? undefined,
               agentFeedback: input.agentFeedback ?? "off",
             },
@@ -1134,7 +1149,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       input: input.codexInput,
       ...(additionalContext ? { additionalContext } : {}),
       cwd: input.runtimePolicy.cwd,
-      model: input.modelSelection.model,
+      model: turnSelection.model,
       // Catalogues can default summaries to "none", and turn/start overrides the user's config,
       // so pass theirs through or `auto`: some providers (Amazon Bedrock) reject `detailed`.
       summary: input.configuredReasoningSummary ?? "auto",
@@ -1150,7 +1165,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       collaborationMode: {
         mode: input.runtimePolicy.interactionMode,
         settings: {
-          model: input.modelSelection.model,
+          model: turnSelection.model,
           ...(effort === undefined ? {} : { reasoning_effort: effort }),
         },
       },

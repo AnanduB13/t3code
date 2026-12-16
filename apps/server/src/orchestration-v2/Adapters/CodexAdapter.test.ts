@@ -177,6 +177,43 @@ describe("CodexAdapter assistant message streaming", () => {
 });
 
 describe("CodexAdapter runtime policy", () => {
+  it.effect("routes a marked Astra turn to available Sol with low effort", () =>
+    Effect.gen(function* () {
+      const params = yield* CodexAdapter.buildCodexTurnStartParams({
+        nativeThreadId: "computer-test",
+        codexInput: [
+          {
+            type: "text",
+            text: "[@T3 Computer Use](plugin://t3-computer-use@personal) find Spotify",
+          },
+        ],
+        runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+        computerUseToolsAvailable: true,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.3-astra" },
+        models: [
+          {
+            slug: "gpt-6.2-sol",
+            name: "Sol",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "reasoningEffort",
+                  type: "select",
+                  label: "Reasoning",
+                  currentValue: "high",
+                  options: [{ id: "low", label: "Low" }],
+                },
+              ],
+            },
+          },
+        ],
+      });
+      assert.equal(params.model, "gpt-6.2-sol");
+      assert.equal(params.collaborationMode?.settings.model, params.model);
+      assert.equal(params.effort, "low");
+    }),
+  );
   it.effect("uses low effort only on marked, supported Astra Computer Use turns", () =>
     Effect.gen(function* () {
       for (const [text, enabled, mode, low, expected] of [

@@ -314,6 +314,19 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.WRITE_CLIPBOARD_PNG_CHANNEL, png),
   checkSystemPermission: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL, pane),
+  voiceControl: {
+    subscribe(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, state: "listen" | "mute" | "stop") =>
+        listener(state);
+      ipcRenderer.on("voice:state", handler);
+      return () => {
+        ipcRenderer.off("voice:state", handler);
+      };
+    },
+    send(kind, value) {
+      ipcRenderer.send("voice:command", kind, value);
+    },
+  },
   appleSpeech: {
     supportedLocales: () =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_AVAILABLE_CHANNEL, undefined),

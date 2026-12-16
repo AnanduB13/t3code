@@ -1,0 +1,140 @@
+import { BrowserWindow, globalShortcut, ipcMain, screen, shell } from "electron";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Launch a fixed macOS app from the Electron IPC callback.
+import * as NodeChildProcess from "node:child_process";
+
+const shortcut = "Command+Shift+Space";
+const destinations = new Map([
+  ["gmail", "https://mail.google.com/"],
+  ["compose", "https://mail.google.com/mail/?view=cm&fs=1"],
+  ["youtube", "https://www.youtube.com/"],
+]);
+const apps = new Set(["Spotify", "Finder", "Discord", "WhatsApp", "System Settings", "Safari"]);
+
+function floating(width: number, height: number, x: number, y: number) {
+  const win = new BrowserWindow({
+    width,
+    height,
+    x,
+    y,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    focusable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  return win;
+}
+
+function render(win: BrowserWindow, html: string) {
+  const page =
+    '<meta charset="utf-8"><style>body{margin:0;background:#202127f5;color:white;border-radius:18px;font:13px -apple-system;display:flex;align-items:center;justify-content:center;gap:10px;-webkit-app-region:drag}a{color:white;text-decoration:none;background:#ffffff18;padding:8px 12px;border-radius:16px;-webkit-app-region:no-drag}span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>' +
+    html;
+  void win
+    .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(page))
+    .then(() => {
+      if (!win.isDestroyed()) win.showInactive();
+    })
+    .catch(() => {});
+}
+
+export function markControlledWindow(bounds: Electron.Rectangle) {
+  const display = screen.getDisplayMatching(bounds).workArea;
+  const badge = floating(
+    206,
+    36,
+    Math.max(display.x, Math.min(bounds.x + bounds.width - 215, display.x + display.width - 206)),
+    Math.max(display.y, bounds.y + 6),
+  );
+  badge.setIgnoreMouseEvents(true);
+  render(badge, '<b style="color:#ff827d">●</b> T3 controlling this window');
+  return () => {
+    if (!badge.isDestroyed()) badge.destroy();
+  };
+}
+
+export function installVoicePanel(owner: BrowserWindow) {
+  let panel: BrowserWindow | undefined;
+  let muted = false;
+  const notify = (state: "listen" | "mute" | "stop") => {
+    if (!owner.isDestroyed()) owner.webContents.send("voice:state", state);
+  };
+  const stop = () => {
+    if (!panel) return;
+    const old = panel;
+    panel = undefined;
+    old.destroy();
+    notify("stop");
+  };
+  const toggle = () => {
+    if (panel) return stop();
+    const { x, y, width } = screen.getDisplayMatching(owner.getBounds()).workArea;
+    panel = floating(340, 52, Math.round(x + (width - 340) / 2), y + 14);
+    const current = panel;
+    panel.once("closed", () => {
+      if (panel === current) {
+        panel = undefined;
+        notify("stop");
+      }
+    });
+    muted = false;
+    panel.webContents.on("will-navigate", (event, url) => {
+      event.preventDefault();
+      if (url === "https://voice.invalid/stop") return stop();
+      if (url !== "https://voice.invalid/mute" || !panel) return;
+      muted = !muted;
+      notify(muted ? "mute" : "listen");
+      void panel.webContents.executeJavaScript(
+        'document.querySelector("a").textContent=' + JSON.stringify(muted ? "Unmute" : "Mute"),
+      );
+      status(muted ? "Muted" : "Starting…");
+    });
+    panel.webContents.once("did-finish-load", () => {
+      if (panel === current) notify("listen");
+    });
+    render(
+      panel,
+      '<b style="color:#63e5bd">●</b><span>Starting…</span><a href="https://voice.invalid/mute">Mute</a><a href="https://voice.invalid/stop">Stop</a>',
+    );
+  };
+  const status = (text: string) => {
+    if (panel)
+      void panel.webContents
+        .executeJavaScript(
+          'document.querySelector("span").textContent=' + JSON.stringify(text.slice(0, 80)),
+        )
+        .catch(() => {});
+  };
+  const receive = (event: Electron.IpcMainEvent, kind: string, value: string) => {
+    if (event.sender !== owner.webContents || !panel || typeof value !== "string") return;
+    if (kind === "stop") return stop();
+    if (muted) return;
+    if (kind === "status") return status(value);
+    if (kind !== "open") return;
+    const url = destinations.get(value);
+    if (url) void shell.openExternal(url).catch(() => status("Could not open browser"));
+    else if (apps.has(value))
+      NodeChildProcess.execFile("/usr/bin/open", ["-a", value], (error) => {
+        if (error) status("App unavailable");
+      });
+  };
+  if (!globalShortcut.register(shortcut, toggle)) {
+    // oxlint-disable-next-line effecttsgo/global-console -- Electron startup diagnostics before the renderer loads.
+    console.warn("Voice shortcut unavailable");
+    return;
+  }
+  ipcMain.on("voice:command", receive);
+  owner.webContents.on("did-start-navigation", (_event, _url, inPlace, main) => {
+    if (main && !inPlace) stop();
+  });
+  owner.webContents.on("render-process-gone", stop);
+  owner.once("closed", () => {
+    stop();
+    globalShortcut.unregister(shortcut);
+    ipcMain.off("voice:command", receive);
+  });
+}

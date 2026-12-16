@@ -35,7 +35,7 @@ type Control = Pick<
 
 export const validateBackgroundInput = (input: ComputerUseActInput) => {
   if ((!input.app && !input.windowId) || (input.app && input.windowId))
-    throw new Error("Specify a single inactive window by exact title or windowId.");
+    throw new Error("Specify a single open window by exact title or windowId.");
   if (input.observe === "screenshot" || input.mode === "foreground")
     throw new Error("Background actions only support text observations.");
   for (const step of input.steps) {
@@ -93,24 +93,17 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 
 // Work exclusively with AX handles. Never synthesize input, change focus, or use the clipboard.
 export async function runBackgroundActions(
-  { input, title, bounds, pid }: BackgroundRequest,
+  { input, title, bounds }: BackgroundRequest,
   window: Control,
-  foregroundPid: () => Promise<number | null>,
 ): Promise<ComputerUseActResult> {
   validateBackgroundInput(input);
   const start = performance.now();
-  const assertInactive = async () => {
-    const active = await foregroundPid();
-    if (!active || active === pid)
-      throw new Error("The app is in use or foreground focus is unknown. Background work stopped.");
-  };
   let completedSteps = 0;
   let pointer: NonNullable<ComputerUseActResult["background"]>["pointer"];
   let failedStep: ComputerUseActResult["failedStep"];
   let latest: Awaited<ReturnType<typeof readControls>> | undefined;
   for (const [index, step] of input.steps.entries()) {
     try {
-      await assertInactive();
       if (step.action === "wait") {
         await NodeTimersPromises.setTimeout(step.timeoutMs);
         latest = undefined;
@@ -125,7 +118,7 @@ export async function runBackgroundActions(
           } catch (error) {
             if (step.action !== "wait_for" || performance.now() >= deadline) throw error;
             await NodeTimersPromises.setTimeout(80);
-            await assertInactive();
+
             continue;
           }
           if (step.action === "wait_for") break;
@@ -133,7 +126,7 @@ export async function runBackgroundActions(
           if (element.label?.trim().toLowerCase() !== target.trim().toLowerCase())
             throw new Error("Use an exact accessible control label for background actions.");
           const point = targetPoint(element);
-          await assertInactive();
+
           if (step.action === "click" && canPress(control)) await control.press();
           else if (step.action === "type" && control.editable) await control.setValue(step.text!);
           else throw new Error("Control does not support this background action.");
@@ -155,7 +148,6 @@ export async function runBackgroundActions(
   let text: string | undefined;
   let observationError: string | undefined;
   try {
-    await assertInactive();
     if (input.observe !== "none")
       text = describeCompactTree((latest ?? (await readControls(window))).elements);
   } catch (error) {
@@ -182,9 +174,5 @@ export async function executeBackgroundRequest(api: typeof App, request: Backgro
   );
   if (matching.length !== 1)
     throw new Error("Could not uniquely identify the background window. List windows again.");
-  return runBackgroundActions(
-    request,
-    matching[0]!,
-    async () => (await api.foreground({ timeout: 0 })).pid,
-  );
+  return runBackgroundActions(request, matching[0]!);
 }

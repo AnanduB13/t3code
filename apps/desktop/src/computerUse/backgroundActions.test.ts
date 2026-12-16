@@ -24,14 +24,13 @@ function setup(steps: BackgroundRequest["input"]["steps"]) {
   const button = control("Go", "button");
   const children = [field, button];
   const window = { ...control("Editor", "window"), bounds, children: async () => children };
-  const foreground = vi.fn(async () => 11);
+
   const run = () =>
     runBackgroundActions(
       { title: "Editor", bounds, pid: 12, input: { windowId: "w", steps } },
       window,
-      foreground,
     );
-  return { run, button, field, foreground, children };
+  return { run, button, field, children };
 }
 describe("Mac background controls", () => {
   it("sets the field and presses its button using native handles, returning window-relative pointer telemetry", async () => {
@@ -53,12 +52,6 @@ describe("Mac background controls", () => {
       { action: "key", key: "Enter" },
     ]);
     await expect(run()).rejects.toThrow(/targeted type/);
-    expect(button.press).not.toHaveBeenCalled();
-  });
-  it("stops immediately when the user switches to the app during lookup", async () => {
-    const { run, button, foreground } = setup([{ action: "click", target: "Go" }]);
-    foreground.mockResolvedValueOnce(11).mockResolvedValue(12);
-    expect((await run()).failedStep?.reason).toContain("in use");
     expect(button.press).not.toHaveBeenCalled();
   });
   it("skips secure fields in observations and rejects writes to them", async () => {

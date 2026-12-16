@@ -1439,6 +1439,10 @@ export interface DesktopBridge {
   };
   preview: DesktopPreviewBridge;
   /** On-device dictation through macOS 26 SpeechAnalyzer; absent in older desktop builds. */
+  voiceControl?: {
+    subscribe(listener: (state: "listen" | "mute" | "stop") => void): () => void;
+    send(kind: "status" | "open" | "stop", value: string): void;
+  };
   appleSpeech?: {
     supportedLocales: () => Promise<readonly string[]>;
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
@@ -1708,7 +1712,7 @@ export const DesktopComputerUseExecuteInput = Schema.Union([
   }),
   Schema.Struct({
     requestId: ComputerUseRequestId,
-    operation: Schema.Literal("act"),
+    operation: Schema.Literals(["act", "backgroundAct"]),
     input: ComputerUseActInput,
   }),
 ]);

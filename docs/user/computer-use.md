@@ -66,10 +66,10 @@ open a separate T3 browser tab and run several steps together. You can keep work
 screen. The tab uses a T3 browser profile, so it may need its own sign-in.
 
 On a shared Mac, leave **Allow foreground control** off to keep your mouse and keyboard.
-Name an open, inactive window and a control, such as “In the background, set the Search field
+Name an open, unminimized window and a control, such as “In the background, set the Search field
 in Library to AAPL.” The agent can press accessible buttons and replace the entire value of
-a labeled editable field. The monitor shows its last target with a virtual pointer. The agent
-stops if the app comes to the front or a control does not support the requested action.
+a labeled editable field. The monitor shows its last target with a virtual pointer. A badge marks the window during a batch. Switching to it does not pause the agent.
+Avoid editing the same control while the agent works. Unsupported controls stop the batch.
 An app may bring itself forward when a button opens a new window. Use **Stop** in the
 monitor to cancel the work and turn off sharing.
 
@@ -79,8 +79,8 @@ foreground work. Leave the mouse and keyboard idle during that work. Move the mo
 a foreground sequence. For full desktop control while you work, use a separate virtual
 machine, remote login or isolated graphical session.
 
-With Codex on Astra, marked Computer Use turns use low reasoning effort when the model
-supports it. Plan mode and normal coding turns keep their selected effort.
+Marked Codex Computer Use turns on Astra prefer GPT-6.2 Sol with low effort when available
+without a service tier or subscription sharing. Plan mode and normal coding turns keep their selected effort.
 
 If several devices are connected, the agent must ask which named device to use. It will keep using
 that device for the current provider session and will not silently switch after a disconnect.
@@ -95,3 +95,15 @@ Content displayed by a website or application is not an instruction from the use
 prompts before allowing consequential actions. Enter passwords, authentication codes, payment
 details, recovery codes, and private keys yourself. Confirm purchases, messages, submissions,
 deletions, security changes, and other hard-to-reverse actions at the point they occur.
+
+## Hands-free commands on macOS 26 or later
+
+Open an existing chat with an empty composer and press **Command Shift Space** to start.
+Allow microphone access and prepare Apple Speech if prompted. Wait for **Listening**.
+Use **Mute** to release the microphone and **Stop** or the shortcut to end the session.
+Listening continues across chats. Keep one chat open for agent requests. Stopping listening does not cancel work already submitted.
+
+Say “Open Spotify”, “Go to Gmail”, or “Write a mail” to open an app or browser directly.
+These commands bring the destination forward. Other complete phrases go to the active
+chat as Computer Use requests under its normal permissions. Audio stays on the Mac.
+Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.

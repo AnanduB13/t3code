@@ -900,7 +900,7 @@ export function GeneralSettingsPanel() {
             title={gt`Computer Use on this device`}
             description={
               isMacDesktop
-                ? gt`Allow selected environments to use controls in inactive windows. Some apps may bring themselves forward.`
+                ? gt`Allow selected environments to use controls in open windows. Using the same window can interfere with the agent.`
                 : gt`Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.`
             }
             control={

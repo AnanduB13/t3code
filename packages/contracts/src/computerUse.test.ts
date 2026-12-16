@@ -1,3 +1,4 @@
+import { DesktopComputerUseExecuteInput } from "./ipc.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
@@ -117,4 +118,18 @@ describe("Computer Use action inputs", () => {
       decode({ ...observedWindow, steps: [{ action: "click", elementIndex: 4 }] }).steps,
     ).toEqual([{ action: "click", elementIndex: 4 }]);
   });
+});
+
+const decodeDesktopBatch = Schema.decodeUnknownSync(DesktopComputerUseExecuteInput);
+it("accepts a native background batch at the desktop IPC boundary", () => {
+  const request = {
+    requestId: "request",
+    operation: "backgroundAct",
+    input: {
+      windowId: "finder",
+      mode: "background",
+      steps: [{ action: "wait_for", target: "Downloads" }],
+    },
+  };
+  expect(decodeDesktopBatch(request)).toMatchObject(request);
 });

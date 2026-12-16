@@ -1,3 +1,4 @@
+import { useVoiceCommands } from "../../speech/useVoiceCommands";
 import { copySnapshot } from "./copySnapshot";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
@@ -2926,6 +2927,35 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     return true;
   };
+  useVoiceCommands(JSON.stringify([environmentId, activeThreadId]), (text) => {
+    const context = composerRef.current?.getSendContext();
+    if (
+      !activeThreadId ||
+      !context ||
+      context.prompt.trim() ||
+      context.images.length ||
+      context.files.length ||
+      context.terminalContexts.length ||
+      context.previewAnnotations.length ||
+      context.reviewComments.length ||
+      context.threadContexts.length ||
+      context.environmentContexts.length ||
+      context.answeringPendingUserInput ||
+      context.shownPendingApprovalIds.length ||
+      !context.providerAvailable ||
+      submissionBlocked ||
+      environmentUnavailable !== null ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
+      return false;
+    const send = captureDetachedSend?.();
+    if (!send) return false;
+    const prompt =
+      "[@T3 Computer Use](plugin://t3-computer-use@personal) Voice request. Ask before consequential actions. " +
+      text;
+    send(undefined, "queue", undefined, undefined, { prompt, sendContext: { ...context, prompt } });
+    return true;
+  });
   const submitComposerStable = useStableCallback(submitComposer);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed submission handler to the asynchronous dictation completion
   useLayoutEffect(() => {
