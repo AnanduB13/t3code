@@ -1,3 +1,4 @@
+import { toggleVoicePanel } from "./VoicePanel.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -282,6 +283,7 @@ export const make = Effect.gen(function* () {
             click: settingsClick,
           },
           { type: "separator" },
+          { label: m(msg("Toggle Voice Commands")), click: toggleVoicePanel },
           { role: "services", label: m(msg({ context: "macOS app menu item" })`Services`) },
           { type: "separator" },
           { role: "hide", label: m(msg`Hide ${{ appName: environment.displayName }}`) },

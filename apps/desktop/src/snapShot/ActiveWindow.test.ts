@@ -1,10 +1,10 @@
-import { assert, beforeEach, it, vi } from "vite-plus/test";
+import { assert, expect, beforeEach, it, vi } from "vite-plus/test";
 
 const { execFileMock } = vi.hoisted(() => ({ execFileMock: vi.fn() }));
 
 vi.mock("node:child_process", () => ({ execFile: execFileMock }));
 
-import { activeWindow } from "./ActiveWindow.ts";
+import { activeWindow, macWindowOwner } from "./ActiveWindow.ts";
 
 beforeEach(() => {
   execFileMock.mockReset();
@@ -164,4 +164,10 @@ it.each([
 
   assert.strictEqual(window?.id, 1);
   assert.deepEqual(window?.bounds, bounds);
+});
+
+it("selects only the requested Core Graphics window owner among overlapping windows", async () => {
+  stubMacLookup('{"42":301,"43":302}\n');
+  assert.equal(await macWindowOwner(43), 302);
+  await expect(macWindowOwner(44)).rejects.toThrow(/no longer available/);
 });

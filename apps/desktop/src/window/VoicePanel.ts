@@ -2,7 +2,11 @@ import { BrowserWindow, globalShortcut, ipcMain, screen, shell } from "electron"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Launch a fixed macOS app from the Electron IPC callback.
 import * as NodeChildProcess from "node:child_process";
 
-const shortcut = "Command+Shift+Space";
+const shortcuts = ["Command+Shift+Space", "Command+Option+Shift+V"];
+let menuToggle: (() => void) | undefined;
+export function toggleVoicePanel() {
+  menuToggle?.();
+}
 const destinations = new Map([
   ["gmail", "https://mail.google.com/"],
   ["compose", "https://mail.google.com/mail/?view=cm&fs=1"],
@@ -21,10 +25,15 @@ function floating(width: number, height: number, x: number, y: number) {
     transparent: true,
     resizable: false,
     focusable: false,
+    type: "panel",
+    acceptFirstMouse: true,
+    fullscreenable: false,
+    hiddenInMissionControl: true,
     alwaysOnTop: true,
     skipTaskbar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
+  win.setAlwaysOnTop(true, "status");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   return win;
@@ -72,7 +81,7 @@ export function installVoicePanel(owner: BrowserWindow) {
   };
   const toggle = () => {
     if (panel) return stop();
-    const { x, y, width } = screen.getDisplayMatching(owner.getBounds()).workArea;
+    const { x, y, width } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     panel = floating(340, 52, Math.round(x + (width - 340) / 2), y + 14);
     const current = panel;
     panel.once("closed", () => {
@@ -122,11 +131,8 @@ export function installVoicePanel(owner: BrowserWindow) {
         if (error) status("App unavailable");
       });
   };
-  if (!globalShortcut.register(shortcut, toggle)) {
-    // oxlint-disable-next-line effecttsgo/global-console -- Electron startup diagnostics before the renderer loads.
-    console.warn("Voice shortcut unavailable");
-    return;
-  }
+  menuToggle = toggle;
+  const registered = shortcuts.filter((key) => globalShortcut.register(key, toggle));
   ipcMain.on("voice:command", receive);
   owner.webContents.on("did-start-navigation", (_event, _url, inPlace, main) => {
     if (main && !inPlace) stop();
@@ -134,7 +140,8 @@ export function installVoicePanel(owner: BrowserWindow) {
   owner.webContents.on("render-process-gone", stop);
   owner.once("closed", () => {
     stop();
-    globalShortcut.unregister(shortcut);
+    if (menuToggle === toggle) menuToggle = undefined;
+    for (const key of registered) globalShortcut.unregister(key);
     ipcMain.off("voice:command", receive);
   });
 }

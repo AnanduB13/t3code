@@ -99,6 +99,7 @@ deletions, security changes, and other hard-to-reverse actions at the point they
 ## Hands-free commands on macOS 26 or later
 
 Open an existing chat with an empty composer and press **Command Shift Space** to start.
+If the shortcut is taken, use **Command Option Shift V** or **Toggle Voice Commands** in the Mac app menu.
 Allow microphone access and prepare Apple Speech if prompted. Wait for **Listening**.
 Use **Mute** to release the microphone and **Stop** or the shortcut to end the session.
 Listening continues across chats. Keep one chat open for agent requests. Stopping listening does not cancel work already submitted.

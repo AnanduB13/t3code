@@ -100,20 +100,30 @@ function run() {
   });
 }`;
 
+const decodeWindowOwners = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Number)),
+);
+
 export async function macWindowOwner(windowId: number) {
   if (!Number.isSafeInteger(windowId) || windowId <= 0) throw new Error("Invalid Mac window.");
-  const pid = Number(
-    await runMacLookup(`
+  const output = await runMacLookup(`
 ObjC.import("CoreGraphics");
 function run() {
-  const list = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionIncludingWindow, ${windowId});
-  $.CFMakeCollectable(list);
-  if ($.CFArrayGetCount(list) !== 1) return "";
-  const window = ObjC.castRefToObject($.CFArrayGetValueAtIndex(list, 0));
-  return String(window.objectForKey("kCGWindowOwnerPID").js);
-}`),
+  const list = $.CGWindowListCopyWindowInfo(
+    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements,
+    $.kCGNullWindowID
   );
-  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("Mac window is no longer available.");
+  $.CFMakeCollectable(list);
+  const owners = {};
+  for (let i = 0; i < $.CFArrayGetCount(list); i++) {
+    const w = ObjC.castRefToObject($.CFArrayGetValueAtIndex(list, i));
+    owners[w.objectForKey("kCGWindowNumber").js] = w.objectForKey("kCGWindowOwnerPID").js;
+  }
+  return JSON.stringify(owners);
+}`);
+  const pid = decodeWindowOwners(output)[String(windowId)];
+  if (!pid || !Number.isSafeInteger(pid) || pid < 1)
+    throw new Error("Mac window is no longer available.");
   return pid;
 }
 
