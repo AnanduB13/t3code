@@ -31,16 +31,23 @@ enum VoiceWindow {
     return CGRect(origin: point, size: size)
   }
 
+  // Some localized display names (including WhatsApp) contain invisible direction marks.
+  static func appKey(_ name: String) -> String {
+    let visible = name.lowercased().unicodeScalars.filter {
+      !$0.properties.isDefaultIgnorableCodePoint && !$0.properties.isWhitespace && $0 != "’" && $0 != "'"
+    }
+    return String(visible)
+  }
+
   @MainActor
   static func move(appName: String, destination: String) -> String {
     guard AXIsProcessTrusted() else { return "Allow Accessibility" }
-    func key(_ name: String) -> String {
-      name.lowercased().filter { !$0.isWhitespace && $0 != "’" && $0 != "'" }
-    }
-    let name = key(appName)
+    let name = appKey(appName)
     guard !name.isEmpty else { return "Name an app" }
-    let matches = NSWorkspace.shared.runningApplications.filter {
-      $0.activationPolicy == .regular && key($0.localizedName ?? "") == name
+    let matches = NSWorkspace.shared.runningApplications.filter { app in
+      guard app.activationPolicy == .regular else { return false }
+      let bundleName = app.bundleURL?.deletingPathExtension().lastPathComponent
+      return [app.localizedName, bundleName].compactMap { $0 }.contains { appKey($0) == name }
     }
     guard matches.count == 1, let app = matches.first else {
       return matches.isEmpty ? "App isn’t running" : "Multiple app instances"
@@ -48,9 +55,17 @@ enum VoiceWindow {
     guard !app.isHidden else { return "Show the app first" }
     let ax = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(ax, 1)
-    guard let raw = attribute(ax, kAXMainWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID()
-    else { return "No main window" }
-    let window = raw as! AXUIElement
+    let window: AXUIElement
+    if let raw = attribute(ax, kAXMainWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+      window = raw as! AXUIElement
+    } else {
+      // An inactive application can omit AXMainWindow. Never guess between windows.
+      let windows = (attribute(ax, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter {
+        attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
+      }
+      guard windows.count == 1, let only = windows.first else { return "No unique window" }
+      window = only
+    }
     if attribute(window, kAXMinimizedAttribute) as? Bool == true { return "Unminimize first" }
     if attribute(window, "AXFullScreen") as? Bool == true { return "Exit full screen first" }
     guard let original = frame(window) else { return "Can’t read window" }
