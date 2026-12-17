@@ -1441,6 +1441,10 @@ export interface DesktopBridge {
   preview: DesktopPreviewBridge;
   /** On-device dictation through macOS 26 SpeechAnalyzer; absent in older desktop builds. */
   voiceControl?: {
+    answer?(words: string): Promise<string>;
+    interrupt?(): void;
+    trace?(event: string, detail: string): void;
+    unfinished?(words: string): Promise<boolean | "ready">;
     subscribe(listener: (state: "listen" | "mute" | "stop") => void): () => void;
     send(kind: "status" | "open" | "stop", value: string): void;
     arrangeWindow?(app: string, placement: ComputerWindowPlacement, front: boolean): void;

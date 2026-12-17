@@ -315,6 +315,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   checkSystemPermission: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL, pane),
   voiceControl: {
+    answer: (words) => ipcRenderer.invoke("voice:answer", words),
+    interrupt: () => ipcRenderer.send("voice:command", "interrupt", ""),
+    trace: (event, detail) => ipcRenderer.send("voice:command", "trace", detail, event),
+    unfinished: (words) => ipcRenderer.invoke("voice:unfinished", words),
     subscribe(listener) {
       const handler = (_event: Electron.IpcRendererEvent, state: "listen" | "mute" | "stop") =>
         listener(state);

@@ -1,10 +1,5 @@
 import { it, expect } from "vite-plus/test";
-import {
-  utteranceDetector,
-  voiceDestination,
-  voiceShortcutSession,
-  voiceWindowMove,
-} from "./voiceCommands";
+import { utteranceDetector, voiceDestination, voiceWindowMove } from "./voiceCommands";
 it("only opens complete shortcuts", () => {
   expect(voiceDestination("Open Spotify.")).toBe("Spotify");
   expect(voiceDestination("Quit Spotify.")).toBe("quit-spotify");
@@ -73,17 +68,6 @@ it("leaves negated, incomplete and compound requests alone", () => {
   ]) {
     expect(voiceWindowMove(phrase)).toBeUndefined();
   }
-});
-
-it("joins only an immediate, known app after a spoken pause", () => {
-  const hear = voiceShortcutSession();
-  expect(hear("Can you open?", 100)).toEqual({ askForApp: true });
-  expect(hear("Spotify please.", 1500)).toEqual({ destination: "Spotify" });
-  expect(hear("Spotify", 2000)).toEqual({ destination: undefined });
-  hear("Open", 3000);
-  expect(hear("WhatsApp", 9000)).toEqual({ destination: undefined });
-  hear("Open", 10000);
-  expect(hear("my last conversation", 11000)).toEqual({ destination: undefined });
 });
 
 it.each([

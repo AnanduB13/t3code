@@ -12,7 +12,7 @@ const shortcuts = new Map([
   ["g mail", "gmail"],
   ["youtube", "youtube"],
 ]);
-function normalizeRequest(text: string) {
+export function normalizeRequest(text: string) {
   return text
     .trim()
     .toLowerCase()
@@ -20,24 +20,6 @@ function normalizeRequest(text: string) {
     .replace(/\s+/g, " ")
     .replace(/^(?:(?:can|could|would) you |please,? ){1,2}/, "")
     .replace(/,? please$/, "");
-}
-
-// Apple Speech can split “Can you open … Spotify please?” at a pause.
-// Only complete a known local shortcut, never append speech to an agent request.
-export function voiceShortcutSession() {
-  let openUntil = 0;
-  return (text: string, now: number) => {
-    const command = normalizeRequest(text);
-    const awaitingApp = now < openUntil;
-    openUntil = 0;
-    if (/^(?:open|launch|switch to|go to)$/.test(command)) {
-      openUntil = now + 5000;
-      return { askForApp: true } as const;
-    }
-    return {
-      destination: voiceDestination(text) ?? (awaitingApp ? shortcuts.get(command) : undefined),
-    };
-  };
 }
 
 function displayFor(words: string): ComputerWindowPlacement["display"] {
@@ -106,33 +88,37 @@ export function voiceDestination(text: string) {
   return shortcuts.get(/^(?:open|launch|go to|switch to) (.+)$/.exec(command)?.[1] ?? "");
 }
 
-// Input is the existing T3 worklet's 100 ms mono PCM frames.
-export function utteranceDetector() {
+// The worklet sends 100 ms mono PCM frames. A transcription boundary need not end a turn.
+export function utteranceDetector(onStart?: () => void, onChunk?: (audio: Float32Array) => void) {
   let frames: Float32Array[] = [];
   let quiet = 0,
-    voiced = 0,
-    overflow = false;
+    voiced = 0;
+  function take(count = frames.length) {
+    const audio = new Float32Array(count * 1600);
+    frames.splice(0, count).forEach((part, index) => audio.set(part, index * 1600));
+    return audio;
+  }
   return (frame: Float32Array) => {
     let energy = 0;
     for (const sample of frame) energy += sample * sample;
     if (energy / frame.length > 0.0001) {
       quiet = 0;
-      voiced++;
+      if (++voiced === 2) onStart?.();
     } else quiet++;
     if (!voiced) {
       frames = [frame];
       return;
     }
-    if (frames.length >= 300) overflow = true;
-    if (!overflow) frames.push(frame);
-    if (quiet < 5) return;
-    const audio =
-      voiced >= 2 && !overflow ? new Float32Array(frames.length * frame.length) : undefined;
-    frames.forEach((part, index) => audio?.set(part, index * frame.length));
+    frames.push(frame);
+    if (quiet < 5) {
+      // Leave a tail so the final transcription includes speech even at an exact boundary.
+      if (frames.length >= 260 && onChunk) onChunk(take(250));
+      return;
+    }
+    const audio = voiced >= 2 ? take() : undefined;
     frames = [];
     quiet = 0;
     voiced = 0;
-    overflow = false;
     return audio;
   };
 }

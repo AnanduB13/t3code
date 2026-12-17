@@ -4,6 +4,9 @@ import { BrowserWindow, globalShortcut, ipcMain, screen, shell } from "electron"
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Launch a fixed macOS app from the Electron IPC callback.
 import * as NodeChildProcess from "node:child_process";
 
+import { createMacVoiceSession } from "./voiceRuntime.ts";
+import { voiceIntent } from "./voiceSession.ts";
+
 const isPlacement = Schema.is(ComputerWindowPlacement);
 const shortcuts = ["Command+Shift+Space", "Command+Option+Shift+V"];
 let menuToggle: (() => void) | undefined;
@@ -70,9 +73,12 @@ export function markControlledWindow(bounds: Electron.Rectangle) {
 }
 
 export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
+  const session = createMacVoiceSession(helperPath, () => status("Voice log unavailable"));
   let panel: BrowserWindow | undefined;
   let muted = false;
   const notify = (state: "listen" | "mute" | "stop") => {
+    session.trace("session." + state);
+    if (state !== "listen") session.reset(state === "stop");
     if (!owner.isDestroyed()) owner.webContents.send("voice:state", state);
   };
   const stop = () => {
@@ -106,7 +112,9 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
       status(muted ? "Muted" : "Starting…");
     });
     panel.webContents.once("did-finish-load", () => {
-      if (panel === current) notify("listen");
+      if (panel !== current) return;
+      notify("listen");
+      NodeChildProcess.execFile(helperPath, ["warm-turn"], { timeout: 6000 }, () => {});
     });
     render(
       panel,
@@ -114,6 +122,7 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
     );
   };
   const status = (text: string) => {
+    session.trace("panel.status", text);
     if (panel)
       void panel.webContents
         .executeJavaScript(
@@ -131,6 +140,15 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
     if (event.sender !== owner.webContents || !panel || typeof value !== "string") return;
     if (kind === "stop") return stop();
     if (muted) return;
+    if (kind === "trace") {
+      if (
+        typeof placement === "string" &&
+        /^(?:speech|voice|playback|turn)\.[a-z_]{1,32}$/.test(placement)
+      )
+        session.trace(placement, value);
+      return;
+    }
+    if (kind === "interrupt") return session.interrupt();
     if (kind === "status") return status(value);
     if (kind === "move-window") {
       if (
@@ -139,6 +157,10 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
         !/^[\p{L}\p{N}][\p{L}\p{N} '’+.-]{0,59}$/u.test(value)
       )
         return status("Check app name");
+      session.trace(
+        "action.window",
+        JSON.stringify({ app: value, display: placement.display, layout: placement.layout, front }),
+      );
       const current = panel;
       NodeChildProcess.execFile(
         helperPath,
@@ -146,12 +168,14 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
         { timeout: 5000 },
         (error, output) => {
           if (panel !== current || muted) return;
+          session.trace("action.window_result", error ? String(error.code) : output.trim());
           status(error ? "Move failed" : output.trim().replace(/^OK:/, "") || "Move unconfirmed");
         },
       );
       return;
     }
     if (kind !== "open") return;
+    session.trace("action.open", value);
     if (value === "quit-spotify") {
       // Request a normal quit only for an existing Spotify instance. Never force termination.
       const script = `
@@ -178,14 +202,51 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
       return;
     }
     const url = destinations.get(value);
-    if (url) void shell.openExternal(url).catch(() => status("Could not open browser"));
+    const current = panel;
+    if (url)
+      void shell.openExternal(url).then(
+        () => {
+          if (panel === current && !muted) session.trace("action.dispatched", value);
+        },
+        () => {
+          if (panel === current && !muted) status("Could not open browser");
+        },
+      );
     else if (apps.has(value))
       NodeChildProcess.execFile("/usr/bin/open", ["-a", value], (error) => {
+        if (panel !== current || muted) return;
         if (error) status("App unavailable");
+        else session.trace("action.dispatched", value);
       });
   };
   menuToggle = toggle;
   const registered = shortcuts.filter((key) => globalShortcut.register(key, toggle));
+  const valid = (event: Electron.IpcMainInvokeEvent, words: unknown): words is string =>
+    !!panel &&
+    !muted &&
+    event.senderFrame === owner.webContents.mainFrame &&
+    typeof words === "string" &&
+    words.length > 0 &&
+    words.length <= 1600;
+  owner.webContents.ipc.handle("voice:unfinished", (event, words: unknown) => {
+    if (!valid(event, words)) return false;
+    const { kind } = voiceIntent(words);
+    if (kind === "identity" || kind === "apps") return "ready";
+    if (kind !== "question") return false;
+    return new Promise<boolean>((resolve) => {
+      const child = NodeChildProcess.execFile(
+        helperPath,
+        ["unfinished"],
+        { timeout: 1400 },
+        (error, output) => resolve(!error && output.trim() === "WAIT"),
+      );
+      child.stdin?.on("error", () => resolve(false));
+      child.stdin?.end(words);
+    });
+  });
+  owner.webContents.ipc.handle("voice:answer", (event, words: unknown) =>
+    valid(event, words) ? session.ask(words) : "",
+  );
   ipcMain.on("voice:command", receive);
   owner.webContents.on("did-start-navigation", (_event, _url, inPlace, main) => {
     if (main && !inPlace) stop();

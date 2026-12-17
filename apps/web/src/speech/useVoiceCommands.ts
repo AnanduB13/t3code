@@ -1,21 +1,9 @@
-import { useStableCallback } from "../hooks/useStableCallback";
 import { useEffect } from "react";
 import workletUrl from "./pcmWorklet.ts?worker&url";
-import { utteranceDetector, voiceShortcutSession, voiceWindowMove } from "./voiceCommands";
-
-const composers = new Set<{ owner: string; send: (text: string) => boolean }>();
-
-export function useVoiceCommands(owner: string, submit: (text: string) => boolean) {
-  const dispatch = useStableCallback(submit);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Register this chat only while its composer is mounted.
-  useEffect(() => {
-    const send = { owner, send: dispatch };
-    composers.add(send);
-    return () => {
-      composers.delete(send);
-    };
-  }, [owner, dispatch]);
-}
+import { utteranceDetector, voiceDestination, voiceWindowMove } from "./voiceCommands";
+import { voiceSentences, voiceSpeaker } from "./voiceReply";
+import { macVoiceStream } from "./voiceSynthesis";
+import { createVoiceTurn } from "./voiceTurn";
 
 export function useVoiceListener() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Bind the native shortcut and release microphone tracks on teardown.
@@ -23,12 +11,15 @@ export function useVoiceListener() {
     const bridge = window.desktopBridge?.voiceControl;
     const speech = window.desktopBridge?.appleSpeech;
     if (!bridge || !speech) return;
+    let resetConversation: (() => void) | undefined;
     let generation = 0;
     let stream: MediaStream | undefined;
     let context: AudioContext | undefined;
     let active = false;
     function release() {
       generation++;
+      resetConversation?.();
+      resetConversation = undefined;
       stream?.getTracks().forEach((track) => track.stop());
       stream = undefined;
       void context?.close();
@@ -55,59 +46,111 @@ export function useVoiceListener() {
       await audio.resume();
       if (id !== generation) return;
       const node = new AudioWorkletNode(audio, "t3-pcm-capture", { channelCount: 1 });
-      const detect = utteranceDetector();
-      const shortcut = voiceShortcutSession();
+      const status = (value: string) => bridge.send("status", value);
+      const trace = (event: string, detail: string) => {
+        if (id === generation) bridge.trace?.(event, detail);
+      };
+      const speaker = voiceSpeaker(macVoiceStream(trace), status, trace);
+      let replyId = 0;
+      function silence() {
+        replyId++;
+        bridge?.interrupt?.();
+        speaker.stop();
+      }
+      const turn = createVoiceTurn(
+        (text) => {
+          trace("turn.submitted", text);
+          const move = voiceWindowMove(text);
+          const destination = voiceDestination(text);
+          if (move && bridge.arrangeWindow) {
+            status("Window · " + move.app);
+            bridge.arrangeWindow(
+              move.app,
+              { display: move.display, layout: move.layout },
+              move.front,
+            );
+            return;
+          }
+          if (destination) {
+            bridge.send("open", destination);
+            status("Listening…");
+            return;
+          }
+          if (!bridge.answer) return status("Update Mac app");
+          status("Answering…");
+          const request = ++replyId;
+          void bridge
+            .answer(text)
+            .catch(() => "")
+            .then((answer) => {
+              if (request !== replyId || id !== generation) return;
+              if (!answer) return status("No voice answer");
+              speaker.say(voiceSentences()(answer, true));
+            });
+        },
+        status,
+        bridge.unfinished,
+      );
+      let revision = 0;
+      let utterance = 0;
+      let failedSegment = -1;
+      let chunkedSegment = -1;
       let pending = Promise.resolve();
-      node.port.onmessage = ({ data }) => {
-        if (id !== generation || !(data instanceof Float32Array)) return;
-        const samples = detect(data);
-        if (!samples) return;
-        const target = composers.size === 1 ? [...composers][0] : undefined;
+      const recognize = (samples: Float32Array, continued: boolean) => {
+        const session = revision;
+        const segment = utterance;
+        if (continued) chunkedSegment = segment;
+        const current = () => id === generation && session === revision;
         pending = pending
           .then(async () => {
-            if (id !== generation) return;
-            bridge.send("status", "Recognizing…");
+            if (!current() || segment === failedSegment) return;
+            status("Recognizing…");
+            const started = performance.now();
             const result = await speech.transcribe({
               locale: prepared.value,
               pcm: new Uint8Array(samples.buffer),
             });
-            if (id !== generation) return;
-            const text = result.ok ? result.value.trim() : "";
-            if (!text) {
-              bridge.send("status", "Try again · listening");
-              return;
-            }
-            const action = shortcut(text, performance.now());
-            if ("askForApp" in action) {
-              bridge.send("status", "Which app?");
-              return;
-            }
-            const move = voiceWindowMove(text);
-            if (move && bridge.arrangeWindow) {
-              bridge.send("status", "Window · " + move.app);
-              bridge.arrangeWindow(
-                move.app,
-                { display: move.display, layout: move.layout },
-                move.front,
-              );
-              return;
-            }
-            const destination = action.destination;
-            if (destination) bridge.send("open", destination);
-            else if (
-              !target ||
-              !composers.has(target) ||
-              composers.size !== 1 ||
-              !target.send(text)
-            ) {
-              bridge.send("status", target ? "Check chat or draft" : "Open one chat");
-              return;
-            }
-            bridge.send("status", destination ? "Listening…" : "Sent to chat · listening");
+            if (!current()) return;
+            if (!result.ok) throw new Error(result.code);
+            const text = result.value.trim();
+            if (!text) throw new Error("Missing speech segment");
+            trace("speech.transcript", text);
+            trace("speech.transcription_ms", String(Math.round(performance.now() - started)));
+            turn.hear(text, continued, segment !== utterance);
           })
-          .catch(() => {
-            if (id === generation) bridge.send("status", "Try again · listening");
+          .catch((error) => {
+            if (!current()) return;
+            trace(
+              "speech.failed",
+              error instanceof Error ? error.message.slice(0, 100) : "transcription",
+            );
+            // Never execute the remaining tail of a command whose first words were lost.
+            failedSegment = segment;
+            turn.failed(segment === chunkedSegment);
           });
+      };
+      const detector = () =>
+        utteranceDetector(
+          () => {
+            utterance++;
+            trace("speech.started", String(utterance));
+            silence();
+            turn.pause();
+            status("Listening…");
+          },
+          (samples) => recognize(samples, true),
+        );
+      let detect = detector();
+      resetConversation = () => {
+        revision++;
+        silence();
+        turn.clear();
+        detect = detector();
+      };
+      node.port.onmessage = ({ data }) => {
+        if (id !== generation || !(data instanceof Float32Array)) return;
+        const samples = detect(data);
+        if (samples) recognize(samples, false);
       };
       audio.createMediaStreamSource(mic).connect(node);
       node.connect(audio.destination);

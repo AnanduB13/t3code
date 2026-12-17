@@ -98,15 +98,40 @@ deletions, security changes, and other hard-to-reverse actions at the point they
 
 ## Hands-free commands on macOS 26 or later
 
-Open an existing chat with an empty composer and press **Command Shift Space** to start.
+Press **Command Shift Space** to start.
 If the shortcut is taken, use **Command Option Shift V** or **Toggle Voice Commands** in the Mac app menu.
 Allow microphone access and prepare Apple Speech if prompted. Wait for **Listening**.
 Use **Mute** to release the microphone and **Stop** or the shortcut to end the session.
-Listening continues across chats. Keep one chat open for agent requests. Stopping listening does not cancel work already submitted.
+Voice starts with Apple Intelligence and never posts to chat. Say “Which model are you using?”
+or “Change the model” to hear the choices. “Switch to GPT 6.1 Terra” checks your Mac’s
+Codex sign-in and sends subsequent questions to OpenAI using your account. “Switch to Apple
+Intelligence” returns to local answers. Changing models clears the conversation. Mute and Stop
+also reset the model to Apple Intelligence. Your chat model stays unchanged.
+
+Ask “What apps are open?” for the Mac’s running apps, including hidden ones. This check stays
+on the Mac and reads app names only.
+
+T3 starts a local diagnostic log each time you open the panel. It includes recognized speech,
+replies, app names, actions, interruptions, failures and timing. Say “Stop voice logging” for
+privacy until you close the panel, or “Start voice logging” to resume. Mute stops the mic.
+The log can contain private text. T3 keeps the latest two 2 MB files at
+`~/.t3/voice-session.ndjson` and `~/.t3/voice-session.ndjson.1`. It saves no audio in these files.
+
+T3 speaks replies with Kokoro’s Heart voice on the Mac. First use installs the model if
+needed. Start speaking to interrupt.
+Your next request stays in the same conversation. Say “Stop talking” to silence a reply without
+asking another question. Headphones help if the microphone picks up the answer.
+
+T3 listens for unfinished phrases and uses the Mac’s on-device language model when available.
+Say “Let me think” to pause for up to two minutes. T3 discards abandoned fragments.
+For a longer pause or to make sure nothing starts early, say **“Wait until I say go”** on its own.
+Wait for **Waiting · say go ahead**, speak your request, then say **“Go ahead”** separately.
+Say “Never mind” to discard the pending request. A complete-sounding question can otherwise
+be sent after a short pause. These spoken controls use English.
 
 Say “Open Spotify”, “Go to Gmail”, or “Write a mail” to open an app or browser directly.
-These commands bring the destination forward. Say “Quit Spotify” to close Spotify normally. Other complete phrases go to the active
-chat as Computer Use requests under its normal permissions. Audio stays on the Mac.
+These commands bring the destination forward. Say “Quit Spotify” to close Spotify normally. For tasks beyond the built-in commands,
+use Computer Use in chat. Audio stays on the Mac.
 Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.
 
 Point at the destination display and say “Bring WhatsApp here” to move it and bring it forward.
