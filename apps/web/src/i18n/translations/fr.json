@@ -24446,5 +24446,13 @@
   "745953f3e0d3af7e": "Enregistrer les secrets collés dans",
   "b6336b38e5880a68": "À la racine du projet. Git doit ignorer le fichier.",
   "1955f7cb1586a06c": "T3 est recommandé. Les secrets existants restent en place.",
-  "b41c8c8f7d2a1369": "Les agents du projet peuvent les lire via des commandes."
+  "b41c8c8f7d2a1369": "Les agents du projet peuvent les lire via des commandes.",
+  "6f4555929091e289": "Protéger la clé",
+  "c26bcadea290b1d5": ["Tout protéger (", ["count"], ")"],
+  "e899a947a2091ee6": "Nom de la clé",
+  "9b20df3e21a3d401": "Renommer",
+  "8cbef9d49220e19b": "Nom de clé en double",
+  "8322e484448eb9c1": "Remplacer la clé existante",
+  "fe7cbb7c366db384": "La clé complète apparaîtra dans le brouillon puis dans l’historique du chat si vous l’envoyez.",
+  "fca93266dde179b4": "Protégez ou supprimez les clés en attente avant de mettre le brouillon de côté."
 }

@@ -26017,5 +26017,13 @@
   "745953f3e0d3af7e": "Zapisuj wklejone sekrety w",
   "b6336b38e5880a68": "Katalog główny projektu. Git musi ignorować plik.",
   "1955f7cb1586a06c": "Zalecamy T3. Dotychczasowe sekrety pozostaną na miejscu.",
-  "b41c8c8f7d2a1369": "Agenci projektu mogą je odczytać za pomocą poleceń."
+  "b41c8c8f7d2a1369": "Agenci projektu mogą je odczytać za pomocą poleceń.",
+  "6f4555929091e289": "Zabezpiecz klucz",
+  "c26bcadea290b1d5": ["Zabezpiecz wszystkie (", ["count"], ")"],
+  "e899a947a2091ee6": "Nazwa klucza",
+  "9b20df3e21a3d401": "Zmień nazwę",
+  "8cbef9d49220e19b": "Powtórzona nazwa klucza",
+  "8322e484448eb9c1": "Zastąp istniejący",
+  "fe7cbb7c366db384": "Cały klucz pojawi się w wersji roboczej, a po wysłaniu również w historii czatu.",
+  "fca93266dde179b4": "Przed odłożeniem szkicu zabezpiecz lub usuń oczekujące klucze."
 }

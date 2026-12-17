@@ -24344,5 +24344,13 @@
   "745953f3e0d3af7e": "Guardar secretos pegados en",
   "b6336b38e5880a68": "En la raíz del proyecto. Git debe ignorar el archivo.",
   "1955f7cb1586a06c": "Se recomienda T3. Los secretos existentes no se mueven.",
-  "b41c8c8f7d2a1369": "Los agentes del proyecto pueden leerlos mediante comandos."
+  "b41c8c8f7d2a1369": "Los agentes del proyecto pueden leerlos mediante comandos.",
+  "6f4555929091e289": "Proteger clave",
+  "c26bcadea290b1d5": ["Proteger todas (", ["count"], ")"],
+  "e899a947a2091ee6": "Nombre de la clave",
+  "9b20df3e21a3d401": "Renombrar",
+  "8cbef9d49220e19b": "Nombre de clave duplicado",
+  "8322e484448eb9c1": "Reemplazar la anterior",
+  "fe7cbb7c366db384": "La clave completa aparecerá en el borrador y, si lo envías, en el historial del chat.",
+  "fca93266dde179b4": "Protege o elimina las claves pendientes antes de guardar el borrador."
 }

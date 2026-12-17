@@ -24040,5 +24040,13 @@
   "745953f3e0d3af7e": "Save pasted secrets to",
   "b6336b38e5880a68": "Project root. Git must ignore the file.",
   "1955f7cb1586a06c": "T3 is recommended. Existing secrets stay where they are.",
-  "b41c8c8f7d2a1369": "Project agents can read these through commands."
+  "b41c8c8f7d2a1369": "Project agents can read these through commands.",
+  "6f4555929091e289": "Secure key",
+  "c26bcadea290b1d5": ["Secure all (", ["count"], ")"],
+  "e899a947a2091ee6": "Key name",
+  "9b20df3e21a3d401": "Rename",
+  "8cbef9d49220e19b": "Duplicate key name",
+  "8322e484448eb9c1": "Replace existing",
+  "fe7cbb7c366db384": "The full key will appear in your draft and chat history if you send it.",
+  "fca93266dde179b4": "Secure or remove pending keys before stashing."
 }

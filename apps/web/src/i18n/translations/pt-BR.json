@@ -24353,5 +24353,13 @@
   "745953f3e0d3af7e": "Salvar segredos colados em",
   "b6336b38e5880a68": "Na raiz do projeto. O Git deve ignorar o arquivo.",
   "1955f7cb1586a06c": "Recomendamos o T3. Os segredos atuais permanecem onde estão.",
-  "b41c8c8f7d2a1369": "Os agentes do projeto podem ler os valores por meio de comandos."
+  "b41c8c8f7d2a1369": "Os agentes do projeto podem ler os valores por meio de comandos.",
+  "6f4555929091e289": "Proteger chave",
+  "c26bcadea290b1d5": ["Proteger todas (", ["count"], ")"],
+  "e899a947a2091ee6": "Nome da chave",
+  "9b20df3e21a3d401": "Renomear",
+  "8cbef9d49220e19b": "Nome de chave duplicado",
+  "8322e484448eb9c1": "Substituir a existente",
+  "fe7cbb7c366db384": "A chave completa aparecerá no rascunho e, se você o enviar, no histórico do chat.",
+  "fca93266dde179b4": "Proteja ou remova as chaves pendentes antes de guardar o rascunho."
 }

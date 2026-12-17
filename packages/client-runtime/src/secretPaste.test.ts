@@ -1,4 +1,3 @@
-import * as Redacted from "effect/Redacted";
 import { describe, expect, it } from "vite-plus/test";
 import { detectSecretPaste, variableNameError } from "./secretPaste.ts";
 
@@ -16,6 +15,20 @@ describe("secret paste", () => {
     expect(paste.entries.map((entry) => entry.name)).toEqual(["AWS_SECRET_ACCESS_KEY"]);
     expect(paste.references(["AWS_SECRET_ACCESS_KEY"])).toBe(
       "Use $AWS_SECRET_ACCESS_KEY\nAWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY",
+    );
+  });
+
+  it("reviews standalone tokens alongside known keys without consuming assignment names", () => {
+    const token = "AbcDefGhIjklMnoPqrstUVwxYz12345678";
+    const source = `  ${token}  \r\nghp_abcdef1234567890\n${token}9==\nSERVICE_KEY=${token}`;
+    const paste = detectSecretPaste(source)!;
+    expect(paste.entries.map((entry) => entry.name)).toEqual([
+      "SERVICE_KEY",
+      "GITHUB_TOKEN",
+      "API_KEY",
+    ]);
+    expect(paste.references(["SERVICE_KEY", "GITHUB_TOKEN", "OTHER_KEY"])).toBe(
+      "  $SERVICE_KEY  \r\n$GITHUB_TOKEN\n$OTHER_KEY\nSERVICE_KEY=$SERVICE_KEY",
     );
   });
 
@@ -58,22 +71,6 @@ describe("secret paste", () => {
     "const token = null;",
   ])("leaves ordinary text and references alone", (text) => {
     expect(detectSecretPaste(text)).toBeNull();
-  });
-
-  it("corrects every occurrence without re-detecting or disclosing the replacement", () => {
-    const source = "APP_TOKEN=first-example and first-example\nDB_PASSWORD=second-example";
-    const paste = detectSecretPaste(source)!;
-    expect(paste.plainText()).toBe(source);
-    const edited = paste.withValue(0, Redacted.make("changed!"));
-    expect(edited.plainText()).toBe("APP_TOKEN=changed! and changed!\nDB_PASSWORD=second-example");
-    expect(edited.references(["APP_TOKEN", "DB_PASSWORD"])).toBe(
-      "APP_TOKEN=$APP_TOKEN and $APP_TOKEN\nDB_PASSWORD=$DB_PASSWORD",
-    );
-    expect(JSON.stringify(edited)).not.toContain("changed!");
-    expect(edited.entries[0]?.mask).toBe("••••••••");
-    expect(edited.withValue(0, Redacted.make("abc-long-example-1234")).entries[0]?.mask).toBe(
-      "abc••••••••1234",
-    );
   });
 
   it("rejects collisions and process controls", () => {

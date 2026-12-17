@@ -25,10 +25,12 @@ const assigned =
   /\b((?:[a-z_][\w-]{0,110})?(?:api[_ -]?key|[_-]key|token|secret|password|passwd|credentials|dsn|database_url))["']?\s*[:=]\s*(?:Bearer[ \t]+)?(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s,;"'\x60]+))|\bBearer[ \t]+([\w.+/~=-]{8,})|\b([a-z][\w+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@[^\s"']+)/gi;
 
 export interface SecretPaste {
-  readonly plainText: () => string;
-  readonly withValue: (index: number, value: Redacted.Redacted<string>) => SecretPaste;
-  readonly entries: ReadonlyArray<{
+  readonly occurrences: ReadonlyArray<{
     readonly start: number;
+    readonly end: number;
+    readonly index: number;
+  }>;
+  readonly entries: ReadonlyArray<{
     readonly name: string;
     readonly value: Redacted.Redacted<string>;
     readonly mask: string;
@@ -95,24 +97,25 @@ export function detectSecretPaste(text: string): SecretPaste | null {
     }
   }
   for (const match of text.matchAll(known)) add(match.index, match[0]);
-  if (matches.length === 0) {
-    const value = text.trim();
+  // Check each standalone token even if another line already matched a known prefix.
+  // Allow trailing base64 padding without swallowing the name in NAME=value.
+  for (const match of text.matchAll(/^[ \t]*([\w+/.-]{28,512}={0,2})[ \t]*$/gm)) {
+    const value = match[1]!;
     if (
-      /^[\w+/.=-]{28,512}$/.test(value) &&
       /[a-z]/.test(value) &&
       /[A-Z]/.test(value) &&
       /\d/.test(value) &&
       new Set(value).size >= 14 &&
       !value.includes("/../")
     ) {
-      add(text.indexOf(value), value);
+      add(match.index + match[0].indexOf(value), value);
     }
   }
   if (!matches.length) return null;
 
   const entries: SecretPaste["entries"][number][] = [];
   const indices = new Map<string, number>();
-  const parts: Array<string | number> = [];
+  const occurrences: SecretPaste["occurrences"][number][] = [];
   let end = 0;
   for (const { start, value, name } of matches.sort(
     (a, b) => a.start - b.start || b.value.length - a.value.length,
@@ -122,38 +125,28 @@ export function detectSecretPaste(text: string): SecretPaste | null {
     if (index === undefined) {
       index = entries.length;
       indices.set(value, index);
-      entries.push({ start, name, value: Redacted.make(value), mask: maskSecret(value) });
+      entries.push({ name, value: Redacted.make(value), mask: maskSecret(value) });
     }
-    parts.push(text.slice(end, start), index);
     end = start + value.length;
+    occurrences.push({ start, end, index });
   }
-  parts.push(text.slice(end));
-  return makePaste(parts, entries);
+  return {
+    entries,
+    occurrences,
+    references: (names) => {
+      let cursor = 0;
+      let result = "";
+      for (const { start, end, index } of occurrences) {
+        result += text.slice(cursor, start) + "$" + names[index];
+        cursor = end;
+      }
+      return result + text.slice(cursor);
+    },
+  };
 }
 
-function maskSecret(value: string) {
+export function maskSecret(value: string) {
   return value.length > 12 && !/[\r\n]/.test(value)
     ? value.slice(0, 3) + "••••••••" + value.slice(-4)
     : "••••••••";
-}
-
-// Keep the original match boundaries even when a correction no longer looks like a key.
-function makePaste(
-  parts: readonly (string | number)[],
-  entries: SecretPaste["entries"],
-): SecretPaste {
-  const render = (replacement: (index: number) => string) =>
-    parts.map((part) => (typeof part === "number" ? replacement(part) : part)).join("");
-  return {
-    entries,
-    plainText: () => render((index) => Redacted.value(entries[index]!.value)),
-    references: (names) => render((index) => "$" + names[index]),
-    withValue: (index, value) =>
-      makePaste(
-        parts,
-        entries.map((entry, i) =>
-          i === index ? { ...entry, value, mask: maskSecret(Redacted.value(value)) } : entry,
-        ),
-      ),
-  };
 }

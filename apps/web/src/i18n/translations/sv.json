@@ -24177,5 +24177,13 @@
   "745953f3e0d3af7e": "Spara inklistrade hemligheter i",
   "b6336b38e5880a68": "I projektroten. Git måste ignorera filen.",
   "1955f7cb1586a06c": "T3 rekommenderas. Befintliga hemligheter ligger kvar.",
-  "b41c8c8f7d2a1369": "Projektagenter kan läsa värdena via kommandon."
+  "b41c8c8f7d2a1369": "Projektagenter kan läsa värdena via kommandon.",
+  "6f4555929091e289": "Skydda nyckel",
+  "c26bcadea290b1d5": ["Skydda alla (", ["count"], ")"],
+  "e899a947a2091ee6": "Nyckelnamn",
+  "9b20df3e21a3d401": "Byt namn",
+  "8cbef9d49220e19b": "Dubblett av nyckelnamn",
+  "8322e484448eb9c1": "Ersätt befintlig",
+  "fe7cbb7c366db384": "Hela nyckeln visas i utkastet och i chatthistoriken om du skickar det.",
+  "fca93266dde179b4": "Skydda eller ta bort väntande nycklar innan du lägger undan utkastet."
 }

@@ -18,10 +18,13 @@ The composer renders Markdown live as you type and reveals raw markers when your
 
 ## Paste a secret
 
-T3 adds a row above the composer for each paste that contains a recognized
-secret. Edit the name directly or use the pencil to correct the masked value.
-Choose **Save to project** for each paste. In the mobile app, choose **Store as
-variable**.
+Recognized keys appear as chips below your draft. Open a chip to rename, edit,
+reveal, or remove the key. If two keys share a name, rename one or choose
+**Replace existing** to replace the other pending key. This won't overwrite a
+saved variable.
+
+Choose **Secure key** or **Secure all** to save the keys. In the mobile app,
+choose **Store as variable**.
 
 By default, T3 encrypts the value on the project's server and inserts a reference such as
 `$OPENROUTER_API_KEY` in your draft. **Paste as is** puts the actual value,

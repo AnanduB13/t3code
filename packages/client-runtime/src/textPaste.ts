@@ -1,5 +1,6 @@
 export {
   detectSecretPaste,
+  maskSecret,
   secretSaveProblem,
   variableNameError,
   type SecretPaste,

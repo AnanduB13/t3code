@@ -24392,5 +24392,13 @@
   "745953f3e0d3af7e": "Eingefügte Geheimnisse speichern in",
   "b6336b38e5880a68": "Im Projektstamm. Git muss die Datei ignorieren.",
   "1955f7cb1586a06c": "T3 wird empfohlen. Vorhandene Geheimnisse bleiben am bisherigen Ort.",
-  "b41c8c8f7d2a1369": "Projektagenten können die Werte über Befehle lesen."
+  "b41c8c8f7d2a1369": "Projektagenten können die Werte über Befehle lesen.",
+  "6f4555929091e289": "Schlüssel schützen",
+  "c26bcadea290b1d5": ["Alle schützen (", ["count"], ")"],
+  "e899a947a2091ee6": "Schlüsselname",
+  "9b20df3e21a3d401": "Umbenennen",
+  "8cbef9d49220e19b": "Doppelter Schlüsselname",
+  "8322e484448eb9c1": "Vorhandenen ersetzen",
+  "fe7cbb7c366db384": "Der vollständige Schlüssel erscheint im Entwurf und nach dem Senden im Chatverlauf.",
+  "fca93266dde179b4": "Schütze oder entferne die ausstehenden Schlüssel vor dem Zurücklegen."
 }
