@@ -176,10 +176,8 @@ function ProjectOverviewContent(props: {
       Dialog.alert(gt`Could not update project variables`);
       return;
     }
-    setVariables((current) => ({
-      ...current,
-      [`${member.environmentId}:${member.id}`]: result.value.names,
-    }));
+    const key = `${member.environmentId}:${member.id}`;
+    setVariables((current) => ({ ...current, [key]: result.value.names }));
   };
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, {

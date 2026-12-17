@@ -3960,9 +3960,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text: string,
       bypassAutoAttachment: boolean,
       fragment: PastedComposerClipboard["context"],
-      selection:
-        | { start: number; end: number }
-        | undefined = composerEditorRef.current?.readSelectionRange(),
+      selection?: { start: number; end: number },
     ) => {
       const detected = detectSecretPaste(text);
       if (!detected) return false;
@@ -3972,7 +3970,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         fragment,
         names: detected.entries.map((entry) => entry.name),
         projectId: activeProjectId,
-        selection: selection ?? { start: end, end },
+        selection: selection ??
+          composerEditorRef.current?.readSelectionRange() ?? { start: end, end },
         bypassAutoAttachment,
         target: attachmentTargetKey,
         prompt: promptRef.current,
