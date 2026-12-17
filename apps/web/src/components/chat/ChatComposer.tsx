@@ -4,17 +4,9 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import { runtimeModeConfig, runtimeModeOptions } from "./runtimeModeConfig";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
-import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import * as Redacted from "effect/Redacted";
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
 import {
   importPastedComposerFragment,
@@ -1985,7 +1977,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderEntry?.snapshot,
     selectedModel,
   );
+  const [secretPaste, setSecretPaste] = useState<{
+    detected: SecretPaste;
+    fragment: ComposerContextClipboardFragment | null;
+    names: string[];
+    projectId: ProjectId | undefined;
+    selection: { start: number; end: number };
+    bypassAutoAttachment: boolean;
+    target: string;
+    prompt: string;
+    saving: boolean;
+    error: string | null;
+  } | null>(null);
+  const pasteReviewReason = secretPaste ? "Review the pasted secret first." : null;
   const sendDisabledReason =
+    pasteReviewReason ??
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? "Select at least one model." : null) ??
     (activePendingProgress
@@ -2189,7 +2195,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     active: false,
   });
   const isComposerCollapsedMobile =
-    isMobileViewport && !forceExpandedOnMobile && !isComposerFocused && !hasMultilinePrompt;
+    secretPaste === null &&
+    isMobileViewport &&
+    !forceExpandedOnMobile &&
+    !isComposerFocused &&
+    !hasMultilinePrompt;
 
   // ------------------------------------------------------------------
   // Refs
@@ -4767,6 +4777,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // it, so they do not hold the composer open; only surface-internal chrome
   // does.
   const composerHasExpandedChrome =
+    secretPaste !== null ||
     showComposerTopDrawer ||
     isTasksDrawerOpen ||
     composerMenuOpen ||
@@ -5674,18 +5685,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     reportFailure: false,
     reportDefect: false,
   });
-  const [secretPaste, setSecretPaste] = useState<{
-    detected: SecretPaste;
-    fragment: ComposerContextClipboardFragment | null;
-    names: string[];
-    projectId: ProjectId | undefined;
-    selection: { start: number; end: number };
-    bypassAutoAttachment: boolean;
-    target: string;
-    prompt: string;
-    saving: boolean;
-    error: string | null;
-  } | null>(null);
   if (
     secretPaste &&
     (secretPaste.target !== attachmentTargetKey ||
@@ -5701,6 +5700,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ) => {
     const detected = detectSecretPaste(text);
     if (!detected) return false;
+    if (secretPaste?.saving) return true;
     const end = promptRef.current.length;
     setSecretPaste({
       detected,
@@ -5722,6 +5722,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       : secretPaste
         ? variableNameError(secretPaste.names)
         : null;
+  const dismissSecretPaste = () => {
+    if (secretPaste?.saving) return;
+    setSecretPaste(null);
+    scheduleComposerFocus();
+  };
   const finishPaste = async (store: boolean) => {
     if (!secretPaste || secretPaste.saving) return;
     const { detected, names, selection, target, bypassAutoAttachment } = secretPaste;
@@ -5750,6 +5755,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     }
     setSecretPaste(null);
+    scheduleComposerFocus();
     const text = store ? detected.references(names) : Redacted.value(detected.original);
     if (promptRef.current !== secretPaste.prompt) {
       toastManager.add({ type: "info", title: "Draft changed. Nothing was pasted." });
@@ -6506,6 +6512,92 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               />
             </ComposerBanner.Attachment>
           ) : null}
+          {secretPaste && (
+            <ComposerBanner.Attachment>
+              <ComposerBanner.Root
+                role="group"
+                aria-label={pasteReviewReason ?? undefined}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dismissSecretPaste();
+                  } else if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void finishPaste(true);
+                  }
+                }}
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2 px-1.5 py-1">
+                  <div className="flex max-h-[min(30dvh,14rem)] min-w-0 grow basis-80 flex-col gap-1.5 overflow-y-auto p-0.5">
+                    {secretPaste.detected.entries.slice(0, 32).map(({ start, mask }, index) => (
+                      <div key={start} className="flex min-w-0 shrink-0 items-center gap-2">
+                        <KeyRoundIcon
+                          aria-hidden
+                          className="size-4 shrink-0 text-muted-foreground"
+                        />
+                        <InputGroup>
+                          <InputGroupAddon className="max-w-1/2 min-w-0 shrink-0">
+                            <span className="truncate border-e border-border pe-3 font-mono text-sm text-muted-foreground">
+                              {mask}
+                            </span>
+                          </InputGroupAddon>
+                          <InputGroupInput
+                            font="mono"
+                            autoFocus={index === 0}
+                            autoComplete="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            maxLength={128}
+                            aria-label={"Variable name"}
+                            aria-invalid={Boolean(nameError) || undefined}
+                            disabled={secretPaste.saving}
+                            value={secretPaste.names[index]}
+                            onChange={(event) => {
+                              const names = secretPaste.names.slice();
+                              names[index] = event.currentTarget.value.toUpperCase();
+                              setSecretPaste({ ...secretPaste, names, error: null });
+                            }}
+                          />
+                        </InputGroup>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={secretPaste.saving}
+                      onClick={() => void finishPaste(false)}
+                    >
+                      Paste as is
+                    </Button>
+                    <Button
+                      type="button"
+                      title={"Chat gets the name. Project commands can read the value."}
+                      disabled={secretPaste.saving || Boolean(nameError)}
+                      onClick={() => void finishPaste(true)}
+                    >
+                      {secretPaste.saving ? "Saving…" : "Save to project"}
+                    </Button>
+                    <ComposerBanner.Dismiss
+                      type="button"
+                      aria-label={"Dismiss"}
+                      disabled={secretPaste.saving}
+                      onClick={dismissSecretPaste}
+                    />
+                  </div>
+                </div>
+                {nameError || secretPaste.error ? (
+                  <p role="alert" className="px-2 pb-1 text-xs text-destructive">
+                    {nameError ?? secretPaste.error}
+                  </p>
+                ) : null}
+              </ComposerBanner.Root>
+            </ComposerBanner.Attachment>
+          )}
         </ComposerBanner.Column>
         {!isComposerApprovalState ? (
           <ComposerStashBadge
@@ -7235,89 +7327,5 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       </div>
     </form>
   );
-  return (
-    <>
-      {composerForm}
-      {secretPaste && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !secretPaste.saving) setSecretPaste(null);
-          }}
-        >
-          <DialogPopup showCloseButton={!secretPaste.saving}>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void finishPaste(true);
-              }}
-            >
-              <DialogHeader>
-                <DialogTitle>
-                  {secretPaste.names.length === 1
-                    ? "That looks like a secret"
-                    : "This paste contains secrets"}
-                </DialogTitle>
-                <DialogDescription>
-                  Store encrypted variables on this project’s server. Only references go into chat.
-                  From the next run, project agents can read the values through commands.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogPanel>
-                {secretPaste.detected.entries.slice(0, 32).map(({ start, mask }, index) => (
-                  <div key={start} className="space-y-2">
-                    <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-                      <KeyRoundIcon className="size-3.5" />
-                      {mask}
-                    </div>
-                    <label className="flex items-center gap-4 text-sm">
-                      <span className="shrink-0">Variable name</span>
-                      <Input
-                        font="mono"
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={128}
-                        disabled={secretPaste.saving}
-                        value={secretPaste.names[index]}
-                        onChange={(event) => {
-                          const names = secretPaste.names.slice();
-                          names[index] = event.target.value.toUpperCase();
-                          setSecretPaste({ ...secretPaste, names, error: null });
-                        }}
-                      />
-                    </label>
-                  </div>
-                ))}
-                {nameError || secretPaste.error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {nameError ?? secretPaste.error}
-                  </p>
-                ) : null}
-              </DialogPanel>
-              <DialogFooter variant="bare">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={secretPaste.saving}
-                  onClick={() => void finishPaste(false)}
-                >
-                  Paste as is
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={secretPaste.saving || Boolean(nameError) || !activeThread}
-                >
-                  {secretPaste.saving
-                    ? "Saving…"
-                    : secretPaste.names.length === 1
-                      ? "Store as variable"
-                      : "Store as variables"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogPopup>
-        </Dialog>
-      )}
-    </>
-  );
+  return composerForm;
 });
