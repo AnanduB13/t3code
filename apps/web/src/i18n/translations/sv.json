@@ -480,6 +480,9 @@
     ["number"],
     " behöver en sökväg under body, headers eller query och ett värde."
   ],
+  "8125889e275308b5": "Spara upp till 32 variabler åt gången.",
+  "38a6e9b2161b92d6": "Använd namn med versaler som API_KEY, APP_TOKEN, APP_SECRET eller DB_PASSWORD.",
+  "48c5b3294c85a512": "Använd olika namn för varje variabel.",
   "56bee13ecd65205d": "Lagras säkert, visas aldrig för agenten",
   "ae5217891f33d8de": "Agentåtkomst i 24 h",
   "e2e8254c030c566c": "Dolt för agenten",
@@ -9470,6 +9473,7 @@
   "2188eee8f81b0f51": "Öppna subagent",
   "b90e87f4b7125237": "Detaljer",
   "16dc67f5429d8bae": "Bakgrundsarbete",
+  "7b620d828d02e77d": "Välj ett projekt innan du sparar en variabel.",
   "cd4d7b3556bc9fdf": "Den inklistrade bilden har inte kopierats klart. Klistra in igen om en stund.",
   "3a630343c380cc91": "Terminalutdata kan inte läggas till i ett svar på en fråga.",
   "f18898795b277134": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
@@ -9494,6 +9498,12 @@
   "bbe74fb72b580e54": "Det gick inte att lägga till mappen",
   "3d8f1885a3a44cc6": "Mappar kan bara refereras på en server som körs på den här datorn",
   "06b27eebdd3f33be": "Kunde inte öppna mappväljaren",
+  "bace5ebd03b81208": "Kunde inte spara. Kontrollera anslutningen och försök igen.",
+  "3a27dd8a2b2610c3": [
+    ["name"],
+    " finns redan. Välj ett annat namn eller ta bort variabeln i projektinställningarna."
+  ],
+  "768bc276c99b858a": "Utkastet ändrades. Inget klistrades in.",
   "e09777ac514010b6": "Läser in trådkontext…",
   "479375e8d537cea3": [
     [
@@ -9526,6 +9536,10 @@
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
+  "68bb9e41a6d3ed69": "Det ser ut som en hemlighet",
+  "82f42db2e5d96f8c": "Texten innehåller hemligheter",
+  "fa42cba994467805": "Spara som variabel",
+  "a88a3efd7f1f1a8d": "Spara som variabler",
   "f8f53a7be3e36bb7": [
     "Byt till",
     " ",
@@ -9534,6 +9548,9 @@
       "v": "v"
     }
   ],
+  "f887f131c3d4c02b": "Spara krypterade variabler på projektets server. Bara referenser hamnar i chatten. Från och med nästa körning kan projektets agenter läsa värdena via kommandon.",
+  "e05bfb22213ea0e2": "Variabelnamn",
+  "0754bbb9be3c7dbc": "Klistra in som det är",
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "5ccdfad88d67abce": "Trådens sökväg",
@@ -18381,6 +18398,14 @@
   "fcb3e06b291f007b": "Projekttiteln får inte vara tom",
   "beb08f0a87c17a7a": "Kunde inte byta namn på projektet",
   "fcd608ad734737d9": "Kunde inte uppdatera projektikonen",
+  "44f1e80cbe56af72": [
+    "Ta bort ",
+    ["name"],
+    " från ",
+    ["project"],
+    "? Pågående kommandon behåller sin miljö tills de avslutas."
+  ],
+  "4a3cdaf77820a8c6": "Kunde inte uppdatera projektvariabler",
   "e74d12d1f5e705c4": ["Kunde inte ta bort ”", ["title"], "”"],
   "f6847180c0cc3391": ["Ta bort utcheckningen ", ["path"]],
   "4e7cdd98c9610cee": "Ta bort",
@@ -18400,6 +18425,10 @@
   "ae211d5b43d0bd29": "Döljer projektet i projektväljare. Trådar och filer behålls.",
   "40149cfc72f02040": "Kunde inte arkivera projektet",
   "1e8868890c6605c5": "Arkivera",
+  "5d5c79e835fa33c7": "Projektvariabler",
+  "011f8bde4ce42711": "Krypterade variabler",
+  "71793bc6475f5cf7": "Klistra in en hemlighet i chatten för att lägga till den. Projektets agenter kan läsa variabler via kommandon.",
+  "86a99c2fdac34df7": "Hantera",
   "49acdb7e15af8e7b": "Fara",
   "a7e28cc09bb85621": "Ta bort utcheckning",
   "728196a992e71c49": "Ta bort projektet överallt",
@@ -18429,6 +18458,7 @@
   "d2ad2df4c015f417": "Grupperingsregeln avgör hur varje utcheckning ansluter till projektgrupper i sidofältet. Om du ändrar den kan en utcheckning flyttas till ett annat projekt.",
   "0bdf6ae2117b6c23": "Hittar du inte en inställning? Behåll projektet valt ovan och gå till valfri annan inställningssida.",
   "3310e10f1efdc9bd": "Välj ikon",
+  "85062c6d12d74245": "Inga sparade variabler.",
   "c2a156c79373dce9": "Kommando för att skapa",
   "bdcdd717b7d6bdb4": "Kommando för att ta bort",
   "fde32582280275c3": "Worktree-layout",

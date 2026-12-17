@@ -490,6 +490,9 @@
     ["number"],
     " braucht einen Pfad unter body, headers oder query und einen Wert."
   ],
+  "8125889e275308b5": "Speichere bis zu 32 Variablen auf einmal.",
+  "38a6e9b2161b92d6": "Verwende Großbuchstaben wie in API_KEY, APP_TOKEN, APP_SECRET oder DB_PASSWORD.",
+  "48c5b3294c85a512": "Gib jeder Variablen einen anderen Namen.",
   "56bee13ecd65205d": "Sicher gespeichert, dem Agenten nie angezeigt",
   "ae5217891f33d8de": "24 Std. Agentenzugriff",
   "e2e8254c030c566c": "Vor Agent verborgen",
@@ -9600,6 +9603,7 @@
   "2188eee8f81b0f51": "Subagent öffnen",
   "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Hintergrundarbeit",
+  "7b620d828d02e77d": "Wähle vor dem Speichern ein Projekt aus.",
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
@@ -9624,6 +9628,12 @@
   "bbe74fb72b580e54": "Ordner kann nicht hinzugefügt werden",
   "3d8f1885a3a44cc6": "Ordner können nur auf einem Server referenziert werden, der auf diesem Computer läuft",
   "06b27eebdd3f33be": "Ordnerauswahl konnte nicht geöffnet werden",
+  "bace5ebd03b81208": "Speichern fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+  "3a27dd8a2b2610c3": [
+    ["name"],
+    " existiert bereits. Wähle einen anderen Namen oder entferne die Variable in den Projekteinstellungen."
+  ],
+  "768bc276c99b858a": "Entwurf geändert. Es wurde nichts eingefügt.",
   "e09777ac514010b6": "Thread-Kontext wird geladen…",
   "479375e8d537cea3": [
     [
@@ -9656,6 +9666,10 @@
   "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
+  "68bb9e41a6d3ed69": "Das sieht nach einem geheimen Wert aus",
+  "82f42db2e5d96f8c": "Der eingefügte Text enthält geheime Werte",
+  "fa42cba994467805": "Als Variable speichern",
+  "a88a3efd7f1f1a8d": "Als Variablen speichern",
   "f8f53a7be3e36bb7": [
     "Wechseln zu",
     " ",
@@ -9664,6 +9678,9 @@
       "v": "v"
     }
   ],
+  "f887f131c3d4c02b": "Speichere Variablen verschlüsselt auf dem Projektserver. Im Chat erscheinen nur Verweise. Ab dem nächsten Durchlauf können Projektagenten die Werte über Befehle lesen.",
+  "e05bfb22213ea0e2": "Variablenname",
+  "0754bbb9be3c7dbc": "Unverändert einfügen",
   "bb5a5ea74c0d66a4": "Fast und Ultrafast sind mit dieser ChatGPT-Verbindung nicht verfügbar. Verwende ein vorhandenes Codex-CLI-Login für die Geschwindigkeitsoptionen, die dein Konto unterstützt.",
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
   "5ccdfad88d67abce": "Thread-Pfad",
@@ -18551,6 +18568,13 @@
   "fcb3e06b291f007b": "Projekttitel darf nicht leer sein",
   "beb08f0a87c17a7a": "Projekt konnte nicht umbenannt werden",
   "fcd608ad734737d9": "Projektsymbol konnte nicht aktualisiert werden",
+  "44f1e80cbe56af72": [
+    ["name"],
+    " aus ",
+    ["project"],
+    " entfernen? Laufende Befehle behalten ihre Umgebung bis zum Ende."
+  ],
+  "4a3cdaf77820a8c6": "Projektvariablen konnten nicht aktualisiert werden",
   "e74d12d1f5e705c4": ["„", ["title"], "“ konnte nicht entfernt werden"],
   "f6847180c0cc3391": ["Checkout ", ["path"], " entfernen"],
   "4e7cdd98c9610cee": "Entfernen",
@@ -18570,6 +18594,10 @@
   "ae211d5b43d0bd29": "Blendet das Projekt in der Projektauswahl aus. Threads und Dateien bleiben erhalten.",
   "40149cfc72f02040": "Projekt konnte nicht archiviert werden",
   "1e8868890c6605c5": "Archivieren",
+  "5d5c79e835fa33c7": "Projektvariablen",
+  "011f8bde4ce42711": "Verschlüsselte Variablen",
+  "71793bc6475f5cf7": "Füge einen geheimen Wert im Chat ein, um ihn hinzuzufügen. Projektagenten können Variablen über Befehle lesen.",
+  "86a99c2fdac34df7": "Verwalten",
   "49acdb7e15af8e7b": "Gefahrenzone",
   "a7e28cc09bb85621": "Checkout entfernen",
   "728196a992e71c49": "Dieses Projekt überall entfernen",
@@ -18599,6 +18627,7 @@
   "d2ad2df4c015f417": "Die Gruppierungsregel bestimmt, wie jeder Checkout Projektgruppen in der Seitenleiste beitritt. Eine Änderung kann einen Checkout in ein anderes Projekt verschieben.",
   "0bdf6ae2117b6c23": "Einstellung nicht gefunden? Lass dieses Projekt oben ausgewählt und wechsle zu einer anderen Einstellungsseite.",
   "3310e10f1efdc9bd": "Symbol auswählen",
+  "85062c6d12d74245": "Keine Variablen gespeichert.",
   "c2a156c79373dce9": "Befehl zum Erstellen",
   "bdcdd717b7d6bdb4": "Befehl zum Entfernen",
   "fde32582280275c3": "Worktree-Layout",

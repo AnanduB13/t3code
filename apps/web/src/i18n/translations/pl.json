@@ -502,6 +502,9 @@
     ["number"],
     " wymaga ścieżki w sekcji body, headers lub query oraz wartości."
   ],
+  "8125889e275308b5": "Zapisz maksymalnie 32 zmienne naraz.",
+  "38a6e9b2161b92d6": "Użyj wielkich liter w nazwach, np. API_KEY, APP_TOKEN, APP_SECRET lub DB_PASSWORD.",
+  "48c5b3294c85a512": "Każda zmienna musi mieć inną nazwę.",
   "56bee13ecd65205d": "Przechowywane bezpiecznie, nigdy niewidoczne dla agenta",
   "ae5217891f33d8de": "Dostęp agenta 24 h",
   "e2e8254c030c566c": "Ukryte przed agentem",
@@ -10500,6 +10503,7 @@
   "2188eee8f81b0f51": "Otwórz subagenta",
   "b90e87f4b7125237": "Szczegóły",
   "16dc67f5429d8bae": "Praca w tle",
+  "7b620d828d02e77d": "Przed zapisaniem zmiennej wybierz projekt.",
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
   "3a630343c380cc91": "Wyjścia terminala nie można dodać do odpowiedzi na pytanie.",
   "f18898795b277134": "Najpierw odpowiedz na pytanie albo je odrzuć, a następnie dodaj je do czatu.",
@@ -10524,6 +10528,12 @@
   "bbe74fb72b580e54": "Nie udało się dodać folderu",
   "3d8f1885a3a44cc6": "Foldery można przywoływać tylko na serwerze działającym na tym komputerze",
   "06b27eebdd3f33be": "Nie udało się otworzyć wyboru folderu",
+  "bace5ebd03b81208": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+  "3a27dd8a2b2610c3": [
+    ["name"],
+    " już istnieje. Wybierz inną nazwę lub usuń zmienną w ustawieniach projektu."
+  ],
+  "768bc276c99b858a": "Szkic został zmieniony. Nic nie wklejono.",
   "e09777ac514010b6": "Wczytywanie kontekstu wątku…",
   "479375e8d537cea3": [
     [
@@ -10558,6 +10568,10 @@
   "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
+  "68bb9e41a6d3ed69": "To wygląda na sekret",
+  "82f42db2e5d96f8c": "Wklejony tekst zawiera sekrety",
+  "fa42cba994467805": "Zapisz jako zmienną",
+  "a88a3efd7f1f1a8d": "Zapisz jako zmienne",
   "f8f53a7be3e36bb7": [
     "Przełącz na",
     " ",
@@ -10566,6 +10580,9 @@
       "v": "v"
     }
   ],
+  "f887f131c3d4c02b": "Zapisz zaszyfrowane zmienne na serwerze projektu. Na czat trafią tylko odwołania. Od następnego uruchomienia agenci projektu będą mogli odczytywać wartości za pomocą poleceń.",
+  "e05bfb22213ea0e2": "Nazwa zmiennej",
+  "0754bbb9be3c7dbc": "Wklej bez zmian",
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
@@ -19941,6 +19958,14 @@
   "fcb3e06b291f007b": "Tytuł projektu nie może być pusty",
   "beb08f0a87c17a7a": "Nie udało się zmienić nazwy projektu",
   "fcd608ad734737d9": "Nie udało się zaktualizować ikony projektu",
+  "44f1e80cbe56af72": [
+    "Usunąć ",
+    ["name"],
+    " z projektu ",
+    ["project"],
+    "? Uruchomione polecenia zachowują swoje środowisko do zakończenia."
+  ],
+  "4a3cdaf77820a8c6": "Nie udało się zaktualizować zmiennych projektu",
   "e74d12d1f5e705c4": ["Nie udało się usunąć \"", ["title"], "\""],
   "f6847180c0cc3391": ["Usuń checkout ", ["path"]],
   "4e7cdd98c9610cee": "Usuń",
@@ -19960,6 +19985,10 @@
   "ae211d5b43d0bd29": "Ukrywa projekt w selektorach projektów. Wątki i pliki są zachowane.",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
   "1e8868890c6605c5": "Archiwizuj",
+  "5d5c79e835fa33c7": "Zmienne projektu",
+  "011f8bde4ce42711": "Zaszyfrowane zmienne",
+  "71793bc6475f5cf7": "Wklej sekret na czacie, aby go dodać. Agenci projektu mogą odczytywać zmienne za pomocą poleceń.",
+  "86a99c2fdac34df7": "Zarządzaj",
   "49acdb7e15af8e7b": "Niebezpieczeństwo",
   "a7e28cc09bb85621": "Usuń checkout",
   "728196a992e71c49": "Usuń ten projekt wszędzie",
@@ -19984,6 +20013,7 @@
   "d2ad2df4c015f417": "Reguła grupowania decyduje, jak każdy checkout dołącza do grup projektów na pasku bocznym. Jej zmiana może przenieść checkout do innego projektu.",
   "0bdf6ae2117b6c23": "Nie możesz znaleźć ustawienia? Zostaw wybrany powyżej projekt i przejdź do dowolnej innej strony ustawień.",
   "3310e10f1efdc9bd": "Wybierz ikonę",
+  "85062c6d12d74245": "Brak zapisanych zmiennych.",
   "c2a156c79373dce9": "Polecenie tworzenia",
   "bdcdd717b7d6bdb4": "Polecenie usuwania",
   "fde32582280275c3": "Układ worktree",

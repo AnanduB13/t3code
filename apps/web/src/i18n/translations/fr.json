@@ -490,6 +490,9 @@
     ["number"],
     " a besoin d’un chemin sous body, headers ou query, et d’une valeur."
   ],
+  "8125889e275308b5": "Enregistrez jusqu’à 32 variables à la fois.",
+  "38a6e9b2161b92d6": "Utilisez des noms en majuscules comme API_KEY, APP_TOKEN, APP_SECRET ou DB_PASSWORD.",
+  "48c5b3294c85a512": "Utilisez un nom différent pour chaque variable.",
   "56bee13ecd65205d": "Stocké de façon sécurisée, jamais montré à l’agent",
   "ae5217891f33d8de": "Accès agent 24 h",
   "e2e8254c030c566c": "Masqué pour l’agent",
@@ -9576,6 +9579,7 @@
   "2188eee8f81b0f51": "Ouvrir le sous-agent",
   "b90e87f4b7125237": "Détails",
   "16dc67f5429d8bae": "Travail en arrière-plan",
+  "7b620d828d02e77d": "Choisissez un projet avant d’enregistrer une variable.",
   "cd4d7b3556bc9fdf": "L’image collée n’a pas fini d’être copiée. Collez-la à nouveau dans un instant.",
   "3a630343c380cc91": "La sortie du terminal ne peut pas être ajoutée à la réponse à une question.",
   "f18898795b277134": "Répondez à la question ou ignorez-la d’abord, puis ajoutez-la à la discussion.",
@@ -9600,6 +9604,12 @@
   "bbe74fb72b580e54": "Impossible d’ajouter le dossier",
   "3d8f1885a3a44cc6": "Les dossiers ne peuvent être référencés que sur un serveur qui tourne sur cet ordinateur",
   "06b27eebdd3f33be": "Impossible d’ouvrir le sélecteur de dossier",
+  "bace5ebd03b81208": "Échec de l’enregistrement. Vérifiez la connexion et réessayez.",
+  "3a27dd8a2b2610c3": [
+    ["name"],
+    " existe déjà. Choisissez un autre nom ou supprimez la variable dans les paramètres du projet."
+  ],
+  "768bc276c99b858a": "Brouillon modifié. Rien n’a été collé.",
   "e09777ac514010b6": "Chargement du contexte du fil…",
   "479375e8d537cea3": [
     [
@@ -9632,6 +9642,10 @@
   "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
+  "68bb9e41a6d3ed69": "Cela ressemble à un secret",
+  "82f42db2e5d96f8c": "Le texte contient des secrets",
+  "fa42cba994467805": "Enregistrer comme variable",
+  "a88a3efd7f1f1a8d": "Enregistrer comme variables",
   "f8f53a7be3e36bb7": [
     "Passer à",
     " ",
@@ -9640,6 +9654,9 @@
       "v": "v"
     }
   ],
+  "f887f131c3d4c02b": "Enregistrez les variables chiffrées sur le serveur du projet. Le chat ne contiendra que des références. Dès la prochaine exécution, les agents du projet pourront lire les valeurs via des commandes.",
+  "e05bfb22213ea0e2": "Nom de la variable",
+  "0754bbb9be3c7dbc": "Coller tel quel",
   "bb5a5ea74c0d66a4": "Fast et Ultrafast ne sont pas disponibles avec cette connexion ChatGPT. Utilisez une connexion Codex CLI existante pour les options de vitesse prises en charge par votre compte.",
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
@@ -18570,6 +18587,14 @@
   "fcb3e06b291f007b": "Le titre du projet ne peut pas être vide",
   "beb08f0a87c17a7a": "Échec du renommage du projet",
   "fcd608ad734737d9": "Échec de la mise à jour de l’icône du projet",
+  "44f1e80cbe56af72": [
+    "Supprimer ",
+    ["name"],
+    " du projet ",
+    ["project"],
+    " ? Les commandes en cours conservent leur environnement jusqu’à la fin."
+  ],
+  "4a3cdaf77820a8c6": "Impossible de mettre à jour les variables du projet",
   "e74d12d1f5e705c4": ["Échec de la suppression de « ", ["title"], " »"],
   "f6847180c0cc3391": ["Supprimer le checkout ", ["path"]],
   "4e7cdd98c9610cee": "Supprimer",
@@ -18589,6 +18614,10 @@
   "ae211d5b43d0bd29": "Masque le projet dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "40149cfc72f02040": "Échec de l’archivage du projet",
   "1e8868890c6605c5": "Archiver",
+  "5d5c79e835fa33c7": "Variables du projet",
+  "011f8bde4ce42711": "Variables chiffrées",
+  "71793bc6475f5cf7": "Collez un secret dans le chat pour l’ajouter. Les agents du projet peuvent lire les variables via des commandes.",
+  "86a99c2fdac34df7": "Gérer",
   "49acdb7e15af8e7b": "Zone dangereuse",
   "a7e28cc09bb85621": "Supprimer le checkout",
   "728196a992e71c49": "Supprimer ce projet partout",
@@ -18614,6 +18643,7 @@
   "d2ad2df4c015f417": "La règle de regroupement décide comment chaque checkout rejoint les groupes de projets de la barre latérale. La modifier peut déplacer un checkout vers un autre projet.",
   "0bdf6ae2117b6c23": "Vous ne trouvez pas un paramètre ? Gardez ce projet sélectionné ci-dessus et passez à n’importe quelle autre page de paramètres.",
   "3310e10f1efdc9bd": "Choisir une icône",
+  "85062c6d12d74245": "Aucune variable enregistrée.",
   "c2a156c79373dce9": "Commande de création",
   "bdcdd717b7d6bdb4": "Commande de suppression",
   "fde32582280275c3": "Disposition des worktrees",

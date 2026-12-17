@@ -485,6 +485,9 @@
     ["number"],
     " necesita una ruta dentro de body, headers o query, y un valor."
   ],
+  "8125889e275308b5": "Guarda hasta 32 variables a la vez.",
+  "38a6e9b2161b92d6": "Usa nombres en mayúsculas como API_KEY, APP_TOKEN, APP_SECRET o DB_PASSWORD.",
+  "48c5b3294c85a512": "Usa un nombre distinto para cada variable.",
   "56bee13ecd65205d": "Guardado de forma segura, nunca se muestra al agente",
   "ae5217891f33d8de": "Acceso del agente 24 h",
   "e2e8254c030c566c": "Oculto para el agente",
@@ -9514,6 +9517,7 @@
   "2188eee8f81b0f51": "Abrir subagente",
   "b90e87f4b7125237": "Detalles",
   "16dc67f5429d8bae": "Trabajo en segundo plano",
+  "7b620d828d02e77d": "Elige un proyecto antes de guardar una variable.",
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
   "3a630343c380cc91": "La salida de la terminal no se puede añadir a la respuesta de una pregunta.",
   "f18898795b277134": "Responde o descarta primero la pregunta y luego añádelo al chat.",
@@ -9538,6 +9542,12 @@
   "bbe74fb72b580e54": "No se puede añadir la carpeta",
   "3d8f1885a3a44cc6": "Solo se puede hacer referencia a carpetas en un servidor que se ejecuta en este equipo",
   "06b27eebdd3f33be": "No se pudo abrir el selector de carpetas",
+  "bace5ebd03b81208": "No se pudo guardar. Comprueba la conexión e inténtalo de nuevo.",
+  "3a27dd8a2b2610c3": [
+    ["name"],
+    " ya existe. Elige otro nombre o elimina la variable en los ajustes del proyecto."
+  ],
+  "768bc276c99b858a": "El borrador ha cambiado. No se ha pegado nada.",
   "e09777ac514010b6": "Cargando el contexto del hilo…",
   "479375e8d537cea3": [
     [
@@ -9570,6 +9580,10 @@
   "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
+  "68bb9e41a6d3ed69": "Parece un secreto",
+  "82f42db2e5d96f8c": "El texto contiene secretos",
+  "fa42cba994467805": "Guardar como variable",
+  "a88a3efd7f1f1a8d": "Guardar como variables",
   "f8f53a7be3e36bb7": [
     "Cambiar a",
     " ",
@@ -9578,6 +9592,9 @@
       "v": "v"
     }
   ],
+  "f887f131c3d4c02b": "Guarda las variables cifradas en el servidor del proyecto. Solo se incluyen referencias en el chat. A partir de la próxima ejecución, los agentes del proyecto podrán leer los valores mediante comandos.",
+  "e05bfb22213ea0e2": "Nombre de la variable",
+  "0754bbb9be3c7dbc": "Pegar tal cual",
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
@@ -18485,6 +18502,14 @@
   "fcb3e06b291f007b": "El título del proyecto no puede estar vacío",
   "beb08f0a87c17a7a": "No se pudo renombrar el proyecto",
   "fcd608ad734737d9": "No se pudo actualizar el icono del proyecto",
+  "44f1e80cbe56af72": [
+    "¿Eliminar ",
+    ["name"],
+    " de ",
+    ["project"],
+    "? Los comandos en ejecución conservan su entorno hasta que terminan."
+  ],
+  "4a3cdaf77820a8c6": "No se pudieron actualizar las variables del proyecto",
   "e74d12d1f5e705c4": ["No se pudo quitar \"", ["title"], "\""],
   "f6847180c0cc3391": ["Quitar el checkout ", ["path"]],
   "4e7cdd98c9610cee": "Quitar",
@@ -18504,6 +18529,10 @@
   "ae211d5b43d0bd29": "Oculta el proyecto en los selectores de proyectos. Se conservan los hilos y archivos.",
   "40149cfc72f02040": "No se pudo archivar el proyecto",
   "1e8868890c6605c5": "Archivar",
+  "5d5c79e835fa33c7": "Variables del proyecto",
+  "011f8bde4ce42711": "Variables cifradas",
+  "71793bc6475f5cf7": "Pega un secreto en el chat para añadirlo. Los agentes del proyecto pueden leer las variables mediante comandos.",
+  "86a99c2fdac34df7": "Gestionar",
   "49acdb7e15af8e7b": "Peligro",
   "a7e28cc09bb85621": "Quitar checkout",
   "728196a992e71c49": "Quitar este proyecto en todas partes",
@@ -18529,6 +18558,7 @@
   "d2ad2df4c015f417": "La regla de agrupación decide cómo se une cada checkout a los grupos de proyectos de la barra lateral. Cambiarla puede mover un checkout a otro proyecto.",
   "0bdf6ae2117b6c23": "¿No encuentras un ajuste? Mantén este proyecto seleccionado arriba y ve a cualquier otra página de ajustes.",
   "3310e10f1efdc9bd": "Elegir icono",
+  "85062c6d12d74245": "No hay variables guardadas.",
   "c2a156c79373dce9": "Comando de creación",
   "bdcdd717b7d6bdb4": "Comando de eliminación",
   "fde32582280275c3": "Diseño de worktrees",
