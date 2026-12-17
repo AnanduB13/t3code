@@ -2854,7 +2854,21 @@ const makeWsRpcLayer = (
                 );
               if (Option.isNone(project))
                 return yield* new ProjectVariablesError({ message: "Project not found." });
-              return yield* projectVariables.manage(input);
+              if (input.action.type === "storeLocal" || input.action.type === "store") {
+                const settings = yield* serverSettings.getSettings.pipe(
+                  Effect.mapError(
+                    () =>
+                      new ProjectVariablesError({ message: "Could not verify project settings." }),
+                  ),
+                );
+                const local =
+                  resolveProjectSettings(settings, input.projectId).settings.pastedSecretStorage ===
+                  "env-local";
+                if (local !== (input.action.type === "storeLocal")) {
+                  return { names: [], conflict: null, problem: "settings-changed" as const };
+                }
+              }
+              return yield* projectVariables.manage(input, project.value.workspaceRoot);
             }),
             { "rpc.aggregate": "project" },
           ),

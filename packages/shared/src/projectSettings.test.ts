@@ -20,6 +20,22 @@ const projectId = ProjectId.make("project-a");
 const otherProjectId = ProjectId.make("project-b");
 
 describe("resolveProjectSettings", () => {
+  it("opts only the selected project into plaintext secret saves and resets to encryption", () => {
+    const local = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      projectSettingsOverrides: { [projectId]: { pastedSecretStorage: "env-local" } },
+    });
+    expect(resolveProjectSettings(local, projectId).settings.pastedSecretStorage).toBe("env-local");
+    expect(resolveProjectSettings(local, otherProjectId).settings.pastedSecretStorage).toBe(
+      "encrypted",
+    );
+    const reset = applyServerSettingsPatch(local, {
+      projectSettingsOverrides: {
+        [projectId]: clearProjectSettingsOverrides(local, projectId, ["pastedSecretStorage"]),
+      },
+    });
+    expect(resolveProjectSettings(reset, projectId).settings.pastedSecretStorage).toBe("encrypted");
+  });
+
   it("inherits every scopable key when the project has no overrides", () => {
     const resolved = resolveProjectSettings(DEFAULT_SERVER_SETTINGS, projectId);
     expect(resolved.settings).toBe(DEFAULT_SERVER_SETTINGS);

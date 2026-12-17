@@ -14,13 +14,24 @@ to keep a large paste editable in the composer instead.
 
 ## Paste a secret
 
-When T3 recognizes a pasted key or password, check the name above the composer
-and choose **Save to project**. In the mobile app, choose **Store as variable**.
-T3 encrypts the value on the project's server and inserts a reference such as
-`$OPENROUTER_API_KEY` in your draft. **Paste as is** inserts the original text.
-Detection can miss secrets, so check the draft before sending.
+T3 adds a row above the composer for each paste that contains a recognized
+secret. Edit the name directly or use the pencil to correct the masked value.
+Choose **Save to project** for each paste. In the mobile app, choose **Store as
+variable**.
 
-Starting with the next run, agent processes launched by T3 for this project can
+By default, T3 encrypts the value on the project's server and inserts a reference such as
+`$OPENROUTER_API_KEY` in your draft. **Paste as is** puts the actual value,
+including any edits, in your draft. Detection can miss secrets, so check the
+draft before sending.
+
+To save new secrets in a file instead, open **Settings → Projects**, select the
+project, and choose **.env.local (plain text)** under **Project variables**.
+**Save to .env.local** appends to the file in the project root. Git must ignore
+the file and it must be untracked. Your app needs to load it. Anyone with file
+access, including agents, can read it. Edit or remove these values in the file.
+Switching back to **T3 (encrypted)** leaves existing values in place.
+
+For encrypted variables, starting with the next run, agent processes launched by T3 for this project can
 read the variable. Commands can print it, so only store values you trust the
 project to use. A provider running on an external server won't inherit these
 variables. Manage or remove names in the project's settings. Running commands

@@ -4,7 +4,13 @@ import { AsyncResult } from "effect/unstable/reactivity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { detectSecretPaste, variableNameError } from "@t3tools/client-runtime/text-paste";
+import {
+  detectSecretPaste,
+  secretSaveProblem,
+  variableNameError,
+} from "@t3tools/client-runtime/text-paste";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { appAtomRegistry } from "../state/atom-registry";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
 import { showTextInputDialog } from "./ConfirmDialogHost";
@@ -83,6 +89,13 @@ export function ComposerEditor({
       }
       apply(text);
     };
+    const settings = environmentId
+      ? appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.settings
+      : undefined;
+    const saveLocal =
+      settings &&
+      projectId &&
+      resolveProjectSettings(settings, projectId).settings.pastedSecretStorage === "env-local";
     const save = async () => {
       if (!environmentId || !projectId) {
         Alert.alert("Choose a project before storing a variable.");
@@ -116,13 +129,15 @@ export function ComposerEditor({
         input: {
           projectId,
           action: {
-            type: "store",
+            type: saveLocal ? "storeLocal" : "store",
             entries: detected.entries.map(({ value }, index) => ({ name: names[index]!, value })),
           },
         },
       });
       if (result._tag === "Failure") {
         Alert.alert("Could not save project variables", "Check the connection and paste again.");
+      } else if (result.value.problem) {
+        Alert.alert("Could not save", secretSaveProblem(result.value.problem));
       } else if (result.value.conflict) {
         Alert.alert("Variable already exists", "Paste again and choose a different name.");
       } else {
@@ -131,11 +146,16 @@ export function ComposerEditor({
     };
     Alert.alert(
       "This paste looks sensitive",
-      "Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.",
+      saveLocal
+        ? "Saved as plain text in the project root. Chat gets the name."
+        : "Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Paste as is", onPress: () => insert(paste.text) },
-        { text: "Store as variable", onPress: () => void save() },
+        {
+          text: saveLocal ? "Save to .env.local" : "Store as variable",
+          onPress: () => void save(),
+        },
       ],
     );
   };

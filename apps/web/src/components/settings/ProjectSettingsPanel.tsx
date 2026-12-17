@@ -41,6 +41,12 @@ import {
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import {
+  useScopedSettings,
+  useScopedSettingsMixed,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { projectGroupTitleNeedsUpdate } from "./ProjectSettingsPanel.logic";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
@@ -296,6 +302,12 @@ function ProjectDetail({
 
   const hasMultipleCheckouts = group.memberProjects.length > 1;
 
+  const storage = useScopedSettings((settings) => settings.pastedSecretStorage);
+  const mixedStorage = useScopedSettingsMixed(["pastedSecretStorage"]);
+  const updateSettings = useUpdateScopedSettings();
+  const encryptedLabel = "T3 (encrypted)";
+  const fileLabel = ".env.local (plain text)";
+  const storageTitle = "Save pasted secrets to";
   const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
     reportFailure: false,
   });
@@ -520,7 +532,38 @@ function ProjectDetail({
           />
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
-        <SettingsSection title="Project variables">
+        <SettingsSection id="project-variables" title="Project variables">
+          <SettingsRow
+            serverScoped
+            settingKeys={["pastedSecretStorage"]}
+            mixed={mixedStorage}
+            title={storageTitle}
+            description={
+              storage === "env-local" && !mixedStorage
+                ? "Project root. Git must ignore the file."
+                : "T3 is recommended. Existing secrets stay where they are."
+            }
+            control={
+              <Select
+                value={mixedStorage ? null : storage}
+                onValueChange={(value) => {
+                  if (value === "encrypted" || value === "env-local") {
+                    updateSettings({ pastedSecretStorage: value });
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={storageTitle}>
+                  <SelectValue>
+                    {mixedStorage ? "Mixed" : storage === "env-local" ? fileLabel : encryptedLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="encrypted">{encryptedLabel}</SelectItem>
+                  <SelectItem value="env-local">{fileLabel}</SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
           {group.memberProjects.map((member) => {
             const names = variableNames[memberKey(member)];
             return (
@@ -534,7 +577,7 @@ function ProjectDetail({
                 description={
                   hasMultipleCheckouts
                     ? member.workspaceRoot
-                    : "Paste a secret in chat to add it. Project agents can read variables through commands."
+                    : "Project agents can read these through commands."
                 }
                 control={
                   <Button

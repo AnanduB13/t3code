@@ -11,6 +11,11 @@ import { serverEnvironment } from "../../state/server";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import {
+  resolveMobileSettingsTargets,
+  planMobileScopedSettingsPatch,
+} from "./settings-scoped-server";
 import { SettingsSection } from "./components/SettingsSection";
 import {
   AndroidSettingsEnvironmentFilter,
@@ -69,6 +74,9 @@ function ProjectOverviewContent(props: {
     label: "project name update",
     reportFailure: true,
   });
+  const writeSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
+  const [savingStorage, setSavingStorage] = useState(false);
+  const storageTargets = resolveMobileSettingsTargets(props.environments, props.members);
   const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
     reportFailure: false,
   });
@@ -160,6 +168,11 @@ function ProjectOverviewContent(props: {
 
       <SettingsSection title="Checkouts">
         {props.members.map((member, index) => {
+          const target = storageTargets.find(
+            (item) =>
+              item.environment.environmentId === member.environmentId &&
+              item.projectId === member.id,
+          );
           const names = variables[`${member.environmentId}:${member.id}`];
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
@@ -186,6 +199,27 @@ function ProjectOverviewContent(props: {
               <Text className="text-sm leading-normal text-foreground-muted" selectable>
                 {member.workspaceRoot}
               </Text>
+              {target && (
+                <SettingsSwitchRow
+                  icon="folder"
+                  label={"Save pasted secrets to .env.local"}
+                  subtitle={"Plain text in the project root. Turn off for T3 encryption."}
+                  disabled={savingStorage}
+                  value={target.settings.pastedSecretStorage === "env-local"}
+                  onValueChange={(enabled) => {
+                    const writes = planMobileScopedSettingsPatch([target], true, {
+                      pastedSecretStorage: enabled ? "env-local" : "encrypted",
+                    });
+                    const write = writes[0];
+                    if (!write) return;
+                    setSavingStorage(true);
+                    void writeSettings({
+                      environmentId: write.environmentId,
+                      input: { patch: write.patch },
+                    }).finally(() => setSavingStorage(false));
+                  }}
+                />
+              )}
               <Pressable
                 accessibilityRole="button"
                 className="min-h-11 justify-center"

@@ -182,6 +182,7 @@ import {
 import {
   ProjectVariablesError,
   ProjectVariablesInput,
+  ProjectVariableProblem,
   ProjectCreateEntryInput,
   ProjectDeleteEntryInput,
   ProjectListEntriesError,
@@ -875,6 +876,7 @@ const WsProjectVariablesRpc = Rpc.make(WS_METHODS.projectVariables, {
   success: Schema.Struct({
     names: Schema.Array(Schema.String),
     conflict: Schema.NullOr(Schema.String),
+    problem: Schema.optionalKey(ProjectVariableProblem),
   }),
   error: Schema.Union([ProjectVariablesError, EnvironmentAuthorizationError]),
 });

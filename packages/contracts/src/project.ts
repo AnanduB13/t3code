@@ -370,13 +370,21 @@ export const ProjectVariableName = Schema.String.check(
   Schema.isPattern(PROJECT_VARIABLE_NAME),
 );
 
+export const ProjectVariableProblem = Schema.Literals([
+  "not-ignored",
+  "unsafe-file",
+  "invalid-value",
+  "settings-changed",
+]);
+export type ProjectVariableProblem = typeof ProjectVariableProblem.Type;
+
 export const ProjectVariablesInput = Schema.Struct({
   projectId: ProjectId,
   action: Schema.Union([
     Schema.Struct({ type: Schema.Literal("list") }),
     Schema.Struct({ type: Schema.Literal("remove"), name: ProjectVariableName }),
     Schema.Struct({
-      type: Schema.Literal("store"),
+      type: Schema.Literals(["store", "storeLocal"]),
       entries: Schema.Array(
         Schema.Struct({
           name: ProjectVariableName,

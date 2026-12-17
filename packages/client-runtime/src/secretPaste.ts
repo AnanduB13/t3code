@@ -1,4 +1,4 @@
-import { PROJECT_VARIABLE_NAME } from "@t3tools/contracts";
+import { PROJECT_VARIABLE_NAME, type ProjectVariableProblem } from "@t3tools/contracts";
 import * as Redacted from "effect/Redacted";
 
 const prefixes: ReadonlyArray<readonly [string, string]> = [
@@ -24,7 +24,8 @@ const assigned =
   /\b((?:[a-z_][\w-]{0,110})?(?:api[_ -]?key|[_-]key|token|secret|password|passwd|credentials|dsn|database_url))["']?\s*[:=]\s*(?:Bearer[ \t]+)?(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s,;"'\x60]+))|\bBearer[ \t]+([\w.+/~=-]{8,})|\b([a-z][\w+.-]{1,20}:\/\/[^\s/:@]+:[^\s/@]+@[^\s"']+)/gi;
 
 export interface SecretPaste {
-  readonly original: Redacted.Redacted<string>;
+  readonly plainText: () => string;
+  readonly withValue: (index: number, value: Redacted.Redacted<string>) => SecretPaste;
   readonly entries: ReadonlyArray<{
     readonly start: number;
     readonly name: string;
@@ -32,6 +33,19 @@ export interface SecretPaste {
     readonly mask: string;
   }>;
   readonly references: (names: readonly string[]) => string;
+}
+
+export function secretSaveProblem(problem: ProjectVariableProblem) {
+  switch (problem) {
+    case "not-ignored":
+      return "Git must ignore .env.local and leave it untracked.";
+    case "unsafe-file":
+      return "Cannot safely append to .env.local. Check the file and permissions.";
+    case "invalid-value":
+      return "This value needs encrypted storage. Change it in Project Settings.";
+    case "settings-changed":
+      return "Storage changed. Refresh and try again.";
+  }
 }
 
 export function variableNameError(names: readonly string[]): string | null {
@@ -105,20 +119,38 @@ export function detectSecretPaste(text: string): SecretPaste | null {
     if (index === undefined) {
       index = entries.length;
       indices.set(value, index);
-      const mask =
-        value.length > 12 && !value.includes("\n")
-          ? value.slice(0, 3) + "••••••••" + value.slice(-4)
-          : "••••••••";
-      entries.push({ start, name, value: Redacted.make(value), mask });
+      entries.push({ start, name, value: Redacted.make(value), mask: maskSecret(value) });
     }
     parts.push(text.slice(end, start), index);
     end = start + value.length;
   }
   parts.push(text.slice(end));
+  return makePaste(parts, entries);
+}
+
+function maskSecret(value: string) {
+  return value.length > 12 && !/[\r\n]/.test(value)
+    ? value.slice(0, 3) + "••••••••" + value.slice(-4)
+    : "••••••••";
+}
+
+// Keep the original match boundaries even when a correction no longer looks like a key.
+function makePaste(
+  parts: readonly (string | number)[],
+  entries: SecretPaste["entries"],
+): SecretPaste {
+  const render = (replacement: (index: number) => string) =>
+    parts.map((part) => (typeof part === "number" ? replacement(part) : part)).join("");
   return {
-    original: Redacted.make(text),
     entries,
-    references: (names) =>
-      parts.map((part) => (typeof part === "number" ? "$" + names[part] : part)).join(""),
+    plainText: () => render((index) => Redacted.value(entries[index]!.value)),
+    references: (names) => render((index) => "$" + names[index]),
+    withValue: (index, value) =>
+      makePaste(
+        parts,
+        entries.map((entry, i) =>
+          i === index ? { ...entry, value, mask: maskSecret(Redacted.value(value)) } : entry,
+        ),
+      ),
   };
 }
