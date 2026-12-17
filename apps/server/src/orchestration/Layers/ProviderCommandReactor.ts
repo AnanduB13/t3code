@@ -44,6 +44,7 @@ import {
 import type { ProviderServiceError } from "../../provider/Errors.ts";
 import { TextGeneration } from "../../textGeneration/TextGeneration.ts";
 import { ProviderAuthService } from "../../provider/Services/ProviderAuthService.ts";
+import { ProjectVariables } from "../../project/ProjectVariables.ts";
 import { ProviderService } from "../../provider/Services/ProviderService.ts";
 import { ProviderRegistry } from "../../provider/Services/ProviderRegistry.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
@@ -250,6 +251,8 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const variables = Option.getOrUndefined(yield* Effect.serviceOption(ProjectVariables));
+  const sessionVariableVersions = new Map<ThreadId, number>();
   const threadModelSelections = new Map<string, ModelSelection>();
   const compactingThreadIds = new Set<ThreadId>();
   type QueuedTurnStart = Extract<ProviderIntentEvent, { type: "thread.turn-start-requested" }>;
@@ -729,6 +732,7 @@ const make = Effect.gen(function* () {
     const sessionTitle =
       manualTitle.length > 0 && manualTitle !== promptSeed ? thread.title : undefined;
 
+    const variableVersion = variables?.version(thread.projectId) ?? 0;
     const startProviderSession = (input?: {
       readonly resumeCursor?: unknown;
       readonly provider?: ProviderDriverKind;
@@ -744,7 +748,13 @@ const make = Effect.gen(function* () {
           ...(input?.resumeCursor !== undefined ? { resumeCursor: input.resumeCursor } : {}),
           runtimeMode: desiredRuntimeMode,
         })
-        .pipe(Effect.tap(() => refreshWorkspaceSnapshot));
+        .pipe(
+          Effect.tap(() => {
+            if (variableVersion) sessionVariableVersions.set(threadId, variableVersion);
+            else sessionVariableVersions.delete(threadId);
+            return refreshWorkspaceSnapshot;
+          }),
+        );
 
     const bindSessionToThread = (session: ProviderSession) =>
       Effect.gen(function* () {
@@ -796,6 +806,7 @@ const make = Effect.gen(function* () {
         !Equal.equals(previousModelSelection, requestedModelSelection);
 
       if (
+        (sessionVariableVersions.get(threadId) ?? 0) === variableVersion &&
         !runtimeModeChanged &&
         !cwdChanged &&
         !instanceChanged &&

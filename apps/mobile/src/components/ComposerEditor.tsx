@@ -3,7 +3,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/unstable/reactivity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { detectSecretPaste, variableNameError } from "@t3tools/client-runtime/text-paste";
+import { serverEnvironment } from "../state/server";
+import { useAtomCommand } from "../state/use-atom-command";
+import { showTextInputDialog } from "./ConfirmDialogHost";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { ComposerEditor as NativeComposerEditor } from "../native/T3ComposerEditor";
@@ -33,6 +37,7 @@ import {
 export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly draftKey?: string | null;
   readonly environmentId?: EnvironmentId;
+  readonly projectId?: ProjectId;
   readonly onOpenMention?: (path: string) => void;
   /** Documents open in the file screen; pictures, video and PDF keep their native viewers. */
   readonly onOpenAttachment?: (attachment: ComposerDocumentAttachment) => void;
@@ -49,6 +54,8 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
 export function ComposerEditor({
   draftKey,
   environmentId,
+  projectId,
+  onPasteText,
   onOpenMention,
   onOpenAttachment,
   chipsInert,
@@ -56,6 +63,82 @@ export function ComposerEditor({
   ...props
 }: ComposerEditorProps) {
   const draft = useComposerDraft(draftKey ?? null);
+  const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const handlePaste = (
+    paste: Parameters<NonNullable<NativeComposerEditorProps["onPasteText"]>>[0],
+    apply: (text: string) => void,
+  ) => {
+    const detected = detectSecretPaste(paste.text);
+    if (!detected) {
+      apply(paste.text);
+      return;
+    }
+    const insert = (text: string) => {
+      if (!draftKey || getComposerDraftSnapshot(draftKey).text !== paste.value) {
+        Alert.alert("Draft changed", "Nothing was pasted.");
+        return;
+      }
+      apply(text);
+    };
+    const save = async () => {
+      if (!environmentId || !projectId) {
+        Alert.alert("Choose a project before storing a variable.");
+        return;
+      }
+      if (detected.entries.length > 32) {
+        Alert.alert("Store up to 32 variables at a time.");
+        return;
+      }
+      const names: string[] = [];
+      for (const entry of detected.entries) {
+        const name = await new Promise<string | null>((resolve) =>
+          showTextInputDialog({
+            title: "Variable name · " + entry.mask,
+            initialValue: entry.name,
+            confirmText: names.length + 1 === detected.entries.length ? "Save" : "Next",
+            onConfirm: (value) => resolve(value.trim().toUpperCase()),
+            onCancel: () => resolve(null),
+          }),
+        );
+        if (!name) return;
+        names.push(name);
+        const error = variableNameError(names);
+        if (error) {
+          Alert.alert("Could not save", error);
+          return;
+        }
+      }
+      const result = await manageVariables({
+        environmentId,
+        input: {
+          projectId,
+          action: {
+            type: "store",
+            entries: detected.entries.map(({ value }, index) => ({ name: names[index]!, value })),
+          },
+        },
+      });
+      if (result._tag === "Failure") {
+        Alert.alert("Could not save project variables", "Check the connection and paste again.");
+      } else if (result.value.conflict) {
+        Alert.alert("Variable already exists", "Paste again and choose a different name.");
+      } else {
+        insert(detected.references(names));
+      }
+    };
+    Alert.alert(
+      "This paste looks sensitive",
+      "Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Paste as is", onPress: () => insert(paste.text) },
+        { text: "Store as variable", onPress: () => void save() },
+      ],
+    );
+  };
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const preferredEnterBehavior = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.composerEnterBehavior
@@ -168,10 +251,17 @@ export function ComposerEditor({
         {...props}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
+        {...(onPasteText
+          ? {
+              onPasteText: (paste) => handlePaste(paste, (text) => onPasteText({ ...paste, text })),
+            }
+          : {})}
         readOnly={props.readOnly || importing}
         onSubmit={importing ? undefined : props.onSubmit}
         clipboardFragment={clipboardFragment ?? undefined}
-        onPasteContext={(clipboard) => void pasteContext(clipboard)}
+        onPasteContext={(clipboard) =>
+          handlePaste(clipboard, (text) => void pasteContext({ ...clipboard, text }))
+        }
         context={draft.context}
         onContextPress={(selection) => {
           if (chipsInert) {

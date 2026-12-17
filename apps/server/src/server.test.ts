@@ -62,6 +62,7 @@ import { assert, it } from "@effect/vitest";
 import { assertFailure, assertInclude, assertTrue } from "@effect/vitest/utils";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
+import * as Redacted from "effect/Redacted";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -185,6 +186,7 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import { REPLAY_MARKER_MAX_AGE } from "./auth/replayMarkers.ts";
+import * as ProjectVariables from "./project/ProjectVariables.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
@@ -1265,7 +1267,7 @@ const buildAppUnderTest = (options?: {
         };
       }),
       Layer.provideMerge(makeAuthTestLayer()),
-      Layer.provideMerge(ServerSecretStore.layer),
+      Layer.provideMerge(ProjectVariables.layer.pipe(Layer.provideMerge(ServerSecretStore.layer))),
       Layer.provide(workspaceAndProjectServicesLayer),
       Layer.provideMerge(
         options?.layers?.httpClient === undefined
@@ -5979,6 +5981,44 @@ it.layer(NodeServices.layer)("server router seam", (it) => {
 
       assert.deepEqual(response.issues, []);
       assert.deepEqual(response.keybindings, [resolved]);
+    }).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  );
+
+  it.effect("project variables only return names over websocket and reject missing projects", () =>
+    Effect.gen(function* () {
+      yield* buildAppUnderTest({
+        layers: {
+          projectionSnapshotQuery: {
+            getProjectShellById: (id) =>
+              id === defaultProjectId
+                ? Effect.succeedSome(makeDefaultOrchestrationReadModel().projects[0]!)
+                : Effect.succeedNone,
+          },
+        },
+      });
+      const wsUrl = yield* getWsServerUrl("/ws");
+      yield* Effect.scoped(
+        withWsRpcClient(wsUrl, (client) =>
+          Effect.gen(function* () {
+            const manage = client[WS_METHODS.projectVariables];
+            const projectId = defaultProjectId;
+            const name = "TEST_KEY";
+            const entries = [{ name, value: Redacted.make("sample-credential") }];
+            const stored = yield* manage({ projectId, action: { type: "store", entries } });
+            assert.deepEqual(stored, { names: [name], conflict: null });
+            assert.deepEqual(yield* manage({ projectId, action: { type: "list" } }), stored);
+            const missing = yield* manage({
+              projectId: ProjectId.make("missing"),
+              action: { type: "store", entries },
+            }).pipe(Effect.flip);
+            assert.equal(missing._tag, "ProjectVariablesError");
+            assert.deepEqual(yield* manage({ projectId, action: { type: "remove", name } }), {
+              names: [],
+              conflict: null,
+            });
+          }),
+        ),
+      );
     }).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
 

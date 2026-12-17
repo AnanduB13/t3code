@@ -2859,7 +2859,7 @@ export function makeOpenCodeAdapter(
                 serverUrl,
                 ...(serverPassword ? { serverPassword } : {}),
                 environment: McpProviderSession.withAgentDeviceEnvironment(
-                  options?.environment ?? process.env,
+                  { ...(options?.environment ?? process.env), ...input.projectEnvironment },
                   mcpSession,
                 ),
               });

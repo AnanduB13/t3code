@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import {
   NonNegativeInt,
   PositiveInt,
+  ProjectId,
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
@@ -360,3 +361,34 @@ export class ProjectMutateEntryError extends Schema.TaggedError<ProjectMutateEnt
     } as any);
   }
 }
+
+// Only credential names may be injected. Never accept process controls like PATH or NODE_OPTIONS.
+export const PROJECT_VARIABLE_NAME =
+  /^(?!T3(?:CODE)?_)(?:[A-Z][A-Z0-9_]*_)?(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS|DSN|DATABASE_URL)$/;
+export const ProjectVariableName = Schema.String.check(
+  Schema.isMaxLength(128),
+  Schema.isPattern(PROJECT_VARIABLE_NAME),
+);
+
+export const ProjectVariablesInput = Schema.Struct({
+  projectId: ProjectId,
+  action: Schema.Union([
+    Schema.Struct({ type: Schema.Literal("list") }),
+    Schema.Struct({ type: Schema.Literal("remove"), name: ProjectVariableName }),
+    Schema.Struct({
+      type: Schema.Literal("store"),
+      entries: Schema.Array(
+        Schema.Struct({
+          name: ProjectVariableName,
+          value: Schema.RedactedFromValue(Schema.String),
+        }),
+      ).check(Schema.isMinLength(1), Schema.isMaxLength(32)),
+    }),
+  ]),
+});
+export type ProjectVariablesInput = typeof ProjectVariablesInput.Type;
+
+export class ProjectVariablesError extends Schema.TaggedError<ProjectVariablesError>()(
+  "ProjectVariablesError",
+  { message: Schema.String },
+) {}

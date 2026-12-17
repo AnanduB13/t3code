@@ -89,6 +89,7 @@ import * as ProviderEventLoggers from "./ProviderEventLoggers.ts";
 import * as AnalyticsService from "../../telemetry/AnalyticsService.ts";
 import * as McpProviderSession from "../../mcp/McpProviderSession.ts";
 import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
+import { ProjectVariables } from "../../project/ProjectVariables.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as ProjectionSnapshotQuery from "../../orchestration/Services/ProjectionSnapshotQuery.ts";
 const isModelSelection = Schema.is(ModelSelection);
@@ -496,6 +497,19 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const projectionQuery = yield* Effect.serviceOption(
     ProjectionSnapshotQuery.ProjectionSnapshotQuery,
+  );
+  const variables = yield* Effect.serviceOption(ProjectVariables);
+  const projectLaunchOptions = Effect.fnUntraced(
+    function* (threadId: ThreadId) {
+      if (Option.isNone(variables) || Option.isNone(projectionQuery)) return {};
+      const thread = yield* projectionQuery.value.getThreadRuntimeContext(threadId);
+      if (Option.isNone(thread)) return {};
+      const projectEnvironment = yield* variables.value.read(thread.value.projectId);
+      return Object.keys(projectEnvironment).length ? { projectEnvironment } : {};
+    },
+    Effect.mapError(() =>
+      toValidationError("ProviderService.startSession", "Could not load project variables."),
+    ),
   );
   const issueMcpCredential =
     options?.issueMcpCredential ?? McpSessionRegistry.issueActiveMcpCredential;
@@ -1334,9 +1348,11 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
       const persistedCwd = readPersistedCwd(input.binding.runtimePayload);
       const persistedModelSelection = readPersistedModelSelection(input.binding.runtimePayload);
 
+      const launchOptions = yield* projectLaunchOptions(input.binding.threadId);
       yield* prepareMcpSession(input.binding.threadId, bindingInstanceId);
       const resumed = yield* adapter
         .startSession({
+          ...launchOptions,
           threadId: input.binding.threadId,
           provider: input.binding.provider,
           providerInstanceId: bindingInstanceId,
@@ -1565,10 +1581,12 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
         }
         const adapter = yield* registry.getByInstance(resolvedInstanceId);
         yield* clearTurnAnalyticsSession(resolvedInstanceId, threadId);
+        const launchOptions = yield* projectLaunchOptions(threadId);
         yield* prepareMcpSession(threadId, resolvedInstanceId);
         const session = yield* adapter
           .startSession({
             ...input,
+            ...launchOptions,
             providerInstanceId: resolvedInstanceId,
             ...(effectiveCwd !== undefined ? { cwd: effectiveCwd } : {}),
             ...(effectiveResumeCursor !== undefined ? { resumeCursor: effectiveResumeCursor } : {}),

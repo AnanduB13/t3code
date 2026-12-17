@@ -1126,6 +1126,10 @@ export function createServerEnvironmentAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
+    projectVariables: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:project:variables",
+      tag: WS_METHODS.projectVariables,
+    }),
     updateSettings: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:update-settings",
       tag: WS_METHODS.serverUpdateSettings,

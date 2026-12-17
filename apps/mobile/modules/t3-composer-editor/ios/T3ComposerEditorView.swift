@@ -91,7 +91,7 @@ private final class ComposerTextView: UITextView {
 
   var onPasteImages: (([String]) -> Void)?
   var onPasteContext: (([String: String]) -> Void)?
-  var onPasteText: ((String, NSRange) -> Void)?
+  var onPasteText: ((String, Bool) -> Void)?
   var clipboardFragment = ""
   var onAttributedMutation: (() -> Void)?
   var onSubmit: (() -> Void)?
@@ -208,13 +208,17 @@ private final class ComposerTextView: UITextView {
         return
       }
     }
-    if !bypassTextPasteInterception,
-       let text = pasteboard.string, shouldInterceptTextPaste(text) {
-      onPasteText?(text, selectedRange)
+    if let text = pasteboard.string, textPasteThresholdBytes > 0,
+       (!bypassTextPasteInterception && shouldInterceptTextPaste(text)) ||
+         text.range(of: Self.secretCandidate, options: .regularExpression) != nil {
+      onPasteText?(text, bypassTextPasteInterception)
       return
     }
     super.paste(sender)
   }
+
+  // Keep ordinary pastes in native undo history. JS reviews candidates before insertion.
+  private static let secretCandidate = #"(?i)sk-|[sr]k_(live|test)_|gh[pousr]_|github_pat_|glpat-|AIza|xox[baprs]-|gsk_|npm_|hf_|AKIA|eyJ|-----BEGIN|bearer\s|://|(?:key|token|secret|password|passwd|credentials|dsn|database_url)["']?\s*[:=]|^\s*[\w+/.=-]{28,512}\s*$"#
 
   private func shouldInterceptTextPaste(_ text: String) -> Bool {
     guard textPasteThresholdBytes > 0, !text.isEmpty else { return false }
@@ -474,11 +478,12 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       payload["selection"] = ["start": selection.start, "end": selection.end]
       self.onComposerPasteContext(payload)
     }
-    textView.onPasteText = { [weak self] text, _ in
+    textView.onPasteText = { [weak self] text, bypassAutoAttachment in
       guard let self else { return }
       let selection = self.sourceSelection()
       self.nativeEventCount += 1
       self.onComposerPasteText([
+        "bypassAutoAttachment": bypassAutoAttachment,
         "value": self.textView.serializedText(),
         "eventCount": self.nativeEventCount,
         "text": text,

@@ -62,6 +62,7 @@ import {
   ProviderWorkspaceMissingError,
   type ProviderAdapterError,
 } from "../Errors.ts";
+import { ProjectVariables } from "../../project/ProjectVariables.ts";
 import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
 import * as ProviderAdapterRegistry from "../Services/ProviderAdapterRegistry.ts";
 import * as ProviderService from "../Services/ProviderService.ts";
@@ -145,27 +146,28 @@ function makeFakeCodexAdapter(
   const sessions = new Map<ThreadId, ProviderSession>();
   const runtimeEventPubSub = Effect.runSync(PubSub.unbounded<ProviderRuntimeEvent>());
 
-  const startSession = vi.fn((input: ProviderSessionStartInput) =>
-    Effect.sync(() => {
-      const now = "2026-01-01T00:00:00.000Z";
-      const session: ProviderSession = {
-        provider,
-        ...(input.providerInstanceId !== undefined
-          ? { providerInstanceId: input.providerInstanceId }
-          : {}),
-        status: "ready",
-        runtimeMode: input.runtimeMode,
-        threadId: input.threadId,
-        resumeCursor: input.resumeCursor ?? {
-          opaque: `resume-${String(input.threadId)}`,
-        },
-        cwd: input.cwd ?? process.cwd(),
-        createdAt: now,
-        updatedAt: now,
-      };
-      sessions.set(session.threadId, session);
-      return session;
-    }),
+  const startSession = vi.fn(
+    (input: Parameters<ProviderAdapterShape<ProviderAdapterError>["startSession"]>[0]) =>
+      Effect.sync(() => {
+        const now = "2026-01-01T00:00:00.000Z";
+        const session: ProviderSession = {
+          provider,
+          ...(input.providerInstanceId !== undefined
+            ? { providerInstanceId: input.providerInstanceId }
+            : {}),
+          status: "ready",
+          runtimeMode: input.runtimeMode,
+          threadId: input.threadId,
+          resumeCursor: input.resumeCursor ?? {
+            opaque: `resume-${String(input.threadId)}`,
+          },
+          cwd: input.cwd ?? process.cwd(),
+          createdAt: now,
+          updatedAt: now,
+        };
+        sessions.set(session.threadId, session);
+        return session;
+      }),
   );
 
   const sendTurn = vi.fn(
@@ -5117,6 +5119,7 @@ describe("agent browser access", () => {
     options?: {
       readonly withoutOrchestration?: boolean;
       readonly withDeviceCli?: boolean;
+      readonly withVariables?: boolean;
       readonly deviceSupport?: boolean;
     },
   ) =>
@@ -5156,7 +5159,13 @@ describe("agent browser access", () => {
         getFirstActiveThreadIdByProjectId: () => Effect.die("unused"),
         getThreadCheckpointContext: () => Effect.die("unused"),
         getFullThreadDiffContext: () => Effect.die("unused"),
-        getThreadRuntimeContext: () => Effect.die("unused"),
+        getThreadRuntimeContext: (id) =>
+          Effect.succeedSome({
+            id,
+            projectId,
+            title: "Project variables",
+            session: null,
+          }),
         getThreadShellById: (requestedThreadId) =>
           Effect.gen(function* () {
             assert.equal(requestedThreadId, threadId);
@@ -5221,6 +5230,17 @@ describe("agent browser access", () => {
         Layer.provide(directoryLayer),
         Layer.provide(options?.withoutOrchestration ? Layer.empty : projectionLayer),
         Layer.provide(
+          options?.withVariables
+            ? Layer.mock(ProjectVariables)({
+                version: () => 1,
+                read: (id) => {
+                  assert.equal(id, projectId);
+                  return Effect.succeed({ TEST_KEY: "sample-credential" });
+                },
+              })
+            : Layer.empty,
+        ),
+        Layer.provide(
           ServerSettings.ServerSettingsService.layerTest({
             enableDeviceSupport: options?.deviceSupport ?? true,
             enableAgentBrowserAccess,
@@ -5260,12 +5280,26 @@ describe("agent browser access", () => {
           threadId,
           runtimeMode: "full-access",
         });
+        if (options?.withVariables) {
+          assert.deepInclude(codex.startSession.mock.calls[0]![0], {
+            projectEnvironment: { TEST_KEY: "sample-credential" },
+          });
+          assert.notProperty(session, "projectEnvironment");
+        }
         sessionConfigs.push(McpProviderSession.readMcpProviderSession(threadId));
         return session;
       }).pipe(Effect.provide(providerLayer));
 
       return issued;
     });
+
+  it.effect(
+    "passes project variables only to the provider launch, even without an MCP credential",
+    () =>
+      startSessionWith(false, asThreadId("project-variables"), undefined, {
+        withVariables: true,
+      }).pipe(Effect.asVoid),
+  );
 
   // The capability on the credential is the observable that matters: a session
   // always gets a credential (the pull request toolkit is never withheld), and

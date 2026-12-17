@@ -2298,7 +2298,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             )
           : undefined;
         const effectiveConfig = resolved?.config ?? codexConfig;
-        const effectiveEnvironment = resolved?.environment ?? options?.environment;
+        const baseEnvironment = resolved?.environment ?? options?.environment;
+        const effectiveEnvironment = input.projectEnvironment
+          ? { ...(baseEnvironment ?? process.env), ...input.projectEnvironment }
+          : baseEnvironment;
         const serviceTier =
           !resolved && input.modelSelection?.instanceId === boundInstanceId
             ? getCodexServiceTierOptionValue(input.modelSelection)

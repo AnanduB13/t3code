@@ -77,7 +77,10 @@ export interface ProviderAdapterShape<TError> {
    * Start a provider-backed session.
    */
   readonly startSession: (
-    input: ProviderSessionStartInput,
+    input: ProviderSessionStartInput & {
+      /** Server-only launch data. Never part of the session or its persisted binding. */
+      readonly projectEnvironment?: Readonly<Record<string, string>>;
+    },
   ) => Effect.Effect<ProviderSession, TError>;
 
   /**

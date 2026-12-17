@@ -180,6 +180,8 @@ import {
   RelayClientStatusSchema,
 } from "./relayClient.ts";
 import {
+  ProjectVariablesError,
+  ProjectVariablesInput,
   ProjectCreateEntryInput,
   ProjectDeleteEntryInput,
   ProjectListEntriesError,
@@ -463,6 +465,7 @@ export const WS_METHODS = {
   threadGoalGet: "thread.goal.get",
   threadGoalSet: "thread.goal.set",
   threadGoalClear: "thread.goal.clear",
+  projectVariables: "project.variables",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverGetTraceDiagnostics: "server.getTraceDiagnostics",
@@ -865,6 +868,15 @@ export const WsThreadGoalClearRpc = Rpc.make(WS_METHODS.threadGoalClear, {
   payload: ThreadGoalClearInput,
   success: ThreadGoalClearResult,
   error: Schema.Union([ThreadGoalError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectVariablesRpc = Rpc.make(WS_METHODS.projectVariables, {
+  payload: ProjectVariablesInput,
+  success: Schema.Struct({
+    names: Schema.Array(Schema.String),
+    conflict: Schema.NullOr(Schema.String),
+  }),
+  error: Schema.Union([ProjectVariablesError, EnvironmentAuthorizationError]),
 });
 
 export const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
@@ -1776,6 +1788,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadGoalGetRpc,
   WsThreadGoalSetRpc,
   WsThreadGoalClearRpc,
+  WsProjectVariablesRpc,
   WsServerUpdateSettingsRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerGetTraceDiagnosticsRpc,

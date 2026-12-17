@@ -12,6 +12,7 @@ export type ComposerEditorSelection = {
 };
 
 export type ComposerTextPaste = {
+  readonly bypassAutoAttachment?: boolean;
   readonly value: string;
   readonly eventCount: number;
   readonly text: string;

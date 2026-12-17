@@ -52,6 +52,7 @@ import {
   ProviderService,
   type ProviderServiceShape,
 } from "../../provider/Services/ProviderService.ts";
+import { ProjectVariables } from "../../project/ProjectVariables.ts";
 import { ProviderAuthService } from "../../provider/Services/ProviderAuthService.ts";
 import { makeProviderRegistryLayer } from "../../provider/testUtils/providerRegistryMock.ts";
 import { TextGeneration } from "../../textGeneration/TextGeneration.ts";
@@ -170,6 +171,7 @@ describe("ProviderCommandReactor", () => {
   });
 
   async function createHarness(input?: {
+    readonly variableVersion?: () => number;
     readonly baseDir?: string;
     readonly initialTitle?: string;
     readonly deferReactorStart?: boolean;
@@ -465,6 +467,11 @@ describe("ProviderCommandReactor", () => {
       }),
     ).pipe(Layer.provide(orchestrationLayer));
     const layer = ProviderCommandReactorLive.pipe(
+      Layer.provide(
+        input?.variableVersion
+          ? Layer.mock(ProjectVariables)({ version: input.variableVersion })
+          : Layer.empty,
+      ),
       Layer.provideMerge(reactorOrchestrationLayer),
       Layer.provideMerge(projectionSnapshotLayer),
       Layer.provideMerge(Layer.succeed(ProviderService, service)),
@@ -3135,6 +3142,51 @@ describe("ProviderCommandReactor", () => {
     expect(
       thread?.activities.find((activity) => activity.kind === "provider.turn.start.failed"),
     ).toBeUndefined();
+  });
+
+  it("refreshes the provider once on the next turn after project variables change", async () => {
+    let version = 0;
+    const harness = await createHarness({ variableVersion: () => version });
+    const turn = async (id: string) => {
+      const sent = await harness.runEffect(Deferred.make<void>());
+      harness.sendTurn.mockImplementationOnce(() =>
+        Deferred.succeed(sent, undefined).pipe(
+          Effect.as({
+            threadId: ThreadId.make("thread-1"),
+            turnId: asTurnId(id),
+          }),
+        ),
+      );
+      await harness.runEffect(
+        harness.engine.dispatch({
+          type: "thread.turn.start",
+          dispatchMode: "steer",
+          commandId: CommandId.make("variables-" + id),
+          threadId: ThreadId.make("thread-1"),
+          message: {
+            messageId: asMessageId("variables-" + id),
+            role: "user",
+            text: "Use $TEST_KEY",
+            attachments: [],
+          },
+          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+          runtimeMode: "approval-required",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+      await harness.runEffect(Deferred.await(sent));
+      await harness.drain();
+    };
+    await turn("initial");
+    expect(harness.startSession).toHaveBeenCalledTimes(1);
+    version++;
+    await turn("added");
+    await turn("unchanged");
+    expect(harness.startSession).toHaveBeenCalledTimes(2);
+    version++;
+    await turn("removed");
+    expect(harness.startSession).toHaveBeenCalledTimes(3);
+    expect(harness.sendTurn).toHaveBeenCalledTimes(4);
   });
 
   it("reuses the same provider session when runtime mode is unchanged", async () => {

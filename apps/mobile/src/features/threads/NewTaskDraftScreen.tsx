@@ -1103,6 +1103,7 @@ export function NewTaskDraftScreen(props: {
         new TextEncoder().encode(paste.text).byteLength <= maxBytes;
       if (
         pastedTextDisposition({
+          bypassAutoAttachment: paste.bypassAutoAttachment === true,
           text: paste.text,
           wouldExceedInputLimit,
           canAttach: true,
@@ -1371,6 +1372,7 @@ export function NewTaskDraftScreen(props: {
   const promptEditor = (
     <>
       <ComposerEditor
+        projectId={selectedProject.id}
         draftKey={flow.draftKey}
         environmentId={selectedProject.environmentId}
         onOpenAttachment={openDraftDocument}

@@ -37,12 +37,26 @@ class ComposerPasteTest {
   )
 
   @Test
+  fun sensitivePastesAreReviewedBeforeTheyReachTheDraft() {
+    val token = "sk-or-v1-examplecredential"
+    clipboard.setPrimaryClip(ClipData.newPlainText("test", token))
+    editor.setText("old")
+    editor.setSelection(0, 3)
+    val events = mutableListOf<Pair<String, Boolean>>()
+    editor.pasteTextListener = { text, _, _, bypass -> events.add(text to bypass) }
+    assertTrue(editor.onTextContextMenuItem(android.R.id.paste))
+    assertTrue(pasteAsText())
+    assertEquals(listOf(token to false, token to true), events)
+    assertEquals("old", editor.text.toString())
+  }
+
+  @Test
   fun shortcutKeepsLargeTextInlineAndUndoable() {
     val pasted = "x".repeat(32 * 1024)
     clipboard.setPrimaryClip(ClipData.newPlainText("test", pasted))
     editor.setText("before old after")
     editor.setSelection(10, 7)
-    editor.pasteTextListener = { _, _, _ -> error("Inline paste must stay native") }
+    editor.pasteTextListener = { _, _, _, _ -> error("Inline paste must stay native") }
 
     assertTrue(pasteAsText())
     assertEquals("before $pasted after", editor.text.toString())
@@ -56,7 +70,7 @@ class ComposerPasteTest {
     editor.setText("x".repeat(119_999))
     editor.setSelection(10, 7)
     var intercepted: Triple<String, Int, Int>? = null
-    editor.pasteTextListener = { text, start, end -> intercepted = Triple(text, start, end) }
+    editor.pasteTextListener = { text, start, end, _ -> intercepted = Triple(text, start, end) }
 
     assertTrue(pasteAsText())
     assertEquals(Triple("hello", 7, 10), intercepted)
@@ -70,7 +84,7 @@ class ComposerPasteTest {
     clipboard.setPrimaryClip(ClipData.newPlainText("test", "hello"))
     editor.setText("x".repeat(120_000))
     editor.setSelection(12, 7)
-    editor.pasteTextListener = { _, _, _ -> error("Replacement fits the input limit") }
+    editor.pasteTextListener = { _, _, _, _ -> error("Replacement fits the input limit") }
 
     assertTrue(pasteAsText())
     assertEquals("hello", editor.text.substring(7, 12))
@@ -84,7 +98,7 @@ class ComposerPasteTest {
     editor.setText("old")
     editor.setSelection(0, 3)
     var intercepted: String? = null
-    editor.pasteTextListener = { text, _, _ -> intercepted = text }
+    editor.pasteTextListener = { text, _, _, _ -> intercepted = text }
 
     assertTrue(editor.onTextContextMenuItem(android.R.id.paste))
     assertEquals(pasted, intercepted)
@@ -114,7 +128,7 @@ class ComposerPasteTest {
     editor.setSelection(editor.length())
     editor.readOnly = true
     var intercepted: String? = null
-    editor.pasteTextListener = { text, _, _ -> intercepted = text }
+    editor.pasteTextListener = { text, _, _, _ -> intercepted = text }
 
     assertFalse(pasteAsText())
     assertEquals("unchanged", editor.text.toString())

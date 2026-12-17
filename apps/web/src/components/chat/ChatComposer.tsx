@@ -4,9 +4,23 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import { runtimeModeConfig, runtimeModeOptions } from "./runtimeModeConfig";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
-import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Input } from "../ui/input";
+import * as Redacted from "effect/Redacted";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../ui/dialog";
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
-import { importPastedComposerText, readPastedComposerContext } from "../composerInlineTokenPaste";
+import {
+  importPastedComposerFragment,
+  importPastedComposerText,
+  readPastedComposerContext,
+} from "../composerInlineTokenPaste";
 import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
@@ -43,6 +57,9 @@ import {
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import {
+  detectSecretPaste,
+  type SecretPaste,
+  variableNameError,
   isPasteAsTextShortcut,
   nextPastedTextFileName,
   pastedTextDisposition,
@@ -939,6 +956,7 @@ import {
   FileIcon,
   BotIcon,
   CircleAlertIcon,
+  KeyRoundIcon,
   PaperclipIcon,
   PencilRulerIcon,
   PlayIcon,
@@ -1274,7 +1292,13 @@ export interface ChatComposerHandle {
     options?: { ensureLeadingBoundary?: boolean; clipboardData?: DataTransfer },
   ) => boolean;
   /** Apply large-paste folding for text redirected from a blurred composer. */
-  pasteTextAtEnd: (text: string, options?: { bypassAutoAttachment?: boolean }) => boolean;
+  pasteTextAtEnd: (
+    text: string,
+    options?: {
+      bypassAutoAttachment?: boolean;
+      fragment?: ComposerContextClipboardFragment | null;
+    },
+  ) => boolean;
   citeAssistantText: (
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
@@ -5646,6 +5670,104 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return true;
   };
 
+  const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const [secretPaste, setSecretPaste] = useState<{
+    detected: SecretPaste;
+    fragment: ComposerContextClipboardFragment | null;
+    names: string[];
+    projectId: ProjectId | undefined;
+    selection: { start: number; end: number };
+    bypassAutoAttachment: boolean;
+    target: string;
+    prompt: string;
+    saving: boolean;
+    error: string | null;
+  } | null>(null);
+  if (
+    secretPaste &&
+    (secretPaste.target !== attachmentTargetKey ||
+      secretPaste.projectId !== activeThread?.projectId)
+  ) {
+    setSecretPaste(null);
+  }
+  const reviewPaste = (
+    text: string,
+    bypassAutoAttachment: boolean,
+    fragment: ComposerContextClipboardFragment | null,
+    selection = composerEditorRef.current?.readSelectionRange(),
+  ) => {
+    const detected = detectSecretPaste(text);
+    if (!detected) return false;
+    const end = promptRef.current.length;
+    setSecretPaste({
+      detected,
+      fragment,
+      names: detected.entries.map((entry) => entry.name),
+      projectId: activeThread?.projectId,
+      selection: selection ?? { start: end, end },
+      bypassAutoAttachment,
+      target: attachmentTargetKey,
+      prompt: promptRef.current,
+      saving: false,
+      error: null,
+    });
+    return true;
+  };
+  const nameError =
+    secretPaste && !activeThread
+      ? "Choose a project before storing a variable."
+      : secretPaste
+        ? variableNameError(secretPaste.names)
+        : null;
+  const finishPaste = async (store: boolean) => {
+    if (!secretPaste || secretPaste.saving) return;
+    const { detected, names, selection, target, bypassAutoAttachment } = secretPaste;
+    if (store) {
+      if (!activeThread || nameError) return;
+      setSecretPaste({ ...secretPaste, saving: true });
+      const result = await manageVariables({
+        environmentId,
+        input: {
+          projectId: activeThread.projectId,
+          action: {
+            type: "store",
+            entries: detected.entries.map(({ value }, index) => ({ name: names[index]!, value })),
+          },
+        },
+      });
+      if (attachmentTargetKeyRef.current !== target) return;
+      if (result._tag === "Failure" || result.value.conflict) {
+        const error =
+          result._tag === "Failure"
+            ? "Could not save. Check the connection and try again."
+            : result.value.conflict +
+              " already exists. Choose another name or remove it in Project Settings.";
+        setSecretPaste({ ...secretPaste, error });
+        return;
+      }
+    }
+    setSecretPaste(null);
+    const text = store ? detected.references(names) : Redacted.value(detected.original);
+    if (promptRef.current !== secretPaste.prompt) {
+      toastManager.add({ type: "info", title: "Draft changed. Nothing was pasted." });
+      return;
+    }
+    if (
+      secretPaste.fragment?.records.length ||
+      !foldPastedText(text, bypassAutoAttachment, selection)
+    ) {
+      applyPromptReplacement(
+        selection.start,
+        selection.end,
+        importPastedComposerFragment(text, secretPaste.fragment, importContextFragment),
+      );
+    }
+    if (isComposerCollapsedMobile) expandMobileComposer();
+  };
+
   const onComposerPaste = (event: React.ClipboardEvent<HTMLElement>) => {
     const files = Array.from(event.clipboardData.files);
     const plainText = event.clipboardData.getData("text/plain");
@@ -5667,8 +5789,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
 
     // Copied T3 chips need the structured importer to bring their records and files along.
-    if ((readPastedComposerContext(event.clipboardData)?.records.length ?? 0) > 0) return;
-    if (!foldPastedText(plainText, bypassAutoAttachment)) {
+    const fragment = readPastedComposerContext(event.clipboardData);
+    if (
+      !reviewPaste(plainText, bypassAutoAttachment, fragment) &&
+      (fragment?.records.length || !foldPastedText(plainText, bypassAutoAttachment))
+    ) {
       return;
     }
 
@@ -5934,6 +6059,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         pasteAsTextShortcutUntilRef.current = 0;
         const promptLength = promptRef.current.length;
         if (
+          reviewPaste(text, bypassAutoAttachment, options?.fragment ?? null, {
+            start: promptLength,
+            end: promptLength,
+          })
+        )
+          return true;
+        if (options?.fragment?.records.length) return false;
+        if (
           !foldPastedText(text, bypassAutoAttachment, {
             start: promptLength,
             end: promptLength,
@@ -6079,6 +6212,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activeThread,
       addComposerAttachments,
       foldPastedText,
+      reviewPaste,
       composerDraftTarget,
       composerCursor,
       composerTerminalContexts,
@@ -6128,7 +6262,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // Render
   // ------------------------------------------------------------------
-  return (
+  const composerForm = (
     <form
       ref={composerFormRef}
       onSubmit={submitComposer}
@@ -7100,5 +7234,90 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </ComposerSurface.Main>
       </div>
     </form>
+  );
+  return (
+    <>
+      {composerForm}
+      {secretPaste && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !secretPaste.saving) setSecretPaste(null);
+          }}
+        >
+          <DialogPopup showCloseButton={!secretPaste.saving}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void finishPaste(true);
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {secretPaste.names.length === 1
+                    ? "That looks like a secret"
+                    : "This paste contains secrets"}
+                </DialogTitle>
+                <DialogDescription>
+                  Store encrypted variables on this project’s server. Only references go into chat.
+                  From the next run, project agents can read the values through commands.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogPanel>
+                {secretPaste.detected.entries.slice(0, 32).map(({ start, mask }, index) => (
+                  <div key={start} className="space-y-2">
+                    <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+                      <KeyRoundIcon className="size-3.5" />
+                      {mask}
+                    </div>
+                    <label className="flex items-center gap-4 text-sm">
+                      <span className="shrink-0">Variable name</span>
+                      <Input
+                        font="mono"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={128}
+                        disabled={secretPaste.saving}
+                        value={secretPaste.names[index]}
+                        onChange={(event) => {
+                          const names = secretPaste.names.slice();
+                          names[index] = event.target.value.toUpperCase();
+                          setSecretPaste({ ...secretPaste, names, error: null });
+                        }}
+                      />
+                    </label>
+                  </div>
+                ))}
+                {nameError || secretPaste.error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {nameError ?? secretPaste.error}
+                  </p>
+                ) : null}
+              </DialogPanel>
+              <DialogFooter variant="bare">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={secretPaste.saving}
+                  onClick={() => void finishPaste(false)}
+                >
+                  Paste as is
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={secretPaste.saving || Boolean(nameError) || !activeThread}
+                >
+                  {secretPaste.saving
+                    ? "Saving…"
+                    : secretPaste.names.length === 1
+                      ? "Store as variable"
+                      : "Store as variables"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogPopup>
+        </Dialog>
+      )}
+    </>
   );
 });

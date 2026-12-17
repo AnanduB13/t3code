@@ -4,9 +4,10 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Alert, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { serverEnvironment } from "../../state/server";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -68,6 +69,24 @@ function ProjectOverviewContent(props: {
     label: "project name update",
     reportFailure: true,
   });
+  const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
+    reportFailure: false,
+  });
+  const [variables, setVariables] = useState<Record<string, readonly string[]>>({});
+  const updateVariables = async (member: EnvironmentProject, name?: string) => {
+    const result = await manageVariables({
+      environmentId: member.environmentId,
+      input: { projectId: member.id, action: name ? { type: "remove", name } : { type: "list" } },
+    });
+    if (result._tag === "Failure") {
+      Alert.alert("Could not update project variables");
+      return;
+    }
+    setVariables((current) => ({
+      ...current,
+      [`${member.environmentId}:${member.id}`]: result.value.names,
+    }));
+  };
   const nextName = (draftName ?? displayName).trim();
   const canSave = !isSaving && nextName.length > 0 && nextName !== displayName;
 
@@ -141,6 +160,7 @@ function ProjectOverviewContent(props: {
 
       <SettingsSection title="Checkouts">
         {props.members.map((member, index) => {
+          const names = variables[`${member.environmentId}:${member.id}`];
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
@@ -166,6 +186,44 @@ function ProjectOverviewContent(props: {
               <Text className="text-sm leading-normal text-foreground-muted" selectable>
                 {member.workspaceRoot}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-11 justify-center"
+                onPress={() => void updateVariables(member)}
+              >
+                <Text className="text-base font-t3-medium text-foreground">
+                  {names ? "Refresh project variables" : "Manage project variables"}
+                </Text>
+              </Pressable>
+              {names?.length === 0 && (
+                <Text className="text-sm text-foreground-muted">No variables saved.</Text>
+              )}
+              {names?.map((name) => (
+                <View key={name} className="flex-row items-center gap-2">
+                  <Text className="flex-1 text-sm text-foreground">{name}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${name}`}
+                    className="min-h-11 justify-center"
+                    onPress={() =>
+                      Alert.alert(
+                        `Remove ${name}?`,
+                        "Running commands keep their environment until they exit.",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Remove",
+                            style: "destructive",
+                            onPress: () => void updateVariables(member, name),
+                          },
+                        ],
+                      )
+                    }
+                  >
+                    <Text className="text-sm text-danger-foreground">Remove</Text>
+                  </Pressable>
+                </View>
+              ))}
             </View>
           );
         })}

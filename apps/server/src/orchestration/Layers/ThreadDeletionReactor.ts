@@ -2,10 +2,12 @@ import type { OrchestrationEvent } from "@t3tools/contracts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import { ProjectVariables } from "../../project/ProjectVariables.ts";
 import { ProviderService } from "../../provider/Services/ProviderService.ts";
 import * as TerminalManager from "../../terminal/Manager.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
@@ -40,6 +42,7 @@ export const logCleanupCauseUnlessInterrupted = <R, E>({
 const make = Effect.gen(function* () {
   const orchestrationEngine = yield* OrchestrationEngineService;
   const providerService = yield* ProviderService;
+  const variables = Option.getOrUndefined(yield* Effect.serviceOption(ProjectVariables));
   const terminalManager = yield* TerminalManager.TerminalManager;
 
   const stopProviderSession = (threadId: ThreadDeletedEvent["payload"]["threadId"]) =>
@@ -96,9 +99,18 @@ const make = Effect.gen(function* () {
           Stream.onStart(orchestrationEngine.latestSequence.pipe(Effect.flatMap(noteSeen))),
         ),
         (event) =>
-          (event.type === "thread.deleted" ? worker.enqueue(event) : Effect.void).pipe(
-            Effect.andThen(noteSeen(event.sequence)),
-          ),
+          (event.type === "thread.deleted"
+            ? worker.enqueue(event)
+            : event.type === "project.deleted" && variables
+              ? variables
+                  .removeProject(event.payload.projectId)
+                  .pipe(
+                    Effect.catch(() =>
+                      Effect.logWarning("Could not remove deleted project variables."),
+                    ),
+                  )
+              : Effect.void
+          ).pipe(Effect.andThen(noteSeen(event.sequence))),
       ),
     );
   });

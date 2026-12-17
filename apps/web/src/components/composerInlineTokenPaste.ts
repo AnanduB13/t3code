@@ -49,8 +49,19 @@ export function importPastedComposerText(
 ): string {
   const pastedText = clipboardData.getData("text/plain");
   const fragment = importContextFragment ? readPastedComposerContext(clipboardData) : null;
+  return importPastedComposerFragment(pastedText, fragment, importContextFragment);
+}
+
+/** A reviewed paste can outlive the clipboard event and have its secrets replaced. */
+export function importPastedComposerFragment(
+  pastedText: string,
+  fragment: ComposerContextClipboardFragment | null,
+  importContextFragment?: (
+    fragment: ComposerContextClipboardFragment,
+  ) => ReadonlyMap<string, string>,
+): string {
   const rewrittenIds =
-    fragment && fragment.records.length > 0 ? importContextFragment!(fragment) : null;
+    fragment && fragment.records.length > 0 ? importContextFragment?.(fragment) : null;
   const text =
     rewrittenIds && rewrittenIds.size > 0
       ? replaceComposerContextReferences(pastedText, (occurrence) => {

@@ -1053,6 +1053,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
               layout={COMPOSER_LAYOUT_TRANSITION}
             >
               <ComposerEditor
+                projectId={props.selectedThread.projectId}
                 draftKey={composerOwnerKey}
                 environmentId={props.environmentId}
                 onOpenMention={(path) => {
@@ -1111,6 +1112,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
                     new TextEncoder().encode(paste.text).byteLength <= maxBytes;
                   if (
                     pastedTextDisposition({
+                      bypassAutoAttachment: paste.bypassAutoAttachment === true,
                       text: paste.text,
                       wouldExceedInputLimit,
                       canAttach: true,

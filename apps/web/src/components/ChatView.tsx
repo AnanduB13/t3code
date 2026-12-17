@@ -7054,8 +7054,10 @@ export default function ChatView(props: ChatViewProps) {
       const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
       pasteAsTextShortcutUntilRef.current = 0;
       if (
-        ((readPastedComposerContext(clipboardData)?.records.length ?? 0) === 0 &&
-          composerRef.current?.pasteTextAtEnd(text, { bypassAutoAttachment })) ||
+        composerRef.current?.pasteTextAtEnd(text, {
+          bypassAutoAttachment,
+          fragment: readPastedComposerContext(clipboardData),
+        }) ||
         composerRef.current?.insertTextAtEnd(text, { clipboardData })
       ) {
         event.preventDefault();
