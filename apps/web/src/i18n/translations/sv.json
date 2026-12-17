@@ -9536,10 +9536,9 @@
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
-  "68bb9e41a6d3ed69": "Det ser ut som en hemlighet",
-  "82f42db2e5d96f8c": "Texten innehåller hemligheter",
-  "fa42cba994467805": "Spara som variabel",
-  "a88a3efd7f1f1a8d": "Spara som variabler",
+  "f1e44a544ac9542d": "Granska den inklistrade hemligheten först.",
+  "68cf08f1d065b3d8": "Spara i projektet",
+  "ebadbd0176439738": "Bara namnet visas i chatten. Projektkommandon kan läsa värdet.",
   "f8f53a7be3e36bb7": [
     "Byt till",
     " ",
@@ -9548,8 +9547,6 @@
       "v": "v"
     }
   ],
-  "f887f131c3d4c02b": "Spara krypterade variabler på projektets server. Bara referenser hamnar i chatten. Från och med nästa körning kan projektets agenter läsa värdena via kommandon.",
-  "e05bfb22213ea0e2": "Variabelnamn",
   "0754bbb9be3c7dbc": "Klistra in som det är",
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",

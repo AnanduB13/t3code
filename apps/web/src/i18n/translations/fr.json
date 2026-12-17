@@ -9642,10 +9642,9 @@
   "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
-  "68bb9e41a6d3ed69": "Cela ressemble à un secret",
-  "82f42db2e5d96f8c": "Le texte contient des secrets",
-  "fa42cba994467805": "Enregistrer comme variable",
-  "a88a3efd7f1f1a8d": "Enregistrer comme variables",
+  "f1e44a544ac9542d": "Vérifiez d’abord le secret collé.",
+  "68cf08f1d065b3d8": "Enregistrer dans le projet",
+  "ebadbd0176439738": "Seul le nom apparaît dans le chat. Les commandes du projet peuvent lire la valeur.",
   "f8f53a7be3e36bb7": [
     "Passer à",
     " ",
@@ -9654,8 +9653,6 @@
       "v": "v"
     }
   ],
-  "f887f131c3d4c02b": "Enregistrez les variables chiffrées sur le serveur du projet. Le chat ne contiendra que des références. Dès la prochaine exécution, les agents du projet pourront lire les valeurs via des commandes.",
-  "e05bfb22213ea0e2": "Nom de la variable",
   "0754bbb9be3c7dbc": "Coller tel quel",
   "bb5a5ea74c0d66a4": "Fast et Ultrafast ne sont pas disponibles avec cette connexion ChatGPT. Utilisez une connexion Codex CLI existante pour les options de vitesse prises en charge par votre compte.",
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",

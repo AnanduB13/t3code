@@ -9437,10 +9437,9 @@
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
-  "68bb9e41a6d3ed69": "That looks like a secret",
-  "82f42db2e5d96f8c": "This paste contains secrets",
-  "fa42cba994467805": "Store as variable",
-  "a88a3efd7f1f1a8d": "Store as variables",
+  "f1e44a544ac9542d": "Review the pasted secret first.",
+  "68cf08f1d065b3d8": "Save to project",
+  "ebadbd0176439738": "Chat gets the name. Project commands can read the value.",
   "f8f53a7be3e36bb7": [
     "Switch to",
     " ",
@@ -9449,8 +9448,6 @@
       "v": "v"
     }
   ],
-  "f887f131c3d4c02b": "Store encrypted variables on this project’s server. Only references go into chat. From the next run, project agents can read the values through commands.",
-  "e05bfb22213ea0e2": "Variable name",
   "0754bbb9be3c7dbc": "Paste as is",
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",

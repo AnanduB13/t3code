@@ -18,11 +18,11 @@ The composer renders Markdown live as you type and reveals raw markers when your
 
 ## Paste a secret
 
-When T3 recognizes a key or password in pasted text, choose **Store as variable**
-and check the name. T3 encrypts the value on the project's server and replaces it
-in your draft with a reference such as `$OPENROUTER_API_KEY`. **Paste as is**
-puts the original text in the draft. Detection can miss secrets, so check the
-draft before sending.
+When T3 recognizes a pasted key or password, check the name above the composer
+and choose **Save to project**. In the mobile app, choose **Store as variable**.
+T3 encrypts the value on the project's server and inserts a reference such as
+`$OPENROUTER_API_KEY` in your draft. **Paste as is** inserts the original text.
+Detection can miss secrets, so check the draft before sending.
 
 Starting with the next run, agent processes launched by T3 for this project can
 read the variable. Commands can print it, so only store values you trust the

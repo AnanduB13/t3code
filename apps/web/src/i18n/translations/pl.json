@@ -10568,10 +10568,9 @@
   "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
-  "68bb9e41a6d3ed69": "To wygląda na sekret",
-  "82f42db2e5d96f8c": "Wklejony tekst zawiera sekrety",
-  "fa42cba994467805": "Zapisz jako zmienną",
-  "a88a3efd7f1f1a8d": "Zapisz jako zmienne",
+  "f1e44a544ac9542d": "Najpierw sprawdź wklejony sekret.",
+  "68cf08f1d065b3d8": "Zapisz w projekcie",
+  "ebadbd0176439738": "Na czacie pojawi się tylko nazwa. Polecenia projektu mogą odczytać wartość.",
   "f8f53a7be3e36bb7": [
     "Przełącz na",
     " ",
@@ -10580,8 +10579,6 @@
       "v": "v"
     }
   ],
-  "f887f131c3d4c02b": "Zapisz zaszyfrowane zmienne na serwerze projektu. Na czat trafią tylko odwołania. Od następnego uruchomienia agenci projektu będą mogli odczytywać wartości za pomocą poleceń.",
-  "e05bfb22213ea0e2": "Nazwa zmiennej",
   "0754bbb9be3c7dbc": "Wklej bez zmian",
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",

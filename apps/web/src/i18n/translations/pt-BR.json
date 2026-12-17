@@ -9620,10 +9620,9 @@
   "dda50387fe076103": "Escolha um projeto acima para iniciar uma thread",
   "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
   "aa043d5d3cbc027c": "Usar prompt sugerido",
-  "68bb9e41a6d3ed69": "Isso parece um segredo",
-  "82f42db2e5d96f8c": "O texto contém segredos",
-  "fa42cba994467805": "Salvar como variável",
-  "a88a3efd7f1f1a8d": "Salvar como variáveis",
+  "f1e44a544ac9542d": "Confira o segredo colado primeiro.",
+  "68cf08f1d065b3d8": "Salvar no projeto",
+  "ebadbd0176439738": "Apenas o nome aparece no chat. Os comandos do projeto podem ler o valor.",
   "f8f53a7be3e36bb7": [
     "Mudar para",
     " ",
@@ -9632,8 +9631,6 @@
       "v": "v"
     }
   ],
-  "f887f131c3d4c02b": "Salve as variáveis criptografadas no servidor do projeto. Apenas as referências vão para o chat. A partir da próxima execução, os agentes do projeto poderão ler os valores por meio de comandos.",
-  "e05bfb22213ea0e2": "Nome da variável",
   "0754bbb9be3c7dbc": "Colar como está",
   "bb5a5ea74c0d66a4": "Fast e Ultrafast não estão disponíveis com esta conexão do ChatGPT. Use um login existente do Codex CLI para as opções de velocidade que sua conta permite.",
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",

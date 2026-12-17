@@ -349,8 +349,7 @@ function PendingSecretRequestForm(props: {
   );
 }
 
-/** The variable's name before the value; the title above shows it whole when this is cut. */
-function SecretVariablePrefix(props: { readonly prefix: string }) {
+export function SecretVariablePrefix(props: { readonly prefix: string }) {
   return (
     <InputGroupAddon className="max-w-1/2 min-w-0 shrink-0">
       <p className="min-w-0 truncate border-e border-border pe-3 font-mono text-sm text-muted-foreground">
