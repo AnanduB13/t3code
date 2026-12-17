@@ -480,7 +480,12 @@ describe("CodexAdapter native protocol logging", () => {
             payload: {
               id: requestId,
               method: "thread/start",
-              params: { config: { "shell_environment_policy.set.T3CODE_THREAD_ID": appThreadId } },
+              params: {
+                config: {
+                  "shell_environment_policy.set.T3CODE_THREAD_ID": appThreadId,
+                  "shell_environment_policy.set.PROJECT_DSN": "sample-credential",
+                },
+              },
             },
           });
           yield* protocolLogger({
@@ -490,6 +495,7 @@ describe("CodexAdapter native protocol logging", () => {
           });
         });
       yield* startThread(1, "thread-1", "native-1");
+      assert.notInclude(JSON.stringify(writes), "sample-credential");
       yield* startThread(2, "thread-2", "native-2");
       yield* protocolLogger({
         direction: "outgoing",
@@ -1645,6 +1651,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     Effect.gen(function* () {
       const scenario = "launch-mcp-servers";
       yield* (yield* McpProviderSessions.McpProviderSessions).set({
+        projectEnvironment: { PROJECT_DSN: "sample-credential" },
         environmentId: EnvironmentId.make("environment-codex-mcp"),
         threadId: ThreadId.make(`thread-${scenario}`),
         providerSessionId: `provider-session-${scenario}`,
@@ -1724,6 +1731,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         ?.params as { readonly config?: Record<string, unknown> };
       const config = startParams?.config ?? {};
       assert.equal(config[T3_THREAD_ENV_KEY], `thread-${scenario}`);
+      assert.equal(config["shell_environment_policy.set.PROJECT_DSN"], "sample-credential");
       assert.equal(config["mcp_servers.envprobe.env.T3CODE_THREAD_ID"], `thread-${scenario}`);
       assert.deepEqual(config["mcp_servers.shared"], {
         command: "node",

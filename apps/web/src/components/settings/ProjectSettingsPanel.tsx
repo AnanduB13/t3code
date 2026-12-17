@@ -1,3 +1,5 @@
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 
@@ -356,6 +358,38 @@ function ProjectDetail({
     setIsSavingFavicon(false);
   };
 
+  const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
+    reportFailure: false,
+  });
+  const [variableNames, setVariableNames] = useState<Record<string, readonly string[]>>({});
+  const [pendingVariables, setPendingVariables] = useState(false);
+  const updateVariables = async (member: SidebarProjectGroupMember, remove?: string) => {
+    if (
+      remove &&
+      !(await readLocalApi()?.dialogs.confirm(
+        gt`Remove ${{ name: remove }} from ${{ project: member.title }}? Running commands keep their environment until they exit.`,
+      ))
+    )
+      return;
+    setPendingVariables(true);
+    const result = await manageVariables({
+      environmentId: member.environmentId,
+      input: {
+        projectId: member.id,
+        action: remove ? { type: "remove", name: remove } : { type: "list" },
+      },
+    });
+    setPendingVariables(false);
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: gt`Could not update project variables` });
+      return;
+    }
+    setVariableNames((previous) => ({
+      ...previous,
+      [member.physicalProjectKey]: result.value.names,
+    }));
+  };
+
   const hasMultipleCheckouts = group.memberProjects.length > 1;
   const canResetScratchTitle =
     group.memberProjects.every((member) => member.isScratch) &&
@@ -712,6 +746,56 @@ function ProjectDetail({
           ) : null}
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
+        <SettingsSection title={gt`Project variables`}>
+          {group.memberProjects.map((member) => {
+            const names = variableNames[member.physicalProjectKey];
+            return (
+              <SettingsRow
+                key={member.physicalProjectKey}
+                title={
+                  hasMultipleCheckouts
+                    ? (member.environmentLabel ?? member.title)
+                    : gt`Encrypted variables`
+                }
+                description={
+                  hasMultipleCheckouts
+                    ? member.workspaceRoot
+                    : gt`Paste a secret in chat to add it. Project agents can read variables through commands.`
+                }
+                control={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pendingVariables}
+                    onClick={() => void updateVariables(member)}
+                  >
+                    {names ? gt`Refresh` : gt`Manage`}
+                  </Button>
+                }
+              >
+                {names?.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    <T>No variables saved.</T>
+                  </p>
+                )}
+                {names?.map((name) => (
+                  <div key={name} className="flex items-center justify-between gap-3">
+                    <code className="break-all text-sm">{name}</code>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pendingVariables}
+                      aria-label={gt`Remove ${{ name }}`}
+                      onClick={() => void updateVariables(member, name)}
+                    >
+                      <T>Remove</T>
+                    </Button>
+                  </div>
+                ))}
+              </SettingsRow>
+            );
+          })}
+        </SettingsSection>
         <ProjectActionsSettings />
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />

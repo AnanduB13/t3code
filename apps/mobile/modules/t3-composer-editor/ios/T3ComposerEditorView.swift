@@ -124,7 +124,7 @@ private final class ComposerTextView: UITextView {
   /// Change in how many pasted images are still loading: +n when a paste is accepted, -n once it settles.
   var onPasteImagesPending: ((Int) -> Void)?
   var onPasteContext: (([String: String]) -> Void)?
-  var onPasteText: ((String, NSRange) -> Void)?
+  var onPasteText: ((String, Bool) -> Void)?
   var clipboardFragment = ""
   var onSubmit: ((Bool) -> Void)?
   var isReadOnly = false
@@ -288,9 +288,10 @@ private final class ComposerTextView: UITextView {
       }
     }
     // pasteboard.string is only the first item; super.paste inserts every text item.
-    if !bypassTextPasteInterception,
-       let text = pasteboard.strings?.joined(), shouldInterceptTextPaste(text) {
-      onPasteText?(text, selectedRange)
+    if let text = pasteboard.strings?.joined(), textPasteThresholdBytes > 0,
+       (!bypassTextPasteInterception && shouldInterceptTextPaste(text)) ||
+         text.range(of: Self.secretCandidate, options: .regularExpression) != nil {
+      onPasteText?(text, bypassTextPasteInterception)
       return
     }
     // read() sees only the first item; native paste keeps every item of a longer pasteboard.
@@ -301,6 +302,9 @@ private final class ComposerTextView: UITextView {
     }
     super.paste(sender)
   }
+
+  // Keep ordinary pastes in native undo history. JS reviews candidates before insertion.
+  private static let secretCandidate = #"(?i)sk-|[sr]k_(live|test)_|gh[pousr]_|github_pat_|glpat-|AIza|xox[baprs]-|gsk_|npm_|hf_|AKIA|eyJ|-----BEGIN|bearer\s|://|(?:key|token|secret|password|passwd|credentials|dsn|database_url)["']?\s*[:=]|^\s*[\w+/.=-]{28,512}\s*$"#
 
   private func shouldInterceptTextPaste(_ text: String) -> Bool {
     guard textPasteThresholdBytes > 0, !text.isEmpty else { return false }
@@ -617,12 +621,13 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       payload["selection"] = ["start": selection.start, "end": selection.end]
       self.onComposerPasteContext(payload)
     }
-    textView.onPasteText = { [weak self] text, _ in
+    textView.onPasteText = { [weak self] text, bypassAutoAttachment in
       guard let self else { return }
       let selection = self.sourceSelection()
       self.nativeEventCount += 1
       self.lastPasteEventCount = self.nativeEventCount
       self.onComposerPasteText([
+        "bypassAutoAttachment": bypassAutoAttachment,
         "value": self.textView.serializedText(),
         "eventCount": self.nativeEventCount,
         "resetGeneration": self.resetGeneration,

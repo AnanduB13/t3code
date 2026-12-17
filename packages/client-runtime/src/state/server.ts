@@ -2471,6 +2471,10 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       },
     }),
+    projectVariables: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:project:variables",
+      tag: WS_METHODS.projectVariables,
+    }),
     updateSettings,
     mutateProviderInstance: updateSettings,
     prepareAcpRegistryAgent: createEnvironmentRpcCommand(runtime, {

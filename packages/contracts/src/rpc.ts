@@ -1,3 +1,4 @@
+import { ProjectVariablesError, ProjectVariablesInput } from "./project.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -727,6 +728,7 @@ export const WS_METHODS = {
   threadGoalGet: "thread.goal.get",
   threadGoalSet: "thread.goal.set",
   threadGoalClear: "thread.goal.clear",
+  projectVariables: "project.variables",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverCheckSecretSource: "server.checkSecretSource",
@@ -1360,6 +1362,15 @@ const WsThreadGoalClearRpc = Rpc.make(WS_METHODS.threadGoalClear, {
   payload: ThreadGoalClearInput,
   success: ThreadGoalClearResult,
   error: Schema.Union([ThreadGoalError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectVariablesRpc = Rpc.make(WS_METHODS.projectVariables, {
+  payload: ProjectVariablesInput,
+  success: Schema.Struct({
+    names: Schema.Array(Schema.String),
+    conflict: Schema.NullOr(Schema.String),
+  }),
+  error: Schema.Union([ProjectVariablesError, EnvironmentAuthorizationError]),
 });
 
 const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
@@ -3030,6 +3041,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadGoalSetRpc,
   WsThreadGoalClearRpc,
   WsServerReclaimDatabaseSpaceRpc,
+  WsProjectVariablesRpc,
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,

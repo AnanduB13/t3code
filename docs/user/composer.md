@@ -16,6 +16,20 @@ The composer renders Markdown live as you type and reveals raw markers when your
 - In lists/quotes, `Shift+Enter` continues (or exits on an empty line), and `Tab` / `Shift+Tab` indents or outdents.
 - In code blocks, `Enter` keeps indentation, `Tab` / `Shift+Tab` indents selected lines, and closing ` ``` ` + Enter (or two blank lines) exits the block.
 
+## Paste a secret
+
+When T3 recognizes a key or password in pasted text, choose **Store as variable**
+and check the name. T3 encrypts the value on the project's server and replaces it
+in your draft with a reference such as `$OPENROUTER_API_KEY`. **Paste as is**
+puts the original text in the draft. Detection can miss secrets, so check the
+draft before sending.
+
+Starting with the next run, agent processes launched by T3 for this project can
+read the variable. Commands can print it, so only store values you trust the
+project to use. Shared OpenCode 2 servers and external provider servers don't
+inherit these variables. Manage or remove names in the project's settings. Running commands
+keep their current environment until they exit.
+
 ## Attach files
 
 Attach up to **100 files** per message:

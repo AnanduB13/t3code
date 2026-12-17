@@ -46,6 +46,8 @@ import {
 } from "./Adapters/ClaudeAdapter.ts";
 import { withTurnStartLease, withTurnStartReservation } from "../workspace/workspaceLease.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import { ProjectVariables } from "../project/ProjectVariables.ts";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
@@ -472,6 +474,10 @@ export const layer: Layer.Layer<
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+    const variables = Option.getOrUndefined(yield* Effect.serviceOption(ProjectVariables));
+    const mcpSessions = Option.getOrUndefined(
+      yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions),
+    );
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
     const worktreeRestore = yield* ThreadWorktreeRestore;
@@ -1492,6 +1498,60 @@ export const layer: Layer.Layer<
             .getThreadRecords(threadId, ["checkpoints"], { checkpointIds: [checkpointId] })
             .pipe(Effect.orElseSucceed(() => ({ checkpoints: [] }))),
       );
+      // A running process keeps its original environment. Never reuse a stale one after removal.
+      if (variables && mcpSessions) {
+        const prepared = yield* mcpSessions.read(threadId);
+        if (
+          prepared &&
+          ((prepared.projectVariableVersion ?? 0) !==
+            variables.version(projection.thread.projectId) ||
+            (prepared.mcpProject !== undefined &&
+              prepared.mcpProject.id !== projection.thread.projectId)) &&
+          (yield* providerSessions.isLive(providerSessionId))
+        ) {
+          const released = yield* providerSessions.releaseUnlessBusy({
+            providerSessionId,
+            ownProviderThreadIds: [],
+            throughRunOrdinal: 0,
+            reason: "manual_shutdown",
+            detail: "Project variables changed.",
+            keepIf: Effect.gen(function* () {
+              const others = yield* providerSessions.otherWorkingThreads({
+                providerSessionId,
+                threadId,
+              });
+              if (others.length > 0) return true;
+              const records = yield* projectionStore.getThreadRecords(
+                threadId,
+                ["runtimeRequests", "providerThreads"],
+                { runtimeRequestStatuses: ["pending"] },
+              );
+              return (
+                records.runtimeRequests.some(
+                  (request) =>
+                    request.responseCapability.type === "live" &&
+                    request.responseCapability.providerSessionId === providerSessionId,
+                ) ||
+                records.providerThreads.some(
+                  (thread) =>
+                    thread.providerSessionId === providerSessionId &&
+                    (thread.pendingBackgroundTasks ?? []).length > 0,
+                )
+              );
+            }).pipe(Effect.orElseSucceed(() => true)),
+          });
+          if (!released) {
+            yield* settleStartFailure({
+              signal: "provider-session-open-failure",
+              title: "Project variables changed",
+              error: new Error(
+                "Wait for background work to finish, then retry to load the new variables.",
+              ),
+            });
+            return;
+          }
+        }
+      }
       // Opening a session does not prompt the provider, so the workspace is still unchanged.
       const baseline = yield* runExecution.forkBaseline({
         appThread: projection.thread,

@@ -1376,6 +1376,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   style={{ flex: 1, minHeight: 0, opacity: dictationCoversDraft ? 0 : 1 }}
                 >
                   <ComposerEditor
+                    projectId={props.selectedThread.projectId}
                     hidden={props.hidden}
                     draftKey={composerDraftKey}
                     environmentId={props.environmentId}
@@ -1465,6 +1466,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                         new TextEncoder().encode(paste.text).byteLength <= maxBytes;
                       if (
                         pastedTextDisposition({
+                          bypassAutoAttachment: paste.bypassAutoAttachment === true,
                           text: paste.text,
                           wouldExceedInputLimit,
                           canAttach: true,

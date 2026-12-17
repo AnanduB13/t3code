@@ -1,3 +1,4 @@
+export { detectSecretPaste, variableNameError, type SecretPaste } from "./secretPaste.ts";
 export const PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES = 32 * 1024;
 
 const textEncoder = new TextEncoder();

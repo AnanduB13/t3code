@@ -1,3 +1,4 @@
+import { ProjectVariables } from "./ProjectVariables.ts";
 import {
   CommandId,
   isListedThreadLineage,
@@ -209,6 +210,7 @@ export class ProjectService extends Context.Service<
 const FOLDER_SYNC_INTERVAL_MS = 30_000;
 
 export const make = Effect.gen(function* () {
+  const variables = yield* Effect.serviceOption(ProjectVariables);
   const projects = yield* ProjectStore.ProjectStoreV2;
   const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
   const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
@@ -958,6 +960,13 @@ export const make = Effect.gen(function* () {
         yield* deleteChildThreads(input);
       }
       yield* commit({ type: "project.delete", commandId: input.commandId, projectId });
+      if (Option.isSome(variables)) {
+        yield* variables.value
+          .removeProject(projectId)
+          .pipe(
+            Effect.catch(() => Effect.logWarning("Could not remove deleted project variables.")),
+          );
+      }
       if (isFirstDelete) {
         yield* clearProjectSettingsOverrides(projectId);
       }

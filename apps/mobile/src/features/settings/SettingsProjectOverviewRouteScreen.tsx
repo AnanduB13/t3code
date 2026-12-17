@@ -39,6 +39,7 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "../../state/session";
+import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -162,6 +163,24 @@ function ProjectOverviewContent(props: {
   const canRemoveGroup = props.members.every((member) =>
     removableEnvironments.has(member.environmentId),
   );
+  const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
+    reportFailure: false,
+  });
+  const [variables, setVariables] = useState<Record<string, readonly string[]>>({});
+  const updateVariables = async (member: EnvironmentProject, name?: string) => {
+    const result = await manageVariables({
+      environmentId: member.environmentId,
+      input: { projectId: member.id, action: name ? { type: "remove", name } : { type: "list" } },
+    });
+    if (result._tag === "Failure") {
+      Dialog.alert(gt`Could not update project variables`);
+      return;
+    }
+    setVariables((current) => ({
+      ...current,
+      [`${member.environmentId}:${member.id}`]: result.value.names,
+    }));
+  };
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, {
     label: "project name update",
@@ -415,6 +434,7 @@ function ProjectOverviewContent(props: {
 
       <SettingsSection title={gt`Checkouts`}>
         {props.members.map((member, index) => {
+          const names = variables[`${member.environmentId}:${member.id}`];
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
@@ -440,6 +460,48 @@ function ProjectOverviewContent(props: {
               <Text className="text-sm leading-normal text-foreground-muted" selectable>
                 {member.workspaceRoot}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-11 justify-center"
+                onPress={() => void updateVariables(member)}
+              >
+                <Text className="text-base font-t3-medium text-foreground">
+                  {names ? gt`Refresh project variables` : gt`Manage project variables`}
+                </Text>
+              </Pressable>
+              {names?.length === 0 && (
+                <Text className="text-sm text-foreground-muted">
+                  <T>No variables saved.</T>
+                </Text>
+              )}
+              {names?.map((name) => (
+                <View key={name} className="flex-row items-center gap-2">
+                  <Text className="flex-1 text-sm text-foreground">{name}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={gt`Remove ${{ name }}`}
+                    className="min-h-11 justify-center"
+                    onPress={() =>
+                      Dialog.alert(
+                        gt`Remove ${{ name }}?`,
+                        gt`Running commands keep their environment until they exit.`,
+                        [
+                          { text: gt`Cancel`, style: "cancel" },
+                          {
+                            text: gt`Remove`,
+                            style: "destructive",
+                            onPress: () => void updateVariables(member, name),
+                          },
+                        ],
+                      )
+                    }
+                  >
+                    <Text className="text-sm text-danger-foreground">
+                      <T>Remove</T>
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
               {props.members.length > 1 || props.hasOtherMembers ? (
                 <RemoveCheckoutAction
                   member={member}

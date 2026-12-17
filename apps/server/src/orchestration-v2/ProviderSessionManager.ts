@@ -58,6 +58,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
+import { ProjectVariables } from "../project/ProjectVariables.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
@@ -534,6 +535,7 @@ export const layerWithOptions = (
       const prepareTextCache = yield* DocumentText.makeAttachmentTextPreparer();
       const mcpSessionRegistry = yield* McpSessionRegistry.McpSessionRegistry;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const variables = Option.getOrUndefined(yield* Effect.serviceOption(ProjectVariables));
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
@@ -865,6 +867,12 @@ export const layerWithOptions = (
               device: deviceToolsAvailable,
               tools,
             } = yield* agentAccessSettings(threadId);
+            const projectVariableVersion =
+              mcpProject && variables ? variables.version(mcpProject.id) : 0;
+            const projectEnvironment =
+              mcpProject && variables
+                ? yield* variables.read(mcpProject.id).pipe(Effect.orDie)
+                : undefined;
             const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
               "orchestration",
               "worktree",
@@ -927,6 +935,8 @@ export const layerWithOptions = (
                     ...existing,
                     mcpProject,
                     ...gatewaySignInRequiredFor(threadId),
+                    projectVariableVersion,
+                    projectEnvironment,
                     tools: yield* routeThroughGateway(
                       threadId,
                       providerInstanceId,
@@ -967,6 +977,8 @@ export const layerWithOptions = (
               subagent,
               mcpProject,
               ...gatewaySignInRequiredFor(threadId),
+              projectVariableVersion,
+              projectEnvironment,
               tools: yield* routeThroughGateway(
                 threadId,
                 providerInstanceId,

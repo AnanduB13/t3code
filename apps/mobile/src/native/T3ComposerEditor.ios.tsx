@@ -74,6 +74,7 @@ type NativePasteTextEvent = NativeSyntheticEvent<{
   readonly eventCount: number;
   readonly resetGeneration: number;
   readonly text: string;
+  readonly bypassAutoAttachment?: boolean;
   readonly selection: ComposerEditorSelection;
 }>;
 

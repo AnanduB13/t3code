@@ -166,13 +166,14 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
       contextGestures.onTouchEvent(event)
       false
     }
-    editor.pasteTextListener = { text, start, end ->
+    editor.pasteTextListener = { text, start, end, bypassAutoAttachment ->
       nativeEventCount += 1
       onComposerPasteText(
         mapOf(
           "value" to editor.text.toString(),
           "eventCount" to nativeEventCount,
           "text" to text,
+          "bypassAutoAttachment" to bypassAutoAttachment,
           "selection" to currentSelectionPayload(start, end),
         ),
       )
@@ -642,6 +643,11 @@ private fun parseTokens(value: String): List<ComposerToken> = try {
   emptyList()
 }
 
+// JS reviews candidates before insertion. Keep ordinary pastes in native undo history.
+private val secretCandidate = Regex(
+  """(?i)sk-|[sr]k_(live|test)_|gh[pousr]_|github_pat_|glpat-|AIza|xox[baprs]-|gsk_|npm_|hf_|AKIA|eyJ|-----BEGIN|bearer\s|://|(?:key|token|secret|password|passwd|credentials|dsn|database_url)["']?\s*[:=]|^\s*[\w+/.=-]{28,512}\s*$"""
+)
+
 internal class SelectionAwareEditText(
   context: Context,
   private val currentActivity: () -> Activity? = { context as? Activity }
@@ -650,7 +656,7 @@ internal class SelectionAwareEditText(
   var selectionListener: ((Int, Int) -> Unit)? = null
   var pasteImagesListener: ((List<String>) -> Unit)? = null
   var pasteContextListener: ((Map<String, String>) -> Unit)? = null
-  var pasteTextListener: ((String, Int, Int) -> Unit)? = null
+  var pasteTextListener: ((String, Int, Int, Boolean) -> Unit)? = null
   var submitListener: ((Boolean) -> Unit)? = null
   var submitEnabled = false
   var returnSends = true
@@ -1008,9 +1014,9 @@ internal class SelectionAwareEditText(
   ): Boolean {
     val exceedsInputLimit = length().toLong() - (end - start) + text.length > maxInputChars
     val shouldFold = foldLargeText && shouldFoldText(text)
-    val shouldIntercept = exceedsInputLimit || shouldFold
+    val shouldIntercept = exceedsInputLimit || shouldFold || secretCandidate.containsMatchIn(text)
     if (shouldIntercept) {
-      pasteTextListener?.invoke(text, start, end)
+      pasteTextListener?.invoke(text, start, end, !foldLargeText && !exceedsInputLimit)
     }
     // Let EditText perform ordinary pastes, retaining its native undo history.
     return shouldIntercept

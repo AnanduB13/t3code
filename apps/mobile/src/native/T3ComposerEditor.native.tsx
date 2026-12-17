@@ -67,6 +67,7 @@ type NativePasteImagesEvent = NativeSyntheticEvent<{
 }>;
 
 type NativePasteTextEvent = NativeSyntheticEvent<{
+  readonly bypassAutoAttachment?: boolean;
   readonly value: string;
   readonly eventCount: number;
   readonly text: string;

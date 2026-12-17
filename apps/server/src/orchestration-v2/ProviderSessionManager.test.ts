@@ -47,6 +47,7 @@ import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { ProjectVariables } from "../project/ProjectVariables.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   codexViewedIdlePolicy,
@@ -2005,6 +2006,26 @@ it.effect(
         ),
       );
     }),
+);
+
+it.effect("ProviderSessionManagerV2 loads variables for the thread's own project", () =>
+  Effect.gen(function* () {
+    const id = ProjectId.make("project-provider-session-manager-browser-access");
+    const captured = yield* runBrowserAccessScenario({
+      enableAgentBrowserAccess: false,
+      projectOverride: false,
+    }).pipe(
+      Effect.provideService(ProjectVariables, {
+        version: (projectId) => (projectId === id ? 2 : 0),
+        read: (projectId) =>
+          Effect.succeed(projectId === id ? { PROJECT_DSN: "sample-credential" } : {}),
+        manage: () => Effect.die("Unexpected write"),
+        removeProject: () => Effect.die("Unexpected deletion"),
+      }),
+    );
+    assert.deepEqual(captured?.projectEnvironment, { PROJECT_DSN: "sample-credential" });
+    assert.equal(captured?.projectVariableVersion, 2);
+  }),
 );
 
 it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", () =>

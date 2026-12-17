@@ -1,3 +1,5 @@
+import { ProjectVariablesError } from "@t3tools/contracts";
+import { ProjectVariables } from "./project/ProjectVariables.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -1254,6 +1256,7 @@ const pickServerWsRpcGroup = <const Tags extends ReadonlyArray<ServerWsRpc["_tag
 const SERVER_CONFIG_WS_RPC_TAGS = [
   WS_METHODS.serverGetConfig,
   WS_METHODS.subscribeServerConfig,
+  WS_METHODS.projectVariables,
   WS_METHODS.serverGetSettings,
   WS_METHODS.serverUpdateSettings,
   WS_METHODS.serverUpsertKeybinding,
@@ -2392,6 +2395,7 @@ export const layerServerConfigWsRpc = (options: {
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const config = yield* ServerConfig.ServerConfig;
+      const variables = yield* Effect.serviceOption(ProjectVariables);
       const serverSettings = yield* ServerSettings.ServerSettingsService;
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
@@ -2582,6 +2586,23 @@ export const layerServerConfigWsRpc = (options: {
           Effect.map(serverSettings.getSettings, (settings) =>
             ServerSettings.redactServerSettingsForClient(settings, settingsClient),
           ),
+        [WS_METHODS.projectVariables]:
+          /* The RPC instrumentation owns this span. */
+          Effect.fnUntraced(function* (input) {
+            if (Option.isNone(variables))
+              return yield* new ProjectVariablesError({
+                message: "Project variables are unavailable.",
+              });
+            const project = yield* projectService.getById(input.projectId).pipe(
+              Effect.tapError((cause) => Effect.logWarning("Project lookup failed", cause)),
+              Effect.mapError(
+                () => new ProjectVariablesError({ message: "Could not verify the project." }),
+              ),
+            );
+            if (Option.isNone(project))
+              return yield* new ProjectVariablesError({ message: "Project not found." });
+            return yield* variables.value.manage(input);
+          }),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
