@@ -6,7 +6,12 @@ import { AsyncResult } from "effect/reactivity";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { detectSecretPaste, variableNameError } from "@t3tools/client-runtime/text-paste";
+import {
+  detectSecretPaste,
+  secretSaveProblem,
+  variableNameError,
+} from "@t3tools/client-runtime/text-paste";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -99,6 +104,13 @@ export function ComposerEditor({
       }
       apply(text);
     };
+    const settings = environmentId
+      ? appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.settings
+      : undefined;
+    const saveLocal =
+      settings &&
+      projectId &&
+      resolveProjectSettings(settings, projectId).settings.pastedSecretStorage === "env-local";
     const save = async () => {
       if (!environmentId || !projectId) {
         Dialog.alert(gt`Choose a project before storing a variable.`);
@@ -133,7 +145,7 @@ export function ComposerEditor({
         input: {
           projectId,
           action: {
-            type: "store",
+            type: saveLocal ? "storeLocal" : "store",
             entries: detected.entries.map(({ value }, index) => ({ name: names[index]!, value })),
           },
         },
@@ -143,6 +155,8 @@ export function ComposerEditor({
           gt`Could not save project variables`,
           gt`Check the connection and paste again.`,
         );
+      } else if (result.value.problem) {
+        Dialog.alert(gt`Could not save`, m(secretSaveProblem(result.value.problem)));
       } else if (result.value.conflict) {
         Dialog.alert(gt`Variable already exists`, gt`Paste again and choose a different name.`);
       } else {
@@ -151,11 +165,16 @@ export function ComposerEditor({
     };
     Dialog.alert(
       gt`This paste looks sensitive`,
-      gt`Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.`,
+      saveLocal
+        ? gt`Saved as plain text in the project root. Chat gets the name.`
+        : gt`Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         { text: gt`Paste as is`, onPress: () => insert(paste.text) },
-        { text: gt`Store as variable`, onPress: () => void save() },
+        {
+          text: saveLocal ? gt`Save to .env.local` : gt`Store as variable`,
+          onPress: () => void save(),
+        },
       ],
     );
   };

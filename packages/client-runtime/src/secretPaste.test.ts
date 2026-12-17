@@ -1,3 +1,4 @@
+import * as Redacted from "effect/Redacted";
 import { describe, expect, it } from "vite-plus/test";
 import { detectSecretPaste, variableNameError } from "./secretPaste.ts";
 
@@ -57,6 +58,22 @@ describe("secret paste", () => {
     "const token = null;",
   ])("leaves ordinary text and references alone", (text) => {
     expect(detectSecretPaste(text)).toBeNull();
+  });
+
+  it("corrects every occurrence without re-detecting or disclosing the replacement", () => {
+    const source = "APP_TOKEN=first-example and first-example\nDB_PASSWORD=second-example";
+    const paste = detectSecretPaste(source)!;
+    expect(paste.plainText()).toBe(source);
+    const edited = paste.withValue(0, Redacted.make("changed!"));
+    expect(edited.plainText()).toBe("APP_TOKEN=changed! and changed!\nDB_PASSWORD=second-example");
+    expect(edited.references(["APP_TOKEN", "DB_PASSWORD"])).toBe(
+      "APP_TOKEN=$APP_TOKEN and $APP_TOKEN\nDB_PASSWORD=$DB_PASSWORD",
+    );
+    expect(JSON.stringify(edited)).not.toContain("changed!");
+    expect(edited.entries[0]?.mask).toBe("••••••••");
+    expect(edited.withValue(0, Redacted.make("abc-long-example-1234")).entries[0]?.mask).toBe(
+      "abc••••••••1234",
+    );
   });
 
   it("rejects collisions and process controls", () => {

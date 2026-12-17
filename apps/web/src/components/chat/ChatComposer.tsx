@@ -1,12 +1,20 @@
 import * as Redacted from "effect/Redacted";
 import {
   detectSecretPaste,
-  type SecretPaste,
+  secretSaveProblem,
   variableNameError,
 } from "@t3tools/client-runtime/text-paste";
-import { KeyRoundIcon } from "lucide-react";
-import { InputGroup, InputGroupInput } from "../ui/input-group";
+import { CheckIcon, EyeIcon, EyeOffIcon, PencilIcon } from "lucide-react";
+import {
+  finishSecretReview,
+  queueSecretPaste,
+  secretPasteText,
+  type SecretPasteReview,
+} from "./secretPasteReview";
+import { Textarea } from "../ui/textarea";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { SecretVariablePrefix } from "./SecretRequestCard";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useVoiceCommands } from "../../speech/useVoiceCommands";
@@ -1279,19 +1287,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     m,
   );
-  const [secretPaste, setSecretPaste] = useState<{
-    detected: SecretPaste;
-    fragment: PastedComposerClipboard["context"];
-    names: string[];
-    projectId: ProjectId | null;
-    selection: { start: number; end: number };
-    bypassAutoAttachment: boolean;
-    target: string;
-    prompt: string;
-    saving: boolean;
-    error: string | null;
-  } | null>(null);
-  const pasteReviewReason = secretPaste ? gt`Review the pasted secret first.` : null;
+  const [secretPastes, setSecretPastes] = useState<SecretPasteReview[]>([]);
+  const hasSecretPastes = secretPastes.length > 0;
+  const savingSecret = secretPastes.some((paste) => paste.saving);
+  const pasteReviewReason = hasSecretPastes ? gt`Review the pasted secret first.` : null;
   const sendDisabledReason =
     pasteReviewReason ??
     externalSendDisabledReason ??
@@ -1385,7 +1384,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // A pending question stays expanded: its card moves into the banner dock,
   // so collapsing would leave the surface empty and squashed beneath it.
   const isComposerCollapsedMobile =
-    secretPaste === null &&
+    !hasSecretPastes &&
     isMobileViewport &&
     !forceExpandedOnMobile &&
     !isComposerFocused &&
@@ -2422,7 +2421,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
   const submissionBlocked =
-    secretPaste !== null ||
+    hasSecretPastes ||
     isComposerSubmissionBlocked({
       submissionTarget,
       noProviderAvailable,
@@ -2803,7 +2802,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly ctrlEnter?: boolean;
     },
   ) => {
-    if (secretPaste) {
+    if (hasSecretPastes) {
       event?.preventDefault();
       return false;
     }
@@ -3269,7 +3268,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   }
   const restingPromptOverflowed = restingOverflowDraftKey === composerDraftTargetKey;
   const composerHasExpandedChrome =
-    secretPaste !== null ||
+    hasSecretPastes ||
     composerText.includes("\n") ||
     restingPromptOverflowed ||
     showComposerTopDrawer ||
@@ -3951,12 +3950,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     reportFailure: false,
     reportDefect: false,
   });
+  const latestPaste = secretPastes[0];
   if (
-    secretPaste &&
-    (secretPaste.target !== attachmentTargetKey || secretPaste.projectId !== activeProjectId)
+    latestPaste &&
+    (latestPaste.target !== attachmentTargetKey || latestPaste.projectId !== activeProjectId)
   ) {
-    setSecretPaste(null);
+    setSecretPastes([]);
   }
+  const updateSecretPaste = (id: string, patch: Partial<SecretPasteReview>) => {
+    setSecretPastes((pending) =>
+      pending.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+    );
+  };
   const reviewPaste = useStableCallback(
     (
       text: string,
@@ -3966,78 +3971,94 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) => {
       const detected = detectSecretPaste(text);
       if (!detected) return false;
-      if (secretPaste?.saving) return true;
-      const end = promptRef.current.length;
-      setSecretPaste({
+      const prompt = promptRef.current;
+      const end = prompt.length;
+      const paste = {
+        id: randomUUID(),
         detected,
         fragment,
-        names: detected.entries.map((entry) => entry.name),
         projectId: activeProjectId,
         selection: selection ??
           composerEditorRef.current?.readSelectionRange() ?? { start: end, end },
         bypassAutoAttachment,
         target: attachmentTargetKey,
-        prompt: promptRef.current,
-        saving: false,
-        error: null,
-      });
+        prompt,
+      };
+      setSecretPastes((pending) => queueSecretPaste(pending, paste));
       return true;
     },
   );
-  const nameError =
-    secretPaste && !activeProjectId
+  const saveLocal =
+    secretPastes.length > 0 &&
+    resolveProjectSettings(settings, activeProjectId ?? null).settings.pastedSecretStorage ===
+      "env-local";
+  const pasteNameError = (row: SecretPasteReview) =>
+    !activeProjectId
       ? msg("Choose a project before storing a variable.")
-      : secretPaste
-        ? variableNameError(secretPaste.names)
-        : null;
-  const dismissSecretPaste = () => {
-    if (secretPaste?.saving) return;
-    setSecretPaste(null);
+      : variableNameError(row.names);
+  const dismissSecretPaste = (row: SecretPasteReview) => {
+    if (row.saving) return;
+    setSecretPastes((pending) => finishSecretReview(pending, row.id));
     scheduleComposerFocus();
   };
-  const finishPaste = async (store: boolean) => {
-    if (!secretPaste || secretPaste.saving) return;
-    const { detected, names, selection, target, bypassAutoAttachment } = secretPaste;
+  const finishPaste = async (row: SecretPasteReview, store: boolean) => {
+    if (savingSecret) return;
+    const { id, detected, names, target, bypassAutoAttachment } = row;
+    const prompt = promptRef.current;
+    const selection =
+      prompt === row.prompt ? row.selection : { start: prompt.length, end: prompt.length };
     if (store) {
-      if (!activeProjectId || nameError) return;
-      setSecretPaste({ ...secretPaste, saving: true });
+      if (
+        !activeProjectId ||
+        pasteNameError(row) ||
+        detected.entries.some(({ value }) => !Redacted.value(value))
+      )
+        return;
+      updateSecretPaste(id, { saving: true, revealed: false, error: null });
       const result = await manageVariables({
         environmentId,
         input: {
           projectId: activeProjectId,
           action: {
-            type: "store",
+            type: saveLocal ? "storeLocal" : "store",
             entries: detected.entries.map(({ value }, index) => ({ name: names[index]!, value })),
           },
         },
       });
       if (attachmentTargetKeyRef.current !== target) return;
-      if (result._tag === "Failure" || result.value.conflict) {
+      if (result._tag === "Failure" || result.value.conflict || result.value.problem) {
         const error =
           result._tag === "Failure"
             ? gt`Could not save. Check the connection and try again.`
-            : gt`${{ name: result.value.conflict ?? "" }} already exists. Choose another name or remove it in Project Settings.`;
-        setSecretPaste({ ...secretPaste, error });
+            : result.value.problem
+              ? m(secretSaveProblem(result.value.problem))
+              : gt`Variable already exists. Choose another name.`;
+        updateSecretPaste(id, { saving: false, error });
         return;
       }
     }
-    setSecretPaste(null);
     scheduleComposerFocus();
-    const text = store ? detected.references(names) : Redacted.value(detected.original);
-    if (promptRef.current !== secretPaste.prompt) {
+    if (promptRef.current !== prompt) {
+      setSecretPastes((pending) => finishSecretReview(pending, id));
       toastManager.add({ type: "info", title: gt`Draft changed. Nothing was pasted.` });
       return;
     }
-    if (
-      secretPaste.fragment?.records.length ||
-      !foldPastedText(text, bypassAutoAttachment, selection)
-    ) {
+    const text = secretPasteText(row, store);
+    if (row.fragment?.records.length || !foldPastedText(text, bypassAutoAttachment, selection)) {
       applyPromptReplacement(
         selection.start,
         selection.end,
-        importPastedComposerText({ text, context: secretPaste.fragment }, importContextFragment),
+        importPastedComposerText({ text, context: row.fragment }, importContextFragment),
       );
     }
+    const nextPrompt = promptRef.current;
+    setSecretPastes((pending) =>
+      finishSecretReview(
+        pending,
+        id,
+        nextPrompt !== prompt && prompt === row.prompt ? nextPrompt : undefined,
+      ),
+    );
     if (isComposerCollapsedMobile) expandMobileComposer();
   };
 
@@ -4905,85 +4926,233 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           ) : null}
-          {secretPaste && (
+          {hasSecretPastes && (
             <ComposerBanner.Attachment>
-              <ComposerBanner.Root
-                role="group"
-                aria-label={pasteReviewReason ?? undefined}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return;
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    dismissSecretPaste();
-                  } else if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void finishPaste(true);
-                  }
-                }}
-              >
-                <div className="flex min-w-0 flex-wrap items-center gap-2 px-1.5 py-1">
-                  <div className="flex max-h-[min(30dvh,14rem)] min-w-0 grow basis-80 flex-col gap-1.5 overflow-y-auto p-0.5">
-                    {secretPaste.detected.entries.slice(0, 32).map(({ start, mask }, index) => (
-                      <div key={start} className="flex min-w-0 shrink-0 items-center gap-2">
-                        <KeyRoundIcon
-                          aria-hidden
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                        <InputGroup>
-                          <SecretVariablePrefix prefix={mask} />
-                          <InputGroupInput
-                            font="mono"
-                            autoFocus={index === 0}
-                            autoComplete="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            maxLength={128}
-                            aria-label={gt`Variable name`}
-                            aria-invalid={Boolean(nameError) || undefined}
-                            disabled={secretPaste.saving}
-                            value={secretPaste.names[index]}
-                            onChange={(event) => {
-                              const names = secretPaste.names.slice();
-                              names[index] = event.currentTarget.value.toUpperCase();
-                              setSecretPaste({ ...secretPaste, names, error: null });
-                            }}
+              <ComposerBanner.Root role="group" aria-label={pasteReviewReason ?? undefined}>
+                <div className="max-h-[min(40dvh,22rem)] divide-y divide-border overflow-y-auto px-1.5">
+                  {secretPastes.map((row) => {
+                    const nameError = pasteNameError(row);
+                    const emptyValue = row.detected.entries.some(
+                      ({ value }) => !Redacted.value(value),
+                    );
+                    const closeEditor = () =>
+                      updateSecretPaste(row.id, { editing: null, revealed: false });
+                    return (
+                      <div
+                        key={row.id}
+                        className="flex min-w-0 flex-wrap items-center gap-2 py-1.5"
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing) return;
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (row.editing !== null) closeEditor();
+                            else dismissSecretPaste(row);
+                          } else if (
+                            event.key === "Enter" &&
+                            event.target instanceof HTMLInputElement
+                          ) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (row.editing !== null) closeEditor();
+                            else void finishPaste(row, true);
+                          }
+                        }}
+                      >
+                        <div className="flex min-w-0 grow basis-80 flex-col gap-1.5 p-1">
+                          {row.detected.entries
+                            .slice(0, 32)
+                            .map(({ start, mask, value }, index) => {
+                              const editing = row.editing === index;
+                              const raw = editing ? Redacted.value(value) : "";
+                              const multiline = /[\r\n]/.test(raw);
+                              const changeValue = (next: string) =>
+                                updateSecretPaste(row.id, {
+                                  detected: row.detected.withValue(index, Redacted.make(next)),
+                                  error: null,
+                                });
+                              const editLabel = editing ? gt`Done` : gt`Edit secret value`;
+                              const revealLabel = row.revealed
+                                ? gt`Hide secret value`
+                                : gt`Show secret value`;
+                              return (
+                                <div key={start} className="flex min-w-0 items-start gap-1.5">
+                                  <div className="mt-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      aria-label={editLabel}
+                                      title={editLabel}
+                                      aria-expanded={editing}
+                                      disabled={row.saving}
+                                      onClick={() =>
+                                        updateSecretPaste(row.id, {
+                                          editing: editing ? null : index,
+                                          revealed: false,
+                                        })
+                                      }
+                                    >
+                                      {editing ? (
+                                        <CheckIcon aria-hidden />
+                                      ) : (
+                                        <PencilIcon aria-hidden />
+                                      )}
+                                    </Button>
+                                  </div>
+                                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                    <InputGroup>
+                                      <SecretVariablePrefix prefix={mask} />
+                                      <InputGroupInput
+                                        font="mono"
+                                        autoFocus={index === 0}
+                                        autoComplete="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                        maxLength={128}
+                                        aria-label={gt`Variable name`}
+                                        aria-invalid={Boolean(nameError) || undefined}
+                                        disabled={row.saving}
+                                        value={row.names[index]}
+                                        onPaste={(event) => {
+                                          if (
+                                            reviewPaste(
+                                              event.clipboardData.getData("text/plain"),
+                                              false,
+                                              null,
+                                              row.prompt === promptRef.current
+                                                ? row.selection
+                                                : undefined,
+                                            )
+                                          ) {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                          }
+                                        }}
+                                        onChange={(event) => {
+                                          const names = row.names.slice();
+                                          names[index] = event.currentTarget.value.toUpperCase();
+                                          updateSecretPaste(row.id, { names, error: null });
+                                        }}
+                                      />
+                                    </InputGroup>
+                                    {editing && (
+                                      <InputGroup>
+                                        {multiline && row.revealed ? (
+                                          <Textarea
+                                            unstyled
+                                            rows={3}
+                                            aria-label={gt`Secret value`}
+                                            autoFocus
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            spellCheck={false}
+                                            value={raw}
+                                            disabled={row.saving}
+                                            onChange={(event) =>
+                                              changeValue(event.currentTarget.value)
+                                            }
+                                          />
+                                        ) : (
+                                          <InputGroupInput
+                                            font="mono"
+                                            type={row.revealed ? "text" : "password"}
+                                            autoFocus
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            autoCapitalize="off"
+                                            spellCheck={false}
+                                            data-1p-ignore
+                                            data-lpignore="true"
+                                            data-bwignore
+                                            aria-label={gt`Secret value`}
+                                            aria-invalid={!raw || undefined}
+                                            value={multiline ? mask : raw}
+                                            readOnly={multiline}
+                                            disabled={row.saving}
+                                            onFocus={(event) => event.currentTarget.select()}
+                                            onPaste={(event) => {
+                                              const text =
+                                                event.clipboardData.getData("text/plain");
+                                              if (multiline || /[\r\n]/.test(text)) {
+                                                event.preventDefault();
+                                                changeValue(text);
+                                              }
+                                            }}
+                                            onChange={(event) =>
+                                              changeValue(event.currentTarget.value)
+                                            }
+                                          />
+                                        )}
+                                        <InputGroupAddon align="inline-end">
+                                          <Button
+                                            type="button"
+                                            size="icon-xs"
+                                            variant="ghost"
+                                            aria-label={revealLabel}
+                                            title={revealLabel}
+                                            aria-pressed={row.revealed}
+                                            disabled={row.saving}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onClick={() =>
+                                              updateSecretPaste(row.id, { revealed: !row.revealed })
+                                            }
+                                          >
+                                            {row.revealed ? (
+                                              <EyeOffIcon aria-hidden />
+                                            ) : (
+                                              <EyeIcon aria-hidden />
+                                            )}
+                                          </Button>
+                                        </InputGroupAddon>
+                                      </InputGroup>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={savingSecret || emptyValue}
+                            onClick={() => void finishPaste(row, false)}
+                          >
+                            <T>Paste as is</T>
+                          </Button>
+                          <Button
+                            type="button"
+                            title={
+                              saveLocal
+                                ? gt`Saved as plain text in the project root. Chat gets the name.`
+                                : gt`Chat gets the name. Project commands can read the value.`
+                            }
+                            disabled={savingSecret || Boolean(nameError) || emptyValue}
+                            onClick={() => void finishPaste(row, true)}
+                          >
+                            {row.saving
+                              ? gt`Saving…`
+                              : saveLocal
+                                ? gt`Save to .env.local`
+                                : gt`Save to project`}
+                          </Button>
+                          <ComposerBanner.Dismiss
+                            type="button"
+                            aria-label={gt`Dismiss`}
+                            disabled={row.saving}
+                            onClick={() => dismissSecretPaste(row)}
                           />
-                        </InputGroup>
+                        </div>
+                        {nameError || row.error ? (
+                          <p role="alert" className="w-full text-xs text-destructive">
+                            {nameError ? m(nameError) : row.error}
+                          </p>
+                        ) : null}
                       </div>
-                    ))}
-                  </div>
-                  <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={secretPaste.saving}
-                      onClick={() => void finishPaste(false)}
-                    >
-                      <T>Paste as is</T>
-                    </Button>
-                    <Button
-                      type="button"
-                      title={gt`Chat gets the name. Project commands can read the value.`}
-                      disabled={secretPaste.saving || Boolean(nameError)}
-                      onClick={() => void finishPaste(true)}
-                    >
-                      {secretPaste.saving ? gt`Saving…` : gt`Save to project`}
-                    </Button>
-                    <ComposerBanner.Dismiss
-                      type="button"
-                      aria-label={gt`Dismiss`}
-                      disabled={secretPaste.saving}
-                      onClick={dismissSecretPaste}
-                    />
-                  </div>
+                    );
+                  })}
                 </div>
-                {nameError || secretPaste.error ? (
-                  <p role="alert" className="px-2 pb-1 text-xs text-destructive">
-                    {nameError ? m(nameError) : secretPaste.error}
-                  </p>
-                ) : null}
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           )}

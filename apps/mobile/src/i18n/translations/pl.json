@@ -15642,5 +15642,13 @@
         "stopped": "Zatrzymano przeszukiwanie narzędzi T3"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Zapisuj wklejone sekrety w .env.local",
+  "43a99cf6b3578982": "Jawny tekst w katalogu głównym projektu. Wyłącz, aby używać szyfrowania T3.",
+  "c29baf286f4aac64": "Jawny tekst w katalogu głównym projektu. Na czat trafi nazwa.",
+  "e344fc528cd0b2a2": "Zapisz w .env.local",
+  "ad5db32c0852f5ed": "Git musi ignorować plik .env.local i nie może go śledzić.",
+  "473ec1fb7a07222f": "Nie można bezpiecznie dopisać do .env.local. Sprawdź plik i uprawnienia.",
+  "86c7dd180a391fd5": "Ta wartość wymaga szyfrowania. Zmień ustawienia projektu.",
+  "35321138c0947cb1": "Miejsce zapisu się zmieniło. Odśwież i spróbuj ponownie."
 }

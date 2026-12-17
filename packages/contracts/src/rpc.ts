@@ -1,4 +1,4 @@
-import { ProjectVariablesError, ProjectVariablesInput } from "./project.ts";
+import { ProjectVariablesError, ProjectVariablesInput, ProjectVariableProblem } from "./project.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -1369,6 +1369,7 @@ const WsProjectVariablesRpc = Rpc.make(WS_METHODS.projectVariables, {
   success: Schema.Struct({
     names: Schema.Array(Schema.String),
     conflict: Schema.NullOr(Schema.String),
+    problem: Schema.optionalKey(ProjectVariableProblem),
   }),
   error: Schema.Union([ProjectVariablesError, EnvironmentAuthorizationError]),
 });

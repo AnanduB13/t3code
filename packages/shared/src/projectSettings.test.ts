@@ -34,6 +34,22 @@ describe("resolveSendEnvMode", () => {
 });
 
 describe("resolveProjectSettings", () => {
+  it("opts only the selected project into plaintext secret saves and resets to encryption", () => {
+    const local = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      projectSettingsOverrides: { [projectId]: { pastedSecretStorage: "env-local" } },
+    });
+    expect(resolveProjectSettings(local, projectId).settings.pastedSecretStorage).toBe("env-local");
+    expect(resolveProjectSettings(local, otherProjectId).settings.pastedSecretStorage).toBe(
+      "encrypted",
+    );
+    const reset = applyServerSettingsPatch(local, {
+      projectSettingsOverrides: {
+        [projectId]: clearProjectSettingsOverrides(local, projectId, ["pastedSecretStorage"]),
+      },
+    });
+    expect(resolveProjectSettings(reset, projectId).settings.pastedSecretStorage).toBe("encrypted");
+  });
+
   it("applies overrides per key and reports their source", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       defaultAutoPull: true,

@@ -10568,6 +10568,10 @@
   "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
+  "5df3ff22d75d2d30": "Wartość sekretu",
+  "f40be8512b8874e1": "Edytuj wartość sekretu",
+  "bb37664b016adcc5": "Pokaż wartość sekretu",
+  "ac1f9bc05815aaf0": "Ukryj wartość sekretu",
   "f1e44a544ac9542d": "Najpierw sprawdź wklejony sekret.",
   "68cf08f1d065b3d8": "Zapisz w projekcie",
   "ebadbd0176439738": "Na czacie pojawi się tylko nazwa. Polecenia projektu mogą odczytać wartość.",
@@ -26000,5 +26004,18 @@
         "stopped": "Zatrzymano przeszukiwanie narzędzi T3"
       }
     ]
-  ]
+  ],
+  "e344fc528cd0b2a2": "Zapisz w .env.local",
+  "a1ba74afe812942b": "Zmienna już istnieje. Wybierz inną nazwę.",
+  "c29baf286f4aac64": "Jawny tekst w katalogu głównym projektu. Na czat trafi nazwa.",
+  "ad5db32c0852f5ed": "Git musi ignorować plik .env.local i nie może go śledzić.",
+  "473ec1fb7a07222f": "Nie można bezpiecznie dopisać do .env.local. Sprawdź plik i uprawnienia.",
+  "86c7dd180a391fd5": "Ta wartość wymaga szyfrowania. Zmień ustawienia projektu.",
+  "35321138c0947cb1": "Miejsce zapisu się zmieniło. Odśwież i spróbuj ponownie.",
+  "e0755db3e94e4db3": "T3 (szyfrowane)",
+  "00a9d2b310911a9e": ".env.local (jawny tekst)",
+  "745953f3e0d3af7e": "Zapisuj wklejone sekrety w",
+  "b6336b38e5880a68": "Katalog główny projektu. Git musi ignorować plik.",
+  "1955f7cb1586a06c": "Zalecamy T3. Dotychczasowe sekrety pozostaną na miejscu.",
+  "b41c8c8f7d2a1369": "Agenci projektu mogą je odczytać za pomocą poleceń."
 }

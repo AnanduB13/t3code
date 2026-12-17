@@ -14577,5 +14577,13 @@
         "stopped": "Durchsuchen von T3-Tools abgebrochen"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Eingefügte Geheimnisse in .env.local speichern",
+  "43a99cf6b3578982": "Klartext im Projektstamm. Für T3-Verschlüsselung ausschalten.",
+  "c29baf286f4aac64": "Klartext im Projektstamm. Im Chat erscheint der Name.",
+  "e344fc528cd0b2a2": "In .env.local speichern",
+  "ad5db32c0852f5ed": "Git muss .env.local ignorieren und darf die Datei nicht verfolgen.",
+  "473ec1fb7a07222f": "Kein sicheres Anfügen an .env.local möglich. Prüfe Datei und Berechtigungen.",
+  "86c7dd180a391fd5": "Dieser Wert muss verschlüsselt werden. Ändere die Projekteinstellungen.",
+  "35321138c0947cb1": "Speicherort geändert. Aktualisiere die Seite und versuche es erneut."
 }

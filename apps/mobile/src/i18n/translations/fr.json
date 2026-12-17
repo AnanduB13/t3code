@@ -14585,5 +14585,13 @@
         "stopped": "Arrêt de la recherche d’outils T3"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Enregistrer les secrets collés dans .env.local",
+  "43a99cf6b3578982": "En clair à la racine du projet. Désactivez pour utiliser le chiffrement T3.",
+  "c29baf286f4aac64": "En clair à la racine du projet. Seul le nom apparaît dans le chat.",
+  "e344fc528cd0b2a2": "Enregistrer dans .env.local",
+  "ad5db32c0852f5ed": "Git doit ignorer .env.local et ne pas suivre ce fichier.",
+  "473ec1fb7a07222f": "Ajout sécurisé à .env.local impossible. Vérifiez le fichier et les autorisations.",
+  "86c7dd180a391fd5": "Cette valeur nécessite un stockage chiffré. Modifiez les réglages du projet.",
+  "35321138c0947cb1": "Destination modifiée. Actualisez et réessayez."
 }

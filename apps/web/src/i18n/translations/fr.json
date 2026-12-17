@@ -9642,6 +9642,10 @@
   "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
+  "5df3ff22d75d2d30": "Valeur secrète",
+  "f40be8512b8874e1": "Modifier la valeur secrète",
+  "bb37664b016adcc5": "Afficher la valeur secrète",
+  "ac1f9bc05815aaf0": "Masquer la valeur secrète",
   "f1e44a544ac9542d": "Vérifiez d’abord le secret collé.",
   "68cf08f1d065b3d8": "Enregistrer dans le projet",
   "ebadbd0176439738": "Seul le nom apparaît dans le chat. Les commandes du projet peuvent lire la valeur.",
@@ -24429,5 +24433,18 @@
         "stopped": "Arrêt de la recherche d’outils T3"
       }
     ]
-  ]
+  ],
+  "e344fc528cd0b2a2": "Enregistrer dans .env.local",
+  "a1ba74afe812942b": "Cette variable existe déjà. Choisissez un autre nom.",
+  "c29baf286f4aac64": "En clair à la racine du projet. Seul le nom apparaît dans le chat.",
+  "ad5db32c0852f5ed": "Git doit ignorer .env.local et ne pas suivre ce fichier.",
+  "473ec1fb7a07222f": "Ajout sécurisé à .env.local impossible. Vérifiez le fichier et les autorisations.",
+  "86c7dd180a391fd5": "Cette valeur nécessite un stockage chiffré. Modifiez les réglages du projet.",
+  "35321138c0947cb1": "Destination modifiée. Actualisez et réessayez.",
+  "e0755db3e94e4db3": "T3 (chiffré)",
+  "00a9d2b310911a9e": ".env.local (en clair)",
+  "745953f3e0d3af7e": "Enregistrer les secrets collés dans",
+  "b6336b38e5880a68": "À la racine du projet. Git doit ignorer le fichier.",
+  "1955f7cb1586a06c": "T3 est recommandé. Les secrets existants restent en place.",
+  "b41c8c8f7d2a1369": "Les agents du projet peuvent les lire via des commandes."
 }

@@ -5,7 +5,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
@@ -42,6 +42,11 @@ import {
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { useSettingsWriter } from "./useSettingsWriter";
+import {
+  resolveMobileSettingsTargets,
+  planMobileScopedSettingsPatch,
+} from "./settings-scoped-server";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -163,6 +168,10 @@ function ProjectOverviewContent(props: {
   const canRemoveGroup = props.members.every((member) =>
     removableEnvironments.has(member.environmentId),
   );
+  const writable = useEnvironmentsWithScope(props.members, AuthSettingsWriteScope);
+  const writeSettings = useSettingsWriter();
+  const [savingStorage, setSavingStorage] = useState(false);
+  const storageTargets = resolveMobileSettingsTargets(props.environments, props.members);
   const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
     reportFailure: false,
   });
@@ -432,6 +441,11 @@ function ProjectOverviewContent(props: {
 
       <SettingsSection title={gt`Checkouts`}>
         {props.members.map((member, index) => {
+          const target = storageTargets.find(
+            (item) =>
+              item.environment.environmentId === member.environmentId &&
+              item.projectId === member.id,
+          );
           const names = variables[`${member.environmentId}:${member.id}`];
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
@@ -458,6 +472,22 @@ function ProjectOverviewContent(props: {
               <Text className="text-sm leading-normal text-foreground-muted" selectable>
                 {member.workspaceRoot}
               </Text>
+              {target && (
+                <SettingsSwitchRow
+                  icon="folder"
+                  label={gt`Save pasted secrets to .env.local`}
+                  subtitle={gt`Plain text in the project root. Turn off for T3 encryption.`}
+                  disabled={savingStorage || !writable.has(member.environmentId)}
+                  value={target.settings.pastedSecretStorage === "env-local"}
+                  onValueChange={(enabled) => {
+                    const writes = planMobileScopedSettingsPatch([target], true, {
+                      pastedSecretStorage: enabled ? "env-local" : "encrypted",
+                    });
+                    setSavingStorage(true);
+                    void writeSettings([target], writes).finally(() => setSavingStorage(false));
+                  }}
+                />
+              )}
               <Pressable
                 accessibilityRole="button"
                 className="min-h-11 justify-center"

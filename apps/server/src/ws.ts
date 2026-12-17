@@ -259,6 +259,7 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
@@ -2601,7 +2602,24 @@ export const layerServerConfigWsRpc = (options: {
             );
             if (Option.isNone(project))
               return yield* new ProjectVariablesError({ message: "Project not found." });
-            return yield* variables.value.manage(input);
+            if (input.action.type === "storeLocal" || input.action.type === "store") {
+              const settings = yield* serverSettings.getSettings.pipe(
+                Effect.tapError((cause) =>
+                  Effect.logWarning("Project settings lookup failed", cause._tag),
+                ),
+                Effect.mapError(
+                  () =>
+                    new ProjectVariablesError({ message: "Could not verify project settings." }),
+                ),
+              );
+              const local =
+                resolveProjectSettings(settings, input.projectId).settings.pastedSecretStorage ===
+                "env-local";
+              if (local !== (input.action.type === "storeLocal")) {
+                return { names: [], conflict: null, problem: "settings-changed" as const };
+              }
+            }
+            return yield* variables.value.manage(input, project.value.workspaceRoot);
           }),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */

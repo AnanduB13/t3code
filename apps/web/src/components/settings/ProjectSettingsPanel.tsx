@@ -57,6 +57,11 @@ import {
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import {
+  useScopedSettings,
+  useScopedSettingsMixed,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
@@ -358,6 +363,12 @@ function ProjectDetail({
     setIsSavingFavicon(false);
   };
 
+  const storage = useScopedSettings((settings) => settings.pastedSecretStorage);
+  const mixedStorage = useScopedSettingsMixed(["pastedSecretStorage"]);
+  const updateSettings = useUpdateScopedSettings();
+  const encryptedLabel = gt`T3 (encrypted)`;
+  const fileLabel = gt`.env.local (plain text)`;
+  const storageTitle = gt`Save pasted secrets to`;
   const manageVariables = useAtomCommand(serverEnvironment.projectVariables, {
     reportFailure: false,
   });
@@ -746,7 +757,42 @@ function ProjectDetail({
           ) : null}
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
-        <SettingsSection title={gt`Project variables`}>
+        <SettingsSection id="project-variables" title={gt`Project variables`}>
+          <SettingsRow
+            serverScoped
+            settingKeys={["pastedSecretStorage"]}
+            mixed={mixedStorage}
+            title={storageTitle}
+            description={
+              storage === "env-local" && !mixedStorage
+                ? gt`Project root. Git must ignore the file.`
+                : gt`T3 is recommended. Existing secrets stay where they are.`
+            }
+            control={
+              <Select
+                value={mixedStorage ? null : storage}
+                onValueChange={(value) => {
+                  if (value === "encrypted" || value === "env-local") {
+                    updateSettings({ pastedSecretStorage: value });
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={storageTitle}>
+                  <SelectValue>
+                    {mixedStorage
+                      ? gt`Mixed`
+                      : storage === "env-local"
+                        ? fileLabel
+                        : encryptedLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="encrypted">{encryptedLabel}</SelectItem>
+                  <SelectItem value="env-local">{fileLabel}</SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
           {group.memberProjects.map((member) => {
             const names = variableNames[member.physicalProjectKey];
             return (
@@ -760,7 +806,7 @@ function ProjectDetail({
                 description={
                   hasMultipleCheckouts
                     ? member.workspaceRoot
-                    : gt`Paste a secret in chat to add it. Project agents can read variables through commands.`
+                    : gt`Project agents can read these through commands.`
                 }
                 control={
                   <Button

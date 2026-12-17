@@ -13,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { appendLocalVariables } from "./localVariables.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 
 const keyName = "project-variables-key";
@@ -26,6 +28,7 @@ const unavailable = () =>
 
 export const make = Effect.gen(function* () {
   const store = yield* ServerSecretStore;
+  const git = yield* VcsProcess.VcsProcess;
   const lock = yield* Semaphore.make(1);
   const versions = new Map<ProjectId, number>();
   const version = (id: ProjectId) => versions.get(id) ?? 0;
@@ -57,13 +60,13 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-  const manage = ({ projectId, action }: ProjectVariablesInput) =>
+  const manage = ({ projectId, action }: ProjectVariablesInput, workspaceRoot?: string) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
         const current: Readonly<Record<string, string>> = yield* read(projectId);
         const names = Object.keys(current).toSorted();
         if (action.type === "list") return { names, conflict: null };
-        const next = { ...current };
+        const next: Record<string, string> = action.type === "storeLocal" ? {} : { ...current };
         if (action.type === "remove") {
           if (!Object.hasOwn(next, action.name)) return { names, conflict: null };
           delete next[action.name];
@@ -78,6 +81,11 @@ export const make = Effect.gen(function* () {
             }
             next[entry.name] = value;
           }
+        }
+        if (action.type === "storeLocal") {
+          if (!workspaceRoot) return yield* unavailable();
+          const result = yield* appendLocalVariables(git, workspaceRoot, next);
+          return { names, ...result };
         }
         if (Object.keys(next).length === 0) {
           yield* store.remove(resource(projectId)).pipe(Effect.mapError(unavailable));
@@ -110,4 +118,4 @@ export class ProjectVariables extends Context.Service<
   ProjectVariables,
   Effect.Success<typeof make>
 >()("t3/project/ProjectVariables") {}
-export const layer = Layer.effect(ProjectVariables, make);
+export const layer = Layer.effect(ProjectVariables, make).pipe(Layer.provide(VcsProcess.layer));

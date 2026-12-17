@@ -9580,6 +9580,10 @@
   "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
+  "5df3ff22d75d2d30": "Valor secreto",
+  "f40be8512b8874e1": "Editar valor secreto",
+  "bb37664b016adcc5": "Mostrar valor secreto",
+  "ac1f9bc05815aaf0": "Ocultar valor secreto",
   "f1e44a544ac9542d": "Revisa primero el secreto pegado.",
   "68cf08f1d065b3d8": "Guardar en el proyecto",
   "ebadbd0176439738": "Solo el nombre aparece en el chat. Los comandos del proyecto pueden leer el valor.",
@@ -24327,5 +24331,18 @@
         "stopped": "Se dejó de buscar herramientas de T3"
       }
     ]
-  ]
+  ],
+  "e344fc528cd0b2a2": "Guardar en .env.local",
+  "a1ba74afe812942b": "La variable ya existe. Elige otro nombre.",
+  "c29baf286f4aac64": "Texto sin cifrar en la raíz del proyecto. El chat recibe el nombre.",
+  "ad5db32c0852f5ed": "Git debe ignorar .env.local y no hacer seguimiento del archivo.",
+  "473ec1fb7a07222f": "No se puede añadir a .env.local de forma segura. Revisa el archivo y los permisos.",
+  "86c7dd180a391fd5": "Este valor requiere cifrado. Cambia la opción en los ajustes del proyecto.",
+  "35321138c0947cb1": "El destino cambió. Actualiza y vuelve a intentarlo.",
+  "e0755db3e94e4db3": "T3 (cifrado)",
+  "00a9d2b310911a9e": ".env.local (texto sin cifrar)",
+  "745953f3e0d3af7e": "Guardar secretos pegados en",
+  "b6336b38e5880a68": "En la raíz del proyecto. Git debe ignorar el archivo.",
+  "1955f7cb1586a06c": "Se recomienda T3. Los secretos existentes no se mueven.",
+  "b41c8c8f7d2a1369": "Los agentes del proyecto pueden leerlos mediante comandos."
 }

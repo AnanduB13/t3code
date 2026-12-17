@@ -9437,6 +9437,10 @@
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
+  "5df3ff22d75d2d30": "Secret value",
+  "f40be8512b8874e1": "Edit secret value",
+  "bb37664b016adcc5": "Show secret value",
+  "ac1f9bc05815aaf0": "Hide secret value",
   "f1e44a544ac9542d": "Review the pasted secret first.",
   "68cf08f1d065b3d8": "Save to project",
   "ebadbd0176439738": "Chat gets the name. Project commands can read the value.",
@@ -24023,5 +24027,18 @@
         "stopped": "Stopped searching T3 tools"
       }
     ]
-  ]
+  ],
+  "e344fc528cd0b2a2": "Save to .env.local",
+  "a1ba74afe812942b": "Variable already exists. Choose another name.",
+  "c29baf286f4aac64": "Saved as plain text in the project root. Chat gets the name.",
+  "ad5db32c0852f5ed": "Git must ignore .env.local and leave it untracked.",
+  "473ec1fb7a07222f": "Cannot safely append to .env.local. Check the file and permissions.",
+  "86c7dd180a391fd5": "This value needs encrypted storage. Change it in Project Settings.",
+  "35321138c0947cb1": "Storage changed. Refresh and try again.",
+  "e0755db3e94e4db3": "T3 (encrypted)",
+  "00a9d2b310911a9e": ".env.local (plain text)",
+  "745953f3e0d3af7e": "Save pasted secrets to",
+  "b6336b38e5880a68": "Project root. Git must ignore the file.",
+  "1955f7cb1586a06c": "T3 is recommended. Existing secrets stay where they are.",
+  "b41c8c8f7d2a1369": "Project agents can read these through commands."
 }

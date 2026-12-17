@@ -14307,5 +14307,13 @@
         "stopped": "Stopped searching T3 tools"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Save pasted secrets to .env.local",
+  "43a99cf6b3578982": "Plain text in the project root. Turn off for T3 encryption.",
+  "c29baf286f4aac64": "Saved as plain text in the project root. Chat gets the name.",
+  "e344fc528cd0b2a2": "Save to .env.local",
+  "ad5db32c0852f5ed": "Git must ignore .env.local and leave it untracked.",
+  "473ec1fb7a07222f": "Cannot safely append to .env.local. Check the file and permissions.",
+  "86c7dd180a391fd5": "This value needs encrypted storage. Change it in Project Settings.",
+  "35321138c0947cb1": "Storage changed. Refresh and try again."
 }

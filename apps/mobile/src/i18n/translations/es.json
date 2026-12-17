@@ -14536,5 +14536,13 @@
         "stopped": "Se dejó de buscar herramientas de T3"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Guardar secretos pegados en .env.local",
+  "43a99cf6b3578982": "Texto sin cifrar en la raíz del proyecto. Desactiva esta opción para usar el cifrado de T3.",
+  "c29baf286f4aac64": "Texto sin cifrar en la raíz del proyecto. El chat recibe el nombre.",
+  "e344fc528cd0b2a2": "Guardar en .env.local",
+  "ad5db32c0852f5ed": "Git debe ignorar .env.local y no hacer seguimiento del archivo.",
+  "473ec1fb7a07222f": "No se puede añadir a .env.local de forma segura. Revisa el archivo y los permisos.",
+  "86c7dd180a391fd5": "Este valor requiere cifrado. Cambia la opción en los ajustes del proyecto.",
+  "35321138c0947cb1": "El destino cambió. Actualiza y vuelve a intentarlo."
 }

@@ -9536,6 +9536,10 @@
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
+  "5df3ff22d75d2d30": "Hemligt värde",
+  "f40be8512b8874e1": "Redigera hemligt värde",
+  "bb37664b016adcc5": "Visa hemligt värde",
+  "ac1f9bc05815aaf0": "Dölj hemligt värde",
   "f1e44a544ac9542d": "Granska den inklistrade hemligheten först.",
   "68cf08f1d065b3d8": "Spara i projektet",
   "ebadbd0176439738": "Bara namnet visas i chatten. Projektkommandon kan läsa värdet.",
@@ -24160,5 +24164,18 @@
         "stopped": "Slutade söka bland T3-verktyg"
       }
     ]
-  ]
+  ],
+  "e344fc528cd0b2a2": "Spara i .env.local",
+  "a1ba74afe812942b": "Variabeln finns redan. Välj ett annat namn.",
+  "c29baf286f4aac64": "Klartext i projektroten. Bara namnet hamnar i chatten.",
+  "ad5db32c0852f5ed": "Git måste ignorera .env.local och får inte spåra filen.",
+  "473ec1fb7a07222f": "Kan inte lägga till i .env.local på ett säkert sätt. Kontrollera filen och behörigheterna.",
+  "86c7dd180a391fd5": "Värdet kräver kryptering. Ändra i projektinställningarna.",
+  "35321138c0947cb1": "Lagringsplatsen ändrades. Uppdatera och försök igen.",
+  "e0755db3e94e4db3": "T3 (krypterat)",
+  "00a9d2b310911a9e": ".env.local (klartext)",
+  "745953f3e0d3af7e": "Spara inklistrade hemligheter i",
+  "b6336b38e5880a68": "I projektroten. Git måste ignorera filen.",
+  "1955f7cb1586a06c": "T3 rekommenderas. Befintliga hemligheter ligger kvar.",
+  "b41c8c8f7d2a1369": "Projektagenter kan läsa värdena via kommandon."
 }

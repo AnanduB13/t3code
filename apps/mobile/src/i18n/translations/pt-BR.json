@@ -14524,5 +14524,13 @@
         "stopped": "Parou de pesquisar ferramentas do T3"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Salvar segredos colados em .env.local",
+  "43a99cf6b3578982": "Texto sem criptografia na raiz do projeto. Desative para usar a criptografia do T3.",
+  "c29baf286f4aac64": "Texto sem criptografia na raiz do projeto. O chat recebe o nome.",
+  "e344fc528cd0b2a2": "Salvar em .env.local",
+  "ad5db32c0852f5ed": "O Git deve ignorar .env.local e não rastrear o arquivo.",
+  "473ec1fb7a07222f": "Não foi possível adicionar a .env.local com segurança. Verifique o arquivo e as permissões.",
+  "86c7dd180a391fd5": "Este valor exige criptografia. Altere as configurações do projeto.",
+  "35321138c0947cb1": "O destino mudou. Atualize e tente novamente."
 }

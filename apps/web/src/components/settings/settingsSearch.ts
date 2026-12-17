@@ -352,6 +352,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("model workspace environments projects inheritance checkout")],
   },
   {
+    id: "project-variables",
+    title: msg("Project variables"),
+    to: "/settings/projects",
+    searchTerms: [
+      msg("Save pasted secrets to"),
+      msg("Encrypted variables"),
+      msg(".env.local (plain text)"),
+    ],
+  },
+  {
     id: "project-overview",
     title: msg("Project overview"),
     to: "/settings/projects",

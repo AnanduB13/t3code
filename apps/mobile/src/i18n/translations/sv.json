@@ -14397,5 +14397,13 @@
         "stopped": "Slutade söka bland T3-verktyg"
       }
     ]
-  ]
+  ],
+  "ed1e89fe0dd95750": "Spara inklistrade hemligheter i .env.local",
+  "43a99cf6b3578982": "Klartext i projektroten. Stäng av för T3-kryptering.",
+  "c29baf286f4aac64": "Klartext i projektroten. Bara namnet hamnar i chatten.",
+  "e344fc528cd0b2a2": "Spara i .env.local",
+  "ad5db32c0852f5ed": "Git måste ignorera .env.local och får inte spåra filen.",
+  "473ec1fb7a07222f": "Kan inte lägga till i .env.local på ett säkert sätt. Kontrollera filen och behörigheterna.",
+  "86c7dd180a391fd5": "Värdet kräver kryptering. Ändra i projektinställningarna.",
+  "35321138c0947cb1": "Lagringsplatsen ändrades. Uppdatera och försök igen."
 }
