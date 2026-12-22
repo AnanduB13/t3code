@@ -304,8 +304,10 @@ export function startThreadNotifications(
         !latest ||
         latest.thread.archivedAt !== null ||
         latest.phase !== state.phase ||
-        latest.raw.latestRunId !== state.raw.latestRunId ||
-        (kind === "completion" && latest.completedAt !== state.completedAt)
+        // A queued run can start behind a request that still waits, so only completions compare runs.
+        (kind === "completion" &&
+          (latest.raw.latestRunId !== state.raw.latestRunId ||
+            latest.completedAt !== state.completedAt))
       )
         return;
       const notification = new Notification(title, {
