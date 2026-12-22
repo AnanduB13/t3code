@@ -476,7 +476,7 @@ function ProjectOverviewContent(props: {
               {target && (
                 <SettingsSwitchRow
                   icon="folder"
-                  label={gt`Save pasted secrets to .env.local`}
+                  label={gt`Save project variables to .env.local`}
                   subtitle={gt`Plain text in the project root. Turn off for T3 encryption.`}
                   disabled={savingStorage || !writable.has(member.environmentId)}
                   value={target.settings.pastedSecretStorage === "env-local"}
