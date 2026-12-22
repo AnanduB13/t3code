@@ -22,7 +22,6 @@ import {
 import {
   createContext,
   use,
-  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -758,8 +757,7 @@ function ThreadRouteContent(
     selectedThread?.environmentId ?? null,
     AuthTerminalOperateScope,
   );
-  const selectedThreadDetail =
-    useQuietThreadStructure(selectedThreadDetailRef)?.projection ?? null;
+  const selectedThreadDetail = useQuietThreadStructure(selectedThreadDetailRef)?.projection ?? null;
   const detailHistory = useThreadDetailHistory(selectedThreadDetailRef);
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
@@ -793,13 +791,6 @@ function ThreadRouteContent(
     detailBehind: composer.selectedThreadDetailBehindShell,
   });
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, "thread interrupt");
-  // After Dark's queued prompt stack steers and removes server-held queued runs.
-  const steerQueuedMessage = useAtomCommand(threadEnvironment.steerQueuedMessage, {
-    reportFailure: false,
-  });
-  const removeQueuedMessage = useAtomCommand(threadEnvironment.removeQueuedMessage, {
-    reportFailure: false,
-  });
   const resumeThreadQueue = useAtomCommand(threadEnvironment.resumeThreadQueue, {
     label: "resume queue",
     reportFailure: false,
@@ -907,40 +898,6 @@ function ThreadRouteContent(
   // The chosen mode survives thread switches; "route" only applies while the route
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
-  const handleSteerQueuedMessage = useCallback(
-    async (messageId: MessageId, messageIds?: ReadonlyArray<MessageId>) => {
-      if (!selectedThread) return;
-      const result = await steerQueuedMessage({
-        environmentId: selectedThread.environmentId,
-        input: { threadId: selectedThread.id, messageId, ...(messageIds ? { messageIds } : {}) },
-      });
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        Dialog.alert(
-          gt`Couldn’t steer prompt`,
-          errorDisplayMessage(error, m) ?? gt`Try again in a moment.`,
-        );
-      }
-    },
-    [gt, m, selectedThread, steerQueuedMessage],
-  );
-  const handleRemoveQueuedMessage = useCallback(
-    async (messageId: MessageId) => {
-      if (!selectedThread) return;
-      const result = await removeQueuedMessage({
-        environmentId: selectedThread.environmentId,
-        input: { threadId: selectedThread.id, messageId },
-      });
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        Dialog.alert(
-          gt`Couldn’t remove prompt`,
-          errorDisplayMessage(error, m) ?? gt`Try again in a moment.`,
-        );
-      }
-    },
-    [gt, m, removeQueuedMessage, selectedThread],
-  );
   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
   const inspectorMode = (() => {
     if (previewTarget) return "preview";
@@ -1775,7 +1732,6 @@ function ThreadRouteContent(
         projectWorkspaceRoot={selectedThreadProject?.workspaceRoot ?? null}
         threadCwd={selectedThreadCwd}
         selectedThreadQueueCount={composer.selectedThreadQueueCount}
-        selectedThreadQueuedPrompts={composer.selectedThreadQueuedPrompts}
         promptSuggestion={composer.promptSuggestion}
         queuedMessages={
           selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
@@ -1795,8 +1751,6 @@ function ThreadRouteContent(
         onRemoveDraftImage={composer.onRemoveDraftImage}
         serverConfig={serverConfig}
         onStopThread={handleRequestStopThread}
-        onSteerQueuedMessage={handleSteerQueuedMessage}
-        onRemoveQueuedMessage={handleRemoveQueuedMessage}
         missingWorkspace={missingWorkspace}
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}

@@ -49,7 +49,6 @@ import {
   type CodexFeedbackSubmission,
   resolveLatestForkTarget,
 } from "@t3tools/client-runtime/state/threads";
-import type { QueuedPrompt } from "@t3tools/client-runtime/state/queued-prompts";
 import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import { resolveProviderMentionSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -256,6 +255,8 @@ import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
+import { QUEUED_PROMPT_STACK_LIMIT } from "./QueuedPromptList";
+import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
@@ -337,8 +338,6 @@ export interface ThreadDetailScreenProps {
   readonly environmentId: EnvironmentId;
   readonly projectWorkspaceRoot: string | null;
   readonly threadCwd: string | null;
-  /** Server-queued follow-ups, shown in the composer's prompt stack. */
-  readonly selectedThreadQueuedPrompts: ReadonlyArray<QueuedPrompt>;
   readonly selectedThreadQueueCount: number;
   /** The provider's predicted next prompt, offered while the composer is empty. */
   readonly promptSuggestion?: string | null;
@@ -357,11 +356,6 @@ export interface ThreadDetailScreenProps {
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<boolean>;
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
-  readonly onSteerQueuedMessage: (
-    messageId: MessageId,
-    messageIds?: ReadonlyArray<MessageId>,
-  ) => Promise<void>;
-  readonly onRemoveQueuedMessage: (messageId: MessageId) => Promise<void>;
   /** Present while the thread's queue is held. */
   readonly onResumeQueue: (() => Promise<void>) | null;
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
@@ -429,6 +423,8 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
 }
 const USAGE_LIMITS_PANEL_GAP = 12;
 const FEED_END_GAP = 12;
+/** The prompt stack rests tucked 12 pt behind the message box; clear of it, the usual 8 pt gap shows below too. */
+const QUEUE_STACK_LIFT = 20;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
 const USER_INPUT_TOGGLE_TIMING = {
@@ -664,6 +660,11 @@ function ThreadDetailBody(
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
+  // A couple of queued prompts sit on the message box; a longer queue collapses into the pill.
+  const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
+  const queueCollapsed = queuedCount > QUEUED_PROMPT_STACK_LIMIT;
+  const queueStackRef = queuedCount > 0 && !queueCollapsed ? props.selectedThreadDetailRef : null;
+  const queueStackLift = queueStackRef === null ? 0 : QUEUE_STACK_LIFT;
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
   const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
@@ -1095,6 +1096,7 @@ function ThreadDetailBody(
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
     showWorkingControl ||
+    queueCollapsed ||
     agentsSegment !== null ||
     devicePreviewCount > 0 ||
     browserTabCount > 0;
@@ -1305,7 +1307,7 @@ function ThreadDetailBody(
       : 0;
     const composerTop =
       screenAreaHeight + keyboardOffset - controlInsets.bottom - liveComposerHeight.value;
-    return { maxHeight: Math.max(0, composerTop - navigationHeaderHeight - 12) };
+    return { maxHeight: Math.max(0, composerTop - navigationHeaderHeight - 12 - queueStackLift) };
   });
   // A send keeps the JS thread busy, so the composer's layout events arrive late, and the feed
   // caught up on its collapse in one jump after the keyboard had closed. Follow the editor row's
@@ -1441,7 +1443,9 @@ function ThreadDetailBody(
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
-      !composerSlotHidden && composerPopoverHeight.value > 0 ? composerPopoverHeight.value + 8 : 0,
+      !composerSlotHidden && composerPopoverHeight.value > 0
+        ? composerPopoverHeight.value + 8 + queueStackLift
+        : 0,
       { duration: 180, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System },
     ),
   );
@@ -2042,6 +2046,14 @@ function ThreadDetailBody(
                         threadId: props.selectedThread.id,
                       });
                     }}
+                    queuedCount={queueCollapsed ? queuedCount : 0}
+                    onOpenQueue={() => {
+                      Keyboard.dismiss();
+                      navigation.navigate("ThreadQueue", {
+                        environmentId: props.environmentId,
+                        threadId: props.selectedThread.id,
+                      });
+                    }}
                   />
                   <ComposerPanels
                     className="w-full"
@@ -2316,7 +2328,8 @@ function ThreadDetailBody(
                         offersSideChat={props.offersSideChat && canRunThreadCommand}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
-                        queuedPrompts={props.selectedThreadQueuedPrompts}
+                        queueStackRef={queueStackRef}
+                        popoverLift={composerPopoverLift}
                         activeThreadBusy={props.activeThreadBusy}
                         redirectsApproval={
                           props.activePendingApprovals.length > 0 &&
@@ -2365,8 +2378,6 @@ function ThreadDetailBody(
                         onNativePasteText={props.onNativePasteText}
                         onRemoveDraftImage={props.onRemoveDraftImage}
                         onStopThread={props.onStopThread}
-                        onSteerQueuedMessage={props.onSteerQueuedMessage}
-                        onRemoveQueuedMessage={props.onRemoveQueuedMessage}
                         onResumeQueue={props.onResumeQueue}
                         onSendMessage={handleSendMessage}
                         onShowUsageLimits={showUsageLimits}

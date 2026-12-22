@@ -70,10 +70,8 @@ export function FloatingWorkingControl(props: {
   readonly onScrollToEnd: () => void;
   readonly agents: SubagentPillSegment | null;
   readonly onOpenAgents: () => void;
-  /** Omitted while the composer's prompt stack shows the queue instead. */
-  readonly queuedCount?: number;
-  readonly onOpenQueue?: () => void;
-  /** Extra distance to rise above the anchor, e.g. an overlay card's coverage. */
+  readonly queuedCount: number;
+  readonly onOpenQueue: () => void;
   readonly lift?: SharedValue<number>;
 }) {
   const gt = useGT();
@@ -93,8 +91,7 @@ export function FloatingWorkingControl(props: {
         ? [props.status.action]
         : [];
   const [agentsWidth, setAgentsWidth] = useState(0);
-  const queuedCount = props.queuedCount ?? 0;
-  const hasQueue = queuedCount > 0 && props.onOpenQueue !== undefined;
+  const hasQueue = props.queuedCount > 0;
   const hasPreview = props.devicePreview !== null || props.browserPreview !== null;
   const [previewWidth, setPreviewWidth] = useState(0);
   const agents = props.agents;
@@ -285,10 +282,10 @@ export function FloatingWorkingControl(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`${plural(
-            { count: queuedCount },
+            { count: props.queuedCount },
             {
-              one: part`Open queue, ${{ count: queuedCount }} message`,
-              other: part`Open queue, ${{ count: queuedCount }} messages`,
+              one: part`Open queue, ${{ count: props.queuedCount }} message`,
+              other: part`Open queue, ${{ count: props.queuedCount }} messages`,
             },
           )}`}
           accessibilityHint={gt`Opens queued messages to send now, edit, or remove`}
@@ -303,9 +300,9 @@ export function FloatingWorkingControl(props: {
           <SymbolView name="list.number" size={13} tintColorClassName="accent-foreground" />
           <Text className="shrink font-t3-medium text-xs tabular-nums" numberOfLines={1}>
             {gt`${plural(
-              { count: queuedCount },
+              { count: props.queuedCount },
               {
-                other: part`${{ count: queuedCount }} queued`,
+                other: part`${{ count: props.queuedCount }} queued`,
               },
             )}`}
           </Text>

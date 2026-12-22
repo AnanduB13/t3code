@@ -1141,7 +1141,6 @@ export function NewTaskDraftScreen(props: {
         projectWorkspaceRoot={selectedProject.workspaceRoot}
         threadCwd={flow.workspaceCwd}
         selectedThreadQueueCount={0}
-        selectedThreadQueuedPrompts={[]}
         queuedMessages={[]}
         dispatchingMessageId={null}
         serverConfig={selectedEnvironmentServerConfig}
@@ -1154,8 +1153,6 @@ export function NewTaskDraftScreen(props: {
         onNativePasteText={handleNativePasteText}
         onRemoveDraftImage={flow.removeAttachment}
         onStopThread={() => {}}
-        onSteerQueuedMessage={async () => {}}
-        onRemoveQueuedMessage={async () => {}}
         onResumeQueue={null}
         onSendMessage={handleStart}
         offersSideChat={false}
