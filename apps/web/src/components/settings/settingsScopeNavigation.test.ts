@@ -79,9 +79,10 @@ function createSettingsRouter(initialEntry = "/settings/general") {
 
 describe("settings scope navigation", () => {
   it.each([
-    ["/settings", "/settings/profile"],
-    ["/settings/", "/settings/profile"],
+    ["/settings", "/settings/general"],
+    ["/settings/", "/settings/general"],
     ["/settings/integrations/", "/settings/browser"],
+    ["/settings/profile", "/settings/general"],
   ])("redirects %s to %s", (pathname, to) => {
     const location = { pathname, hash: "" } as ParsedLocation;
     expect(() => redirectSettingsEntry({ location })).toThrow(
