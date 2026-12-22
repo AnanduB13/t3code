@@ -30,6 +30,7 @@ import {
 
 import { ensureLocalApi } from "../../localApi";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "../../lib/utils";
 import {
   deriveProviderInstanceEntries,
@@ -50,7 +51,9 @@ import {
   collectLimitNotices,
   cursorUsageWindowDetails,
   formatDuration,
+  formatPoolCredits,
   formatResetsIn,
+  formatUsageCredits,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
 
@@ -177,6 +180,7 @@ function SegmentPopover({
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const remaining = remainingPercent(window);
   const displayed = usageLimitDisplayPercent(remaining, showUsed);
   const timeLeft = paceRemainingPercent(window, now);
@@ -189,6 +193,10 @@ function SegmentPopover({
     redeem && account.redeem && account.limits.resetCredits?.availableCount
       ? resetCreditChoices(account.limits.resetCredits, account.redeem.input, now, true, m)
       : [];
+  const usageCreditsLabel = formatUsageCredits(account.limits.credits, m, {
+    omitUnit: true,
+    locale,
+  });
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -252,6 +260,7 @@ function SegmentPopover({
             {gt`+${{ percent: reset.restoresPercent }}% of pool`}
           </Row>
         ) : null}
+        {usageCreditsLabel ? <Row label={gt`Credits`}>{usageCreditsLabel}</Row> : null}
       </dl>
       {choices.length > 0 && redeem ? (
         <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2.5 text-muted-foreground">
@@ -791,6 +800,8 @@ function PoolSection({
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
   const m = useMessages();
+  const locale = useFormattingLocale();
+  const poolCreditsLabel = formatPoolCredits(pool.accounts, m, locale);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
@@ -807,6 +818,11 @@ function PoolSection({
         {links.map((link) => (
           <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
         ))}
+        {poolCreditsLabel ? (
+          <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+            {poolCreditsLabel}
+          </span>
+        ) : null}
       </div>
       {windows.map((window) => {
         const details =
