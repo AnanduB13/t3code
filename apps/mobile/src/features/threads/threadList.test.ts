@@ -1371,6 +1371,24 @@ describe("Working section beta", () => {
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
   });
+
+  it("lists working threads first when sorting by last use, whatever order was arranged", () => {
+    const layout = build({
+      workingShelfEnabled: false,
+      sortByLastUse: true,
+      threads: threads.map((thread) =>
+        thread.id === "finished-early" ? { ...thread, activeOrderKey: "a" } : thread,
+      ),
+    });
+    expect(ids(layout)).toEqual([
+      "pinned-working",
+      "asks-approval",
+      "working",
+      "finished-late",
+      "finished-early",
+    ]);
+    expect(layout.workingShelfHeaderIndex).toBeNull();
+  });
 });
 
 describe("thread list search filtering and multi-environment metadata", () => {

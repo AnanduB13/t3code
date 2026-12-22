@@ -64,15 +64,16 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 - **Resize or hide** (web/desktop): Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
+- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu; to arrange **Active** threads there, first turn off **Settings → General → Sort by last used**. Custom order syncs across devices (requires an up-to-date server).
 - **Pins**: A settled pinned thread keeps its pin and pin order; unpinning it moves it to **Settled**. `mod+shift+p` toggles the current thread's pin. Pinned threads show across projects and connected environments.
+- **Last used first** (mobile): Active threads that are working or waiting for you come first, newest prompt on top. The rest follow by when they were last used, so a thread that finishes moves below the ones still working. Turn off **Sort by last used** to use the default order below.
 - **Default order**: Threads without a saved position sort by creation time or latest user prompt, newest first. Agent replies, tool calls, and reading a thread do not reorder it, and **Un-settle** returns a thread to that order.
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
+Enabled by default on web and desktop, and off by default on mobile, where working threads stay in the list with how long they have been running. Change it in **Settings → General → Working section**, per device. With the section on, unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 

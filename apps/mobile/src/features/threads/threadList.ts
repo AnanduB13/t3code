@@ -663,6 +663,7 @@ export function buildThreadListItems(input: {
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
   readonly workingShelfExpanded?: boolean;
+  readonly sortByLastUse?: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
   readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
@@ -703,6 +704,7 @@ export function buildThreadListItems(input: {
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
     workingShelfEnabled,
     sortActiveBySend: projectFolders !== null,
+    sortActiveByLastUse: input.sortByLastUse,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
     sortSettled: sortSettledThreadsReusingLast,
@@ -769,7 +771,7 @@ export function buildThreadListItems(input: {
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
   const orderedActive =
-    projectFolders !== null || workingShelfEnabled
+    projectFolders !== null || workingShelfEnabled || input.sortByLastUse === true
       ? partition.activeThreads
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),

@@ -5,6 +5,7 @@ import {
   createInboxReturnTracker,
   isThreadWorking,
   sortInboxThreadsByReturn,
+  sortThreadsByLastUse,
 } from "./threadInbox.ts";
 import {
   hasUnseenCompletion,
@@ -225,6 +226,65 @@ describe("sortInboxThreadsByReturn", () => {
       activeOrderKey: null,
     };
     expect(order([idle, other, child])).toEqual(["other", "idle", "child"]);
+  });
+});
+
+describe("sortThreadsByLastUse", () => {
+  const at = (minute: number) => `2026-06-01T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const used = (
+    id: string,
+    input: { readonly sent: number; readonly finished?: number; readonly working?: boolean },
+  ) => ({
+    ...thread(id, input.working === true),
+    updatedAt: at(0),
+    latestUserMessageAt: at(input.sent),
+    latestUserAuthoredMessageAt: at(input.sent),
+    latestRun: {
+      runId: RunId.make(`run-${id}`),
+      status: input.working ? ("running" as const) : ("completed" as const),
+      assistantMessageId: null,
+      requestedAt: at(input.sent),
+      startedAt: at(input.sent),
+      completedAt: input.finished === undefined ? null : at(input.finished),
+    },
+  });
+  const order = (threads: Parameters<typeof sortThreadsByLastUse>[0]) =>
+    sortThreadsByLastUse(threads).map((entry) => entry.id);
+
+  it("leads with threads still in use, then the ones whose work ended last", () => {
+    const longRun = used("long-run", { sent: 5, working: true });
+    const newRun = used("new-run", { sent: 40, working: true });
+    const asks = { ...used("asks", { sent: 20, working: true }), hasPendingApprovals: true };
+    const endedLate = used("ended-late", { sent: 1, finished: 45 });
+    const endedEarly = used("ended-early", { sent: 30, finished: 31 });
+    expect(order([endedEarly, longRun, endedLate, asks, newRun])).toEqual([
+      "new-run",
+      "asks",
+      "long-run",
+      "ended-late",
+      "ended-early",
+    ]);
+  });
+
+  it("drops a finished thread only below the ones still working", () => {
+    const working = used("working", { sent: 5, working: true });
+    const idle = used("idle", { sent: 30, finished: 31 });
+    expect(order([idle, working, used("ends", { sent: 40, working: true })])).toEqual([
+      "ends",
+      "working",
+      "idle",
+    ]);
+    expect(order([idle, working, used("ends", { sent: 40, finished: 50 })])).toEqual([
+      "working",
+      "ends",
+      "idle",
+    ]);
+  });
+
+  it("ignores an arranged order", () => {
+    const first = { ...used("arranged-first", { sent: 1, finished: 2 }), activeOrderKey: "z" };
+    const second = { ...used("arranged-last", { sent: 3, finished: 4 }), activeOrderKey: "a" };
+    expect(order([first, second])).toEqual(["arranged-last", "arranged-first"]);
   });
 });
 

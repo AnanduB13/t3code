@@ -316,11 +316,22 @@ export function WorkingSectionSettings() {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
+    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled === true;
+  const sortByLastUse =
+    AsyncResult.isSuccess(preferences) && preferences.value.sortThreadsByLastUse !== false;
 
   return (
     <View className="gap-3">
       <SettingsSection title={gt`Sidebar`}>
+        <SettingsSwitchRow
+          icon="clock"
+          label={gt`Sort by last used`}
+          subtitle={gt`Working threads come first, then the ones you used last. Turn this off to arrange threads yourself.`}
+          value={sortByLastUse}
+          onValueChange={(value) => {
+            void savePreferences({ sortThreadsByLastUse: value });
+          }}
+        />
         <SettingsSwitchRow
           icon="bolt.circle"
           label={gt`Working section`}

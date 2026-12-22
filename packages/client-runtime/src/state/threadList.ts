@@ -8,6 +8,7 @@ import type { OlderSettledScope } from "./olderSettledThreads.ts";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
+  sortThreadsByLastUse,
   sortWorkingThreadsBySend,
 } from "./threadInbox.ts";
 import {
@@ -203,6 +204,8 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
+  /** Sort active threads by when they were last used instead of the order the user arranged. */
+  readonly sortActiveByLastUse?: boolean | undefined;
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
   readonly sortSettled?: ((threads: readonly T[]) => readonly T[]) | undefined;
@@ -285,9 +288,11 @@ export function partitionThreadList<T extends PartitionableThread>(
   const activeThreads = input.sortActiveBySend
     ? sortWorkingThreadsBySend(active)
     : adjacentGroupMembers(
-        workingShelfEnabled
-          ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
-          : (input.sortSections?.active(active, visibleThreads) ??
+        input.sortActiveByLastUse
+          ? sortThreadsByLastUse(active, checkWorking)
+          : workingShelfEnabled
+            ? sortInboxThreadsByReturn(active, input.inboxReturnAt, visibleThreads)
+            : (input.sortSections?.active(active, visibleThreads) ??
               sortActiveThreadsByOrderKey(active, undefined, visibleThreads)),
         true,
       );

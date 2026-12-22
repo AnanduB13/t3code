@@ -5,6 +5,7 @@ import {
   activeThreadAnchorTimestampMs,
   sortActiveThreadsByOrderKey,
   type ActiveOrder,
+  resolveThreadActivityTimestampMs,
   toSortableTimestamp,
 } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
@@ -147,6 +148,33 @@ export function sortWorkingThreadsBySend<T extends WorkingSortInput>(threads: re
     ]),
   );
   return sortNewestFirst(threads, timestamps);
+}
+
+/**
+ * What the user used last comes first. Threads in use lead: working or waiting for the user,
+ * newest send on top. The rest follow by the activity time their rows show, so a run that ends
+ * only drops its thread below the ones still in use.
+ */
+export function sortThreadsByLastUse<
+  T extends WorkingSortInput &
+    WorkingThreadInput &
+    Pick<EnvironmentThreadShell, "latestUserMessageAt" | "updatedAt">,
+>(threads: readonly T[], isWorking: (thread: T) => boolean = isThreadWorking): T[] {
+  const inUse: T[] = [];
+  const lastActivity = new Map<T, number>();
+  for (const thread of threads) {
+    const waitsForUser =
+      thread.hasPendingApprovals ||
+      thread.hasPendingUserInput ||
+      thread.pendingSubagentRequest != null ||
+      (thread.pendingGuestMessageCount ?? 0) > 0;
+    if (waitsForUser || isWorking(thread)) inUse.push(thread);
+    else lastActivity.set(thread, resolveThreadActivityTimestampMs(thread));
+  }
+  return [
+    ...sortWorkingThreadsBySend(inUse),
+    ...sortNewestFirst([...lastActivity.keys()], lastActivity),
+  ];
 }
 
 function sortNewestFirst<T extends Pick<EnvironmentThreadShell, "id" | "environmentId">>(

@@ -185,6 +185,7 @@ export function useThreadList(input: {
   readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly workingShelfEnabled: boolean;
   readonly workingShelfExpanded: boolean;
+  readonly sortByLastUse: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
@@ -192,9 +193,9 @@ export function useThreadList(input: {
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
-  const { threads, workingShelfEnabled, projectFolders = null } = input;
+  const { threads, workingShelfEnabled, sortByLastUse, projectFolders = null } = input;
   const observedThreads = input.observedThreads ?? threads;
-  const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
+  const activeReorderDisabled = workingShelfEnabled || sortByLastUse || projectFolders !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -207,10 +208,10 @@ export function useThreadList(input: {
   const inbox = useMemo(
     () =>
       observeInbox(
-        workingShelfEnabled && projectFolders === null ? observedThreads : null,
+        (workingShelfEnabled || sortByLastUse) && projectFolders === null ? observedThreads : null,
         inboxVersion,
       ),
-    [observedThreads, workingShelfEnabled, projectFolders, inboxVersion],
+    [observedThreads, workingShelfEnabled, sortByLastUse, projectFolders, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
@@ -312,6 +313,7 @@ export function useThreadList(input: {
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded: input.workingShelfExpanded,
+        sortByLastUse,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
@@ -337,6 +339,7 @@ export function useThreadList(input: {
       layoutTime,
       workingShelfEnabled,
       input.workingShelfExpanded,
+      sortByLastUse,
       projectFolders,
       inbox.returnedAt,
       inbox.isWorking,
