@@ -9558,10 +9558,6 @@
     ],
     "”。"
   ],
-  "353b3edce762f5cc": "关闭",
-  "6218c3fb8624cbcd": "仅通知",
-  "763ad513af5fa9d2": "仅声音",
-  "9dd3469b2a5a9163": "通知与声音",
   "19b2e495ea84d16a": "正在加载消息…",
   "4998b32b94fbd13b": "正在同步消息…",
   "b93a0fc300745519": "无法同步消息",
@@ -16157,64 +16153,6 @@
   ],
   "ae51240f58f43cb1": "独立运行",
   "6e213186f9f6f071": "打开父会话",
-  "660cc8dae49b790d": "无法发送排队消息",
-  "c2d2854c41d42826": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          [
-            "count"
-          ],
-          " 条已排队的消息"
-        ]
-      }
-    ]
-  ],
-  "6b837ae5c11a4055": [
-    "排队消息 ",
-    [
-      "position"
-    ],
-    "/",
-    [
-      "total"
-    ],
-    "，尚未发送"
-  ],
-  "6c0182b471cc57c5": [
-    "用此消息开始一个轮次 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "26b4f468ec940d81": [
-    "跳过压缩并发送此消息 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "bba3fea528c14d4f": [
-    "将此命令移到队列最前面 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "a2ec16acb81847b5": [
-    "发送到当前轮次 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "4c6daf4dc3fc84a8": "用这条消息开始新一轮",
-  "181c55b9cc91f9b9": "跳过压缩并发送这条消息",
-  "145ee126152c5479": "将此命令移到队列最前面",
-  "e22cc8c6ea3fcab1": "发送到当前这一轮",
   "916d94493a523a44": "取消编辑排队消息",
   "a9c0add2f73225a3": [
     "在输入框中编辑 (",
@@ -16227,25 +16165,7 @@
   "d636ea8968d17cf4": "编辑排队消息",
   "2dc9aa6d357cd5bd": "移除排队消息",
   "c40dd083ef2241c1": "收起",
-  "a65ef296dab81f1b": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "显示全部 ",
-          [
-            "count"
-          ],
-          " 条排队消息"
-        ]
-      }
-    ]
-  ],
   "5d10a3131a8d5949": "自动化",
-  "5582011065039481": "智能体",
-  "d506b798402041ab": "立即发送",
-  "0a390286be34ef82": "正在保存",
   "aa48b4d278b7fae5": "正在输入框中编辑",
   "49414ffb9aed57ab": "从队列中移除",
   "de5c52c3f47ff209": "由 T3 Code 发送",
@@ -16261,6 +16181,8 @@
       "label"
     ]
   ],
+  "6fa5752472eab5b5": "“保留在项目中”会以明文写入 .env.local。",
+  "9df246ad54551fec": "“保留在项目中”会将其保存给此项目中的所有代理，直到你移除为止。",
   "fe7cbb7c366db384": "完整密钥会显示在草稿中，发送后也会出现在聊天记录中。",
   "993dcd04611f9571": "安全保存",
   "c4e024a0269050de": [
@@ -17492,14 +17414,6 @@
     "。显示设置进度。"
   ],
   "ff6edf13509031be": "正在设置工作树…",
-  "eb06160a98c4dd18": [
-    "已工作 ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "运行中",
   "6f4b0e797341e214": "后台设置",
   "e81927b01b8b505c": [
     "已压缩 ",
@@ -27071,6 +26985,7 @@
   "69ec1271f1d3fabd": "播放录音",
   "ff2669e4562b9ec4": "录音回放位置",
   "0be6b2546df12f66": "停止",
+  "3b1e0e793bc1a00a": "Background controls",
   "7dbd7e8943e8931f": "正在打开麦克风…",
   "efa31f38b611e912": "无法播放此录音，请重新录音。",
   "5e863511e8af63b1": "iPhone 和 iPad",
@@ -27096,10 +27011,6 @@
       "c": "了解详情"
     }
   ],
-  "b98758fde5f1896b": "会话完成、失败或需要输入或批准时发送系统提醒。仅在此设备上打开 T3 Code 时生效。",
-  "8f3543ce0f2efc8f": "通知功能需要通过 HTTPS 访问的受支持浏览器，或使用桌面应用。仍可选择“仅声音”。",
-  "ef17f1556922239b": "此浏览器不支持通知。仍可选择“仅声音”。",
-  "9ee6f063bf6f5ed6": "请在浏览器或系统设置中允许通知，然后重新选择此选项。仍可选择“仅声音”。",
   "492e983fffbd2d95": "会话通知",
   "6fecb28c9edcca49": [
     "许可清单请求失败，状态码为 ",
@@ -27291,6 +27202,7 @@
   "6d08f0285e2bbf34": "添加文件夹",
   "b7820a37d8ff1918": "此文件夹内的仓库一旦存在即属于该项目。添加文件夹可引入其他位置的仓库。",
   "111a44209dc6e701": "移除",
+  "b07c528f7c45412b": "保留在项目中",
   "daafb41c2b3c066f": "在工作区文件中",
   "2c5c798252f91fdc": "添加",
   "7e4d1ce9725c2327": "跟踪此项目所在机器上任意位置的仓库或文件夹。",
@@ -29289,7 +29201,6 @@
   "3476687eaa175b32": "Nightly 版",
   "0dde92a0e2d0258a": "最新版",
   "80a5a5cada75eaa6": "仅审批、提问和失败。已完成的轮次不再提醒。",
-  "cbf6a6bbc17e75e1": "当应用处于前台，其他会话完成、失败或需要输入或批准时显示提示。",
   "83ca942c7163904f": "将不同环境中的相同仓库合并显示。",
   "609da998ca13521e": "侧边栏项目选择器和命令面板中的项目排序。",
   "b4c541137a76b351": "将正在执行和监控的会话折叠到“工作中”分组。需要你处理时，它们会回到收件箱顶部。实验功能中的简洁侧边栏不显示此分组。",
@@ -32237,7 +32148,6 @@
   "3792d438dd71b999": "PR 合并 关闭 自动 侧边栏",
   "6481013eafb34fdb": "PR 不活跃 自动搞定 合并 关闭 侧边栏",
   "f1c5283ef348ebb4": "会话 超时 活动 侧边栏",
-  "06fc34ffaa476b64": "通知 声音 提醒 完成 输入 批准 桌面",
   "0aa70bdc67e51816": "通知 声音 静音 完成 已完成 批准 输入 失败",
   "e53926e46882fb86": "通知 提示 弹窗 完成 输入 批准 失败",
   "5ac8ffe5a0115823": "语言 区域 翻译 english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 简体中文 japanese 日本語 korean 한국어 russian русский 瑞典语 swedish svenska sprache idioma langue 语言 言語 언어 язык",
@@ -32468,7 +32378,6 @@
   "5d79960ab601b701": "选择快捷键",
   "2fbd421139ce3c29": "后退",
   "c4828c33d09ed09c": "前进",
-  "18600b36873c0a35": "T3 Code 首页",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -36428,20 +36337,7 @@
   "819d981d741a9e13": "Loading connected computers…",
   "7b620d828d02e77d": "请先选择项目，再保存变量。",
   "bace5ebd03b81208": "无法保存。请检查连接并重试。",
-  "3a27dd8a2b2610c3": [
-    [
-      "name"
-    ],
-    " 已存在。请选择其他名称，或在项目设置中删除该变量。"
-  ],
   "768bc276c99b858a": "草稿已更改。未粘贴任何内容。",
-  "5df3ff22d75d2d30": "密钥值",
-  "f40be8512b8874e1": "编辑密钥值",
-  "bb37664b016adcc5": "显示密钥值",
-  "ac1f9bc05815aaf0": "隐藏密钥值",
-  "f1e44a544ac9542d": "请先检查粘贴的密钥。",
-  "68cf08f1d065b3d8": "保存到项目",
-  "ebadbd0176439738": "聊天中只会出现名称。项目命令可以读取值。",
   "9a4fec151752b1c5": [
     "Resize chat columns ",
     [
@@ -36722,15 +36618,8 @@
   "88c5d20552c9f113": "Reasoning",
   "94490c7706243363": "Scheduled",
   "3a38d8a4f875951a": "Agents",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% left"
-  ],
   "5ab4b295b9be5147": "Waiting for the agent to start",
-  "3e3f429c12e9fcb5": "Prompt queue",
+  "3e3f429c12e9fcb5": "提示词队列",
   "a09c030379aedb34": [
     "Show all ",
     [
@@ -36739,10 +36628,11 @@
     " queued prompts"
   ],
   "1a8929bf858d3451": [
-    "Reorder queued prompt ",
+    "调整排队提示词 ",
     [
       "position"
-    ]
+    ],
+    " 的顺序"
   ],
   "70cbc2e104561afd": [
     "Drag to reorder prompt ",
@@ -36777,10 +36667,11 @@
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
+    "用排队提示词 ",
     [
       "position"
-    ]
+    ],
+    " 引导"
   ],
   "adfe1677f1244fe4": [
     "Send now: queued prompt ",
@@ -36808,14 +36699,14 @@
   "1d99f745e2b5d30c": "Send this queued prompt now",
   "fe9e3da9661156e1": "A guest's prompt can be removed, not edited",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "用所选内容引导 (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "立即发送所选内容 (",
     [
       "count"
     ],
@@ -36838,8 +36729,8 @@
     " queued prompts"
   ],
   "2418e32afde270c2": "Collapse",
-  "9ed43da9a7e6394f": "Choose prompts to send",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "9ed43da9a7e6394f": "选择要发送的提示词",
+  "a89b2ced668c02b9": "选中的提示词按队列顺序发送，未选中的继续排队。",
   "cab403db8fea37e3": [
     "Created $",
     [
@@ -36852,19 +36743,6 @@
   "5c71760552564704": "No description provided.",
   "1de42a2b0190226c": "What the skill does and when the agent should use it",
   "8b02c4529606237f": "Describe the workflow the agent should follow…",
-  "3298954588097cdd": [
-    "可用 ",
-    [
-      "free"
-    ],
-    " · 繁忙"
-  ],
-  "76e2fbdd0af19a6b": [
-    [
-      "free"
-    ],
-    " free"
-  ],
   "b59af2fad2bb4bc6": "System notifications are not allowed yet.",
   "cf64f5a599774d11": "System notifications are blocked in your browser or OS settings.",
   "0daf8b1299408e00": "System notifications need HTTPS or the desktop app.",
@@ -36872,6 +36750,7 @@
   "3ce786bb8ca37ac2": "View and create skills for this project",
   "938941f675a6b22b": "Could not resume queued prompts.",
   "90a9cbc957f37803": "Desktop host",
+  "8532f3dd5da6c72c": "Background actions completed",
   "5d37e91f313fd557": "Latest application screenshot",
   "f72aa9aaf81baf6d": [
     [
@@ -36889,6 +36768,7 @@
     " completed"
   ],
   "a4127091f88c5600": "The native Computer Use bridge is unavailable.",
+  "19b78c40fc3c6235": "This action is disabled on this desktop. Check foreground control in Settings.",
   "70252a210697691b": "Show Computer Use monitor",
   "5087b8cd8c46186e": "Computer Use monitor",
   "826a642cac523c12": "Capturing application window",
@@ -36915,6 +36795,7 @@
   ],
   "6f2b2dab8228febb": "application",
   "7d7a51e34609d229": "No window captured yet",
+  "7379247ebe10e6d2": "Virtual pointer",
   "70a44a5a65228194": "Isolated session",
   "071dedb34d8e58aa": "Shared session",
   "2378bf723462c3d4": [
@@ -37040,90 +36921,6 @@
   ],
   "87ff2a59e13f8485": "Notifications",
   "622a159ad0eabdcb": "Running",
-  "d4111b58decfa721": "Reset time unavailable",
-  "7a3ccec0aeca8c59": [
-    "Resets ",
-    [
-      "date"
-    ]
-  ],
-  "eb63e4215c823f1e": "Refresh provider usage",
-  "bfd5f8b41cb52205": "Lifetime tokens",
-  "db2f37a6061ca593": "Peak chat",
-  "950f5bfec5245b20": "Chats with token data",
-  "863c43a76d97d026": "Live",
-  "8725554ac39767ea": "不可用",
-  "e4e6c3946d6284cb": "No usage windows were reported for this account.",
-  "c3b650c4c74b6ef8": "Local profile",
-  "2ebe7dcfd980cf5f": "Usage across your connected environments",
-  "61d15995a6b6de23": "T3 Code user",
-  "53bff2a9a6503f8c": "Conversation activity during the last year",
-  "1ccb0d50d77542c9": [
-    [
-      "date"
-    ],
-    ": ",
-    [
-      "tokenCount",
-      "plural",
-      {
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokens"
-        ]
-      }
-    ],
-    " processed, ",
-    [
-      "chatCount",
-      "plural",
-      {
-        "one": [
-          [
-            "chats"
-          ],
-          " chat"
-        ],
-        "other": [
-          [
-            "chats"
-          ],
-          " chats"
-        ]
-      }
-    ],
-    " started"
-  ],
-  "8b48d15bc683d09d": "Total chats",
-  "9064e4d7d19a2d66": "Active days",
-  "47c3211de472dcf2": "Current streak",
-  "8250ed023fe0054b": [
-    [
-      "count"
-    ],
-    " 天"
-  ],
-  "48030b6fcc6c490d": "Longest streak",
-  "03cf765976c071a7": "Plan usage remaining",
-  "85c02ebe953017ad": "Current provider quota windows; refreshed every five minutes",
-  "0d1fd01ccc203345": "No provider usage is available for this environment yet. Connect Codex or Claude Code in Provider settings, then refresh.",
-  "a67d074f540aec99": "Tokens processed",
-  "e1133982a7e9984e": "Chats started",
-  "051acc34eaf9d1df": "活动",
-  "dc8c60af659ff71b": "Daily chats and processed tokens during the last 52 weeks",
-  "e54e04fcd43da58e": "Activity insights",
-  "402f5fd9afd66334": "Busiest day",
-  "c36141fb2726bd69": "Average per active day",
-  "814e0bb6af9c1bd3": "Provider usage",
-  "a77b7f77530300fe": "Provider usage will appear after your first chat.",
   "44f1e80cbe56af72": [
     "从 ",
     [
@@ -37138,7 +36935,6 @@
   "4a3cdaf77820a8c6": "无法更新项目变量",
   "5d5c79e835fa33c7": "项目变量",
   "011f8bde4ce42711": "加密变量",
-  "71793bc6475f5cf7": "在聊天中粘贴机密信息即可添加。项目智能体可通过命令读取变量。",
   "86a99c2fdac34df7": "管理",
   "85062c6d12d74245": "尚未保存变量。",
   "08336f8433289149": "Cron expression",
@@ -37219,8 +37015,11 @@
   "b61487bcbe539d59": "This file cannot be opened as text",
   "a379969df0dcd794": "Notch task activity",
   "3b08589fdd6769c5": "Computer Use on this device",
+  "115921b3c4066497": "Allow selected environments to use controls in open windows. Using the same window can interfere with the agent.",
   "db7d20cb2a11df98": "Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.",
   "8a955442fe794ba8": "Allow Computer Use on this device",
+  "fddc8ece78bb93b4": "Allow foreground control",
+  "f9d30c8c7ff95cc6": "Let agents bring windows forward and use your mouse and keyboard. Leave off to restrict shared Macs to background controls.",
   "758fc5cc69594feb": "Allow agents connected through this environment to use this computer.",
   "f47a7f4d756c7e5d": [
     "Allow Computer Use from ",
@@ -37318,7 +37117,6 @@
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
-  "063404cd5a667474": "Profile",
   "8c979e02dbd5dbeb": "Daily project health",
   "84c1f947546cfd13": "Morning standup",
   "98dd4344d52775b2": "Weekly dependency review",
@@ -37360,13 +37158,6 @@
   "58ec5da37a9f89e7": "Agents and conversations",
   "6877c9b8e4d1a0e4": "Finder & IDE",
   "e2cdceeecb19a9af": "Browse and edit project files",
-  "c6648501e3fbc66c": "磁盘负载过高",
-  "6895e8782dc88a4c": [
-    [
-      "name"
-    ],
-    " 的磁盘负载过高"
-  ],
   "062cfc7d798a5bda": "Monitoring",
   "d4c203166650a593": "背景",
   "a592890c25ed9f18": "已停止",
@@ -37521,173 +37312,51 @@
       }
     ]
   ],
-  "77e21b9b57db6e3b": [
-    [
-      "busy"
-    ],
-    "% 的时间在读写"
-  ],
-  "b1f5101e4ce5006d": "Where T3 Code keeps its data and worktrees",
-  "8f847615f82e115a": "磁盘速度",
-  "0e6976d841540d0a": "非常慢",
-  "6cc49794816aed27": "慢",
-  "6b5e64af269accac": "工作在等待磁盘读写，因此智能体运行缓慢。",
-  "7ed687266bb96cfc": "GPU",
-  "33f91b9a9acb66a1": [
-    "显存 ",
-    [
-      "memory"
-    ]
-  ],
-  "e344fc528cd0b2a2": "保存到 .env.local",
   "a1ba74afe812942b": "变量已存在，请换个名称。",
-  "c29baf286f4aac64": "以明文保存在项目根目录，聊天中仅插入名称。",
   "ad5db32c0852f5ed": "Git 必须忽略 .env.local，且不能跟踪该文件。",
   "473ec1fb7a07222f": "无法安全地追加到 .env.local。请检查文件和权限。",
   "86c7dd180a391fd5": "此值需要加密存储，请在项目设置中更改。",
   "35321138c0947cb1": "存储位置已更改，请刷新后重试。",
   "e0755db3e94e4db3": "T3（加密）",
   "00a9d2b310911a9e": ".env.local（明文）",
-  "745953f3e0d3af7e": "粘贴的密钥保存到",
+  "33c64a9c7d905190": "项目变量保存位置",
   "b6336b38e5880a68": "位于项目根目录，Git 必须忽略该文件。",
   "1955f7cb1586a06c": "推荐使用 T3。现有密钥会保留在原处。",
   "b41c8c8f7d2a1369": "项目智能体可通过命令读取这些值。",
-  "b587ba15d20394a8": [
+  "85a23fe67672017d": [
     [
-      "count"
-    ],
-    " 个运行进行中"
-  ],
-  "7c3356f5c9b20257": "<1分钟",
-  "be0b1613de92e6ea": [
-    [
-      "count"
-    ],
-    " 分钟"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    " 小时"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    " 天"
-  ],
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " 和 ",
-    [
-      "last"
-    ]
-  ],
-  "bbcaa620cee86923": [
-    [
-      "attempt",
+      "count",
       "plural",
       {
         "other": [
-          "提供方已恢复（",
           [
-            "progress"
+            "balance"
           ],
-          " 次重试）"
+          " 额度"
         ]
       }
     ]
   ],
-  "4eabca0c205a03e4": [
+  "51b7a4502718bb66": "无限制",
+  "11772e979cf263b8": "无限额度",
+  "0e36da0aa64af528": [
     [
-      "attempt",
-      "plural",
-      {
-        "other": [
-          "重试 ",
-          [
-            "progress"
-          ],
-          " 次后达到用量限制"
-        ]
-      }
-    ]
+      "balance"
+    ],
+    " 额度"
   ],
-  "16c4ec04bb4ced1f": [
-    [
-      "attempt",
-      "plural",
-      {
-        "other": [
-          "重试 ",
-          [
-            "progress"
-          ],
-          " 次后提供方出错"
-        ]
-      }
-    ]
-  ],
-  "16dc67f5429d8bae": "后台任务",
-  "4b560e8031503fc3": "添加文件或文件夹",
-  "b0f0eb1ac68d5dc8": "剪贴板 API 不可用。",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "a52d525c3ae98ed5": [
+    "额度：",
     " ",
     {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " token"
-  ],
-  "1ef62b9636671aea": [
-    "上下文已压缩 ",
-    {
+      "t": "span",
       "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 2
-    },
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " token"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
-  "4674823505f89562": "智能体通过 T3 Code 访问 HTTP MCP 服务器，由 T3 Code 登录，并且不把登录信息放进智能体的配置。在别处登录过的服务器需要在这里重新登录。已打开的会话会在其智能体重启后切换。",
-  "88466f5a03be2419": "这是环境级设置，请先选择一个环境再修改。",
-  "c5f83d20a9dc96d6": "MCP 服务器适用于整个环境。选择“所有项目”即可更改。",
-  "df44fd2648fe2216": "在本机运行，由智能体自行启动。",
-  "27e7ad8e58037a82": "MCP 网关已关闭，因此无法在此登录。",
-  "19eb5d33bba23381": "MCP 网关已关闭，因此智能体不会使用这些登录信息。",
-  "412211be51fc42c1": "MCP 网关已关闭。在实验功能中开启后即可在此使用登录信息。",
-  "1513719fec2eab1c": "已登录",
-  "09699211838572a5": "需要登录",
-  "4cfc9c05b5b568d7": "其他服务器",
-  "2e31de228d8d4aa6": "这是环境级设置，请先选择一个环境再修改。",
-  "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
-  "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
-  "f8bfe6b9e3a7d662": [
-    [
-      "target"
-    ],
-    " 已映射这个模型。请先在“应用到”中移除它，或清除它的映射。"
-  ],
-  "84abaaf04253aea5": "工作在等待空闲的 CPU 或磁盘，因此智能体运行缓慢。"
+  "880771454aa34557": "额度可用",
+  "ec862d197fafa23c": "额度"
 }

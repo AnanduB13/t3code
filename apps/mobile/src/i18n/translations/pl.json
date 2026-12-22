@@ -23195,8 +23195,6 @@
   "fa7ad42d8043440e": "Wróć na stronę główną",
   "398d542a78877bd4": "Skomentuj cytat",
   "cf063d4a1ffd5c6e": "Ten komentarz sprawia, że wiadomość jest za długa, by ją wysłać. Skróć go, aby zapisać i zamknąć.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Podgląd",
   "72204cfcf2944f48": "Mobilna powierzchnia sterowania dla Twoich środowisk kodowania na żywo",
   "4dff75c6cde64b6e": "T3 Code, Wątki",
   "fef8fba3d31d6e90": [
@@ -26185,14 +26183,6 @@
     ],
     " niżej"
   ],
-  "2e6a07a7d9171845": [
-    "Powiadomienia wymagają ",
-    [
-      "product"
-    ],
-    " w tej wersji aplikacji."
-  ],
-  "ef321515d35aa916": "Zainstaluj nowszą wersję aplikacji, aby włączyć powiadomienia",
   "a4003c18149ab034": "Powiadomienia agenta są niedostępne na tej platformie.",
   "5446e5374cd0f737": "Szukaj licencji open source",
   "4a80e125de9c47ab": "Wyczyść wyszukiwanie pakietów",
@@ -26227,6 +26217,7 @@
   ],
   "631cdfb02e12bd33": "Odarchiwizuj projekt",
   "ae211d5b43d0bd29": "Ukrywa projekt w listach wyboru projektów. Wątki i pliki są zachowywane.",
+  "76dacc92c86d8197": "Zapisuj zmienne projektu w .env.local",
   "fbc4eeaff3065c7c": "Niebezpieczeństwo",
   "728196a992e71c49": "Usuń ten projekt wszędzie",
   "d58cd2a76b084587": "Usuwa wpisy checkoutu wybranej maszyny i ich wątki. Inne maszyny i pliki na dysku pozostają nietknięte.",
@@ -26567,6 +26558,8 @@
       "item"
     ]
   ],
+  "fcf6e882df998f8c": "Sortuj według ostatniego użycia",
+  "09df35b67c440792": "Najpierw widać pracujące wątki, a potem ostatnio używane. Wyłącz tę opcję, aby samodzielnie układać wątki.",
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
@@ -27190,7 +27183,6 @@
   "37f13f7bf80e0cb6": "Nie udało się zaktualizować rezerwacji udostępnionej treści.",
   "65981672e5826f72": "Nie udało się załadować zapisanych szkiców. Spróbuj ponownie.",
   "cf13d3cec58613fb": "Brak projektu",
-  "f2114d3e53c54952": "Rozpocznij zadanie bez projektu",
   "7299e21472c048ce": "Brak pasujących projektów",
   "d99c1065f27bc4be": "Spróbuj innej nazwy projektu lub ścieżki obszaru roboczego.",
   "3554fbab5a8480ce": "Wymagane zatwierdzenie",
@@ -27256,6 +27248,7 @@
     ". Działa samodzielnie i nie może odbierać wiadomości."
   ],
   "3c7d6219554ab7dc": "Za dużo załączników.",
+  "c4e35e706956d5f7": "Nie udało się przenieść promptu",
   "7a107d22578ec4fd": [
     "odwołanie do ",
     [
@@ -27554,19 +27547,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
   "5d10a3131a8d5949": "Automatyzacja",
   "4fb2612d7b539d95": "Nie udało się wznowić kolejki",
   "88fd7892a67d9bac": "Otwiera tę wiadomość w composerze do edycji",
-  "b5e9dcc6e500bf20": [
-    "Wyślij teraz, wiadomość w kolejce ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Kolejka wstrzymana",
   "62180f6d3648fd2f": "Brak wiadomości czekających w tej kolejce.",
-  "d506b798402041ab": "Wyślij teraz",
   "93588122692ad0be": "Otwieranie wątku…",
   "9950fe1527269349": "Nie dodano środowiska",
   "1ff116090cdf42cb": "Dodaj je, aby otworzyć ten wątek.",
@@ -28185,7 +28170,6 @@
   ],
   "c28d4acb59f3bc45": "wiadomości w kolejce do wysłania",
   "c222cb94d9e147e5": "ponowne generowanie tytułu",
-  "2dc9aa6d357cd5bd": "Usuń wiadomość z kolejki",
   "8354df41546ca2a0": [
     [
       "term",
@@ -31334,14 +31318,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Dysk przeciążony",
-  "6895e8782dc88a4c": [
-    "Dysk na ",
-    [
-      "name"
-    ],
-    " jest przeciążony"
-  ],
   "8125889e275308b5": "Zapisz maksymalnie 32 zmienne naraz.",
   "38a6e9b2161b92d6": "Użyj wielkich liter w nazwach, np. API_KEY, APP_TOKEN, APP_SECRET lub DB_PASSWORD.",
   "48c5b3294c85a512": "Każda zmienna musi mieć inną nazwę.",
@@ -31349,7 +31325,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "Szkic został zmieniony",
   "fddd6705c3a434df": "Nic nie wklejono.",
-  "7b620d828d02e77d": "Przed zapisaniem zmiennej wybierz projekt.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " wygląda na sekret. Zapisz go w prywatnym pliku, a czat pokaże tylko jego nazwę. Polecenia agenta mogą go odczytywać przez 24 godziny."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " wyglądają na sekrety. Zapisz je w prywatnych plikach, a czat pokaże tylko ich nazwy. Polecenia agenta mogą je odczytywać przez 24 godziny."
+  ],
+  "6fa5752472eab5b5": "„Zachowaj w projekcie” zapisuje go w .env.local jako zwykły tekst.",
+  "9df246ad54551fec": "„Zachowaj w projekcie” zapisuje go dla wszystkich agentów w tym projekcie, dopóki go nie usuniesz.",
+  "5e72fceb8d7a7421": "Zachowaj w projekcie",
   "7b887b669f0542d9": [
     "Nazwa zmiennej · ",
     [
@@ -31361,10 +31351,6 @@
   "cdc5cbdd66052c67": "Sprawdź połączenie i wklej ponownie.",
   "f43491b8fc071487": "Zmienna już istnieje",
   "4ec56ecde730aebc": "Wklej ponownie i wybierz inną nazwę.",
-  "c1fec90142b3482b": "Ten tekst może zawierać poufne dane",
-  "b53c96f376fa82fd": "Zapisz zaszyfrowane zmienne na serwerze projektu. Na czat trafią tylko odwołania. Od następnego uruchomienia agenci projektu będą mogli odczytywać wartości za pomocą poleceń.",
-  "469f6b210ac7420e": "Wklej bez zmian",
-  "fa42cba994467805": "Zapisz jako zmienną",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -31549,14 +31535,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -31659,82 +31637,71 @@
     ],
     "%"
   ],
-  "3e3f429c12e9fcb5": "Prompt queue",
-  "c40cc29980826755": "Choose prompts to steer",
-  "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
+  "3e3f429c12e9fcb5": "Kolejka promptów",
+  "c40cc29980826755": "Wybierz prompty do sterowania",
+  "3ab8abb790d42716": "Wybierz prompty do wysłania",
   "ed70883cdd7d864d": [
-    "Select queued prompt ",
+    "Wybierz prompt ",
     [
       "position"
     ],
-    ": ",
+    " z kolejki: ",
     [
       "prompt"
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
-    [
-      "position"
-    ]
-  ],
-  "95daa46d33a86712": [
-    "Send queued prompt ",
+    "Steruj promptem ",
     [
       "position"
     ],
-    " now"
+    " z kolejki"
+  ],
+  "95daa46d33a86712": [
+    "Wyślij teraz prompt ",
+    [
+      "position"
+    ],
+    " z kolejki"
   ],
   "e8b66ff2206124b3": "Steer",
   "5d24f195dbb22013": [
-    "Remove queued prompt ",
+    "Usuń prompt ",
     [
       "position"
-    ]
+    ],
+    " z kolejki"
   ],
+  "1a8929bf858d3451": [
+    "Zmień kolejność promptu ",
+    [
+      "position"
+    ],
+    " w kolejce"
+  ],
+  "56bd3693ecd48cd2": "Przeciągnij, aby zmienić, kiedy ten prompt zostanie wysłany",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "Steruj wybranymi (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "Wyślij wybrane teraz (",
     [
       "count"
     ],
     ")"
   ],
-  "97eeaed2f32d499f": "Queue paused. Nothing sends until you resume.",
+  "97eeaed2f32d499f": "Kolejka wstrzymana. Nic nie zostanie wysłane, dopóki jej nie wznowisz.",
   "3d9761e81798fcd8": "Resume",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "a89b2ced668c02b9": "Wybrane prompty są wysyłane w kolejności z kolejki. Pozostałe zostają w kolejce.",
   "174b8d091a9bfa70": "Paused",
   "beaf75e3fddc7b17": "Review pull request",
   "8f288e2c673151f1": "Files, comments, and reviews",
-  "9f82ceafd3f369b5": "Couldn’t steer prompt",
-  "fdb00299c3e5afd2": "Couldn’t remove prompt",
+  "9f82ceafd3f369b5": "Nie udało się pokierować agentem tym promptem",
+  "fdb00299c3e5afd2": "Nie udało się usunąć promptu",
   "65335f6c8a0a8d9e": "Couldn’t save paused messages",
   "fd7f346d2f8c7de7": "Keep the app open and move paused messages back to the composer.",
   "6cea185f9c449ed9": "Stopped",
@@ -31758,218 +31725,64 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Zapisuj wklejone sekrety w .env.local",
   "43a99cf6b3578982": "Jawny tekst w katalogu głównym projektu. Wyłącz, aby używać szyfrowania T3.",
-  "c29baf286f4aac64": "Jawny tekst w katalogu głównym projektu. Na czat trafi nazwa.",
-  "e344fc528cd0b2a2": "Zapisz w .env.local",
   "ad5db32c0852f5ed": "Git musi ignorować plik .env.local i nie może go śledzić.",
   "473ec1fb7a07222f": "Nie można bezpiecznie dopisać do .env.local. Sprawdź plik i uprawnienia.",
   "86c7dd180a391fd5": "Ta wartość wymaga szyfrowania. Zmień ustawienia projektu.",
   "35321138c0947cb1": "Miejsce zapisu się zmieniło. Odśwież i spróbuj ponownie.",
-  "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
-  "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
-  "2c48d0c6ee3cc9ec": "teraz",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Kredyty: ",
     [
-      "count"
-    ],
-    " min"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    " godz."
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    " dni"
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    "w"
-  ],
-  "1f2a1a01291a134d": [
-    "Closed ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Opened ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "635cf59a04929016": [
-    "Updated ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "This device caches each environment's thread list, opened threads and server config under ",
-    [
-      "path"
-    ],
-    " so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low."
-  ],
-  "115808deb6cce3ae": "Beta: Feedback agentów",
-  "0679c5c182b11ff5": [
-    "Beta: Feedback agentów · ",
-    [
-      "label"
+      "credits"
     ]
   ],
-  "4fd2650e76e97386": "Transkrybowanie",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Zadanie w tle",
-  "d468c34ed4d4c170": [
-    "asked ",
+  "85a23fe67672017d": [
     [
-      "time"
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " kredyt"
+        ],
+        "few": [
+          [
+            "balance"
+          ],
+          " kredyty"
+        ],
+        "many": [
+          [
+            "balance"
+          ],
+          " kredytów"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " kredytu"
+        ]
+      }
     ]
   ],
-  "9c37dfce9fdbb448": [
+  "51b7a4502718bb66": "Bez limitu",
+  "11772e979cf263b8": "Nielimitowane kredyty",
+  "0e36da0aa64af528": [
     [
-      "workflow"
+      "balance"
     ],
-    " · started ",
-    [
-      "time"
-    ]
+    " kredytów"
   ],
-  "366e81c3514df129": [
-    "by you, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "answered ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "by ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    "Trwa ",
-    [
-      "count"
-    ],
-    " uruchomień"
-  ],
-  "7c3356f5c9b20257": "<1 min",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " i ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Zamknięte",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
-  "a2660cb34c30e67d": [
-    "Otwarte",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Zaktualizowano",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "temu"
-  ],
-  "5609160185fd6322": [
-    "zapytano",
-    " ",
+  "8ac7383058617d75": "Dostępne",
+  "880771454aa34557": "Kredyty dostępne",
+  "66cfee6901962843": [
+    "Kredyty: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · rozpoczęto",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "od Ciebie,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "odpowiedziano:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "od ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Żądanie ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Zmień nazwę grupy"
+  ]
 }

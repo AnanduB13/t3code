@@ -18544,8 +18544,6 @@
   "fa7ad42d8043440e": "Zur Startseite",
   "398d542a78877bd4": "Kommentar zum Zitat",
   "cf063d4a1ffd5c6e": "Durch diesen Kommentar wird die Nachricht zu lang zum Senden. Kürze ihn, um zu speichern und zu schließen.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Vorschau",
   "72204cfcf2944f48": "Mobile Steuerung für deine laufenden Coding-Umgebungen",
   "4dff75c6cde64b6e": "T3 Code, Threads",
   "fef8fba3d31d6e90": [
@@ -21095,14 +21093,6 @@
     ],
     " nach unten verschieben"
   ],
-  "2e6a07a7d9171845": [
-    "Benachrichtigungen erfordern ",
-    [
-      "product"
-    ],
-    " in diesem App-Build."
-  ],
-  "ef321515d35aa916": "Installiere einen neueren App-Build, um Benachrichtigungen zu aktivieren",
   "a4003c18149ab034": "Agenten-Benachrichtigungen sind auf dieser Plattform nicht verfügbar.",
   "5446e5374cd0f737": "Open-Source-Lizenzen durchsuchen",
   "4a80e125de9c47ab": "Paketsuche leeren",
@@ -21137,6 +21127,7 @@
   ],
   "631cdfb02e12bd33": "Projekt wiederherstellen",
   "ae211d5b43d0bd29": "Blendet das Projekt in der Projektauswahl aus. Threads und Dateien bleiben erhalten.",
+  "76dacc92c86d8197": "Projektvariablen in .env.local speichern",
   "fbc4eeaff3065c7c": "Gefahrenzone",
   "728196a992e71c49": "Dieses Projekt überall entfernen",
   "d58cd2a76b084587": "Löscht die Checkout-Einträge des ausgewählten Rechners und ihre Threads. Andere Rechner und Dateien auf der Festplatte bleiben unberührt.",
@@ -21468,6 +21459,8 @@
     ],
     " entfernen"
   ],
+  "fcf6e882df998f8c": "Nach letzter Verwendung sortieren",
+  "09df35b67c440792": "Threads in Arbeit stehen zuerst, danach die zuletzt verwendeten. Schalte dies aus, um Threads selbst anzuordnen.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
@@ -22091,7 +22084,6 @@
   "37f13f7bf80e0cb6": "Die Reservierung der geteilten Inhalte konnte nicht aktualisiert werden.",
   "65981672e5826f72": "Gespeicherte Entwürfe konnten nicht geladen werden. Versuch es erneut.",
   "cf13d3cec58613fb": "Kein Projekt",
-  "f2114d3e53c54952": "Aufgabe ohne Projekt starten",
   "7299e21472c048ce": "Keine passenden Projekte",
   "d99c1065f27bc4be": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
   "3554fbab5a8480ce": "Genehmigung erforderlich",
@@ -22143,6 +22135,7 @@
     ". Er läuft eigenständig und kann keine Nachrichten empfangen."
   ],
   "3c7d6219554ab7dc": "Zu viele Anhänge.",
+  "c4e35e706956d5f7": "Prompt konnte nicht verschoben werden",
   "7a107d22578ec4fd": [
     "Referenz für ",
     [
@@ -22436,19 +22429,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
   "5d10a3131a8d5949": "Automatisierung",
   "4fb2612d7b539d95": "Warteschlange konnte nicht fortgesetzt werden",
   "88fd7892a67d9bac": "Öffnet diese Nachricht zum Bearbeiten im Eingabefeld",
-  "b5e9dcc6e500bf20": [
-    "Jetzt senden, eingereihte Nachricht ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Warteschlange pausiert",
   "62180f6d3648fd2f": "Keine wartenden Nachrichten in dieser Warteschlange.",
-  "d506b798402041ab": "Jetzt senden",
   "93588122692ad0be": "Thread wird geöffnet…",
   "9950fe1527269349": "Umgebung nicht hinzugefügt",
   "1ff116090cdf42cb": "Füge sie hinzu, um diesen Thread zu öffnen.",
@@ -22962,7 +22947,6 @@
   ],
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
-  "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
   "8354df41546ca2a0": [
     [
       "term",
@@ -25609,14 +25593,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Festplatte überlastet",
-  "6895e8782dc88a4c": [
-    "Festplatte auf ",
-    [
-      "name"
-    ],
-    " ist überlastet"
-  ],
   "8125889e275308b5": "Speichere bis zu 32 Variablen auf einmal.",
   "38a6e9b2161b92d6": "Verwende Großbuchstaben wie in API_KEY, APP_TOKEN, APP_SECRET oder DB_PASSWORD.",
   "48c5b3294c85a512": "Gib jeder Variablen einen anderen Namen.",
@@ -25624,7 +25600,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "Entwurf geändert",
   "fddd6705c3a434df": "Es wurde nichts eingefügt.",
-  "7b620d828d02e77d": "Wähle vor dem Speichern ein Projekt aus.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " sieht wie ein Geheimnis aus. Speichere es in einer privaten Datei, dann zeigt der Chat nur den Namen. Die Befehle des Agenten können es 24 Stunden lang lesen."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " sehen wie Geheimnisse aus. Speichere sie in privaten Dateien, dann zeigt der Chat nur die Namen. Die Befehle des Agenten können sie 24 Stunden lang lesen."
+  ],
+  "6fa5752472eab5b5": "„Im Projekt behalten“ schreibt ihn als Klartext in .env.local.",
+  "9df246ad54551fec": "„Im Projekt behalten“ speichert ihn für alle Agenten in diesem Projekt, bis du ihn entfernst.",
+  "5e72fceb8d7a7421": "Im Projekt behalten",
   "7b887b669f0542d9": [
     "Variablenname · ",
     [
@@ -25636,10 +25626,6 @@
   "cdc5cbdd66052c67": "Prüfe die Verbindung und füge den Text erneut ein.",
   "f43491b8fc071487": "Variable existiert bereits",
   "4ec56ecde730aebc": "Füge den Text erneut ein und wähle einen anderen Namen.",
-  "c1fec90142b3482b": "Dieser Text scheint vertraulich zu sein",
-  "b53c96f376fa82fd": "Speichere Variablen verschlüsselt auf dem Projektserver. Im Chat erscheinen nur Verweise. Ab dem nächsten Durchlauf können Projektagenten die Werte über Befehle lesen.",
-  "469f6b210ac7420e": "Unverändert einfügen",
-  "fa42cba994467805": "Als Variable speichern",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -25823,14 +25809,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -25933,82 +25911,71 @@
     ],
     "%"
   ],
-  "3e3f429c12e9fcb5": "Prompt queue",
-  "c40cc29980826755": "Choose prompts to steer",
-  "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
+  "3e3f429c12e9fcb5": "Prompt-Warteschlange",
+  "c40cc29980826755": "Prompts zum Umlenken auswählen",
+  "3ab8abb790d42716": "Zu sendende Prompts auswählen",
   "ed70883cdd7d864d": [
-    "Select queued prompt ",
+    "Prompt ",
     [
       "position"
     ],
-    ": ",
+    " in der Warteschlange auswählen: ",
     [
       "prompt"
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
-    [
-      "position"
-    ]
-  ],
-  "95daa46d33a86712": [
-    "Send queued prompt ",
+    "Mit Prompt ",
     [
       "position"
     ],
-    " now"
+    " aus der Warteschlange umlenken"
+  ],
+  "95daa46d33a86712": [
+    "Prompt ",
+    [
+      "position"
+    ],
+    " aus der Warteschlange jetzt senden"
   ],
   "e8b66ff2206124b3": "Umlenken",
   "5d24f195dbb22013": [
-    "Remove queued prompt ",
+    "Prompt ",
     [
       "position"
-    ]
+    ],
+    " aus der Warteschlange entfernen"
   ],
+  "1a8929bf858d3451": [
+    "Prompt ",
+    [
+      "position"
+    ],
+    " in der Warteschlange umordnen"
+  ],
+  "56bd3693ecd48cd2": "Ziehen, um zu ändern, wann dieser Prompt gesendet wird",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "Auswahl umlenken (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "Auswahl jetzt senden (",
     [
       "count"
     ],
     ")"
   ],
-  "97eeaed2f32d499f": "Queue paused. Nothing sends until you resume.",
+  "97eeaed2f32d499f": "Warteschlange pausiert. Bis zum Fortsetzen wird nichts gesendet.",
   "3d9761e81798fcd8": "Fortsetzen",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "a89b2ced668c02b9": "Ausgewählte Prompts werden in der Reihenfolge der Warteschlange gesendet. Die übrigen bleiben eingereiht.",
   "174b8d091a9bfa70": "Paused",
   "beaf75e3fddc7b17": "Review pull request",
   "8f288e2c673151f1": "Files, comments, and reviews",
-  "9f82ceafd3f369b5": "Couldn’t steer prompt",
-  "fdb00299c3e5afd2": "Couldn’t remove prompt",
+  "9f82ceafd3f369b5": "Umlenken mit diesem Prompt fehlgeschlagen",
+  "fdb00299c3e5afd2": "Prompt konnte nicht entfernt werden",
   "65335f6c8a0a8d9e": "Couldn’t save paused messages",
   "fd7f346d2f8c7de7": "Keep the app open and move paused messages back to the composer.",
   "6cea185f9c449ed9": "Gestoppt",
@@ -26032,215 +25999,52 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Eingefügte Geheimnisse in .env.local speichern",
   "43a99cf6b3578982": "Klartext im Projektstamm. Für T3-Verschlüsselung ausschalten.",
-  "c29baf286f4aac64": "Klartext im Projektstamm. Im Chat erscheint der Name.",
-  "e344fc528cd0b2a2": "In .env.local speichern",
   "ad5db32c0852f5ed": "Git muss .env.local ignorieren und darf die Datei nicht verfolgen.",
   "473ec1fb7a07222f": "Kein sicheres Anfügen an .env.local möglich. Prüfe Datei und Berechtigungen.",
   "86c7dd180a391fd5": "Dieser Wert muss verschlüsselt werden. Ändere die Projekteinstellungen.",
   "35321138c0947cb1": "Speicherort geändert. Aktualisiere die Seite und versuche es erneut.",
-  "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
-  "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
-  "2c48d0c6ee3cc9ec": "jetzt",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Guthaben: ",
     [
-      "count"
-    ],
-    " Min."
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    " Std."
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    " T."
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    " Wo."
-  ],
-  "1f2a1a01291a134d": [
-    "Vor ",
-    [
-      "time"
-    ],
-    " geschlossen"
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Vor ",
-    [
-      "time"
-    ],
-    " geöffnet"
-  ],
-  "635cf59a04929016": [
-    "Vor ",
-    [
-      "time"
-    ],
-    " aktualisiert"
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "Dieses Gerät speichert die Thread-Liste jeder Umgebung, geöffnete Threads und die Server-Konfiguration unter ",
-    [
-      "path"
-    ],
-    " im Cache, damit Threads angezeigt werden, bevor sie geladen sind. Beim Leeren bleiben deine Umgebungen, Anmeldungen und Einstellungen erhalten; der Cache füllt sich wieder, während du die App nutzt. iOS kann ihn auch leeren, wenn der Speicher knapp wird."
-  ],
-  "115808deb6cce3ae": "Beta: Agenten-Feedback",
-  "0679c5c182b11ff5": [
-    "Beta: Agenten-Feedback · ",
-    [
-      "label"
+      "credits"
     ]
   ],
-  "4fd2650e76e97386": "Wird transkribiert",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Hintergrundaufgabe",
-  "d468c34ed4d4c170": [
-    "gefragt ",
+  "85a23fe67672017d": [
     [
-      "time"
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " Guthaben"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " Guthaben"
+        ]
+      }
     ]
   ],
-  "9c37dfce9fdbb448": [
+  "51b7a4502718bb66": "Unbegrenzt",
+  "11772e979cf263b8": "Unbegrenztes Guthaben",
+  "0e36da0aa64af528": [
     [
-      "workflow"
+      "balance"
     ],
-    " · gestartet ",
-    [
-      "time"
-    ]
+    " Guthaben"
   ],
-  "366e81c3514df129": [
-    "von dir, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "beantwortet ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "von ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    [
-      "count"
-    ],
-    " Ausführungen laufen"
-  ],
-  "7c3356f5c9b20257": "<1 Min.",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " und ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Vor",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "geschlossen"
-  ],
-  "a2660cb34c30e67d": [
-    "Vor",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "eröffnet"
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Aktualisiert vor",
-    " ",
+  "8ac7383058617d75": "Verfügbar",
+  "880771454aa34557": "Guthaben verfügbar",
+  "66cfee6901962843": [
+    "Guthaben: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "5609160185fd6322": [
-    "gefragt",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · gestartet",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "von dir,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "beantwortet",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Angefragt ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Gruppe umbenennen"
+  ]
 }

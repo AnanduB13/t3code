@@ -9395,10 +9395,6 @@
     ],
     "\" を繰り返すことはできません。"
   ],
-  "353b3edce762f5cc": "オフ",
-  "6218c3fb8624cbcd": "通知のみ",
-  "763ad513af5fa9d2": "サウンドのみ",
-  "9dd3469b2a5a9163": "通知とサウンド",
   "19b2e495ea84d16a": "メッセージを読み込んでいます...",
   "4998b32b94fbd13b": "メッセージを同期しています...",
   "b93a0fc300745519": "メッセージを同期できませんでした",
@@ -16003,65 +15999,6 @@
   ],
   "ae51240f58f43cb1": "独立して実行",
   "6e213186f9f6f071": "親を開く",
-  "660cc8dae49b790d": "キュー内のメッセージを送信できませんでした",
-  "c2d2854c41d42826": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "キュー内のメッセージ ",
-          [
-            "count"
-          ],
-          " 件"
-        ]
-      }
-    ]
-  ],
-  "6b837ae5c11a4055": [
-    "キュー内のメッセージ ",
-    [
-      "position"
-    ],
-    "/",
-    [
-      "total"
-    ],
-    "、未送信"
-  ],
-  "6c0182b471cc57c5": [
-    "このメッセージでターンを開始 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "26b4f468ec940d81": [
-    "圧縮をスキップしてこのメッセージを送信 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "bba3fea528c14d4f": [
-    "このコマンドをキューの先頭に移動 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "a2ec16acb81847b5": [
-    "現在のターンに送信 (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "4c6daf4dc3fc84a8": "このメッセージでターンを開始",
-  "181c55b9cc91f9b9": "圧縮をスキップしてこのメッセージを送信",
-  "145ee126152c5479": "このコマンドをキューの先頭に移動",
-  "e22cc8c6ea3fcab1": "現在のターンに送信",
   "916d94493a523a44": "キュー内のメッセージの編集をキャンセル",
   "a9c0add2f73225a3": [
     "入力欄で編集 (",
@@ -16074,25 +16011,7 @@
   "d636ea8968d17cf4": "キュー内のメッセージを編集",
   "2dc9aa6d357cd5bd": "キュー内のメッセージを削除",
   "c40dd083ef2241c1": "表示を減らす",
-  "a65ef296dab81f1b": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "キュー内の ",
-          [
-            "count"
-          ],
-          " 件をすべて表示"
-        ]
-      }
-    ]
-  ],
   "5d10a3131a8d5949": "自動化",
-  "5582011065039481": "エージェント",
-  "d506b798402041ab": "今すぐ送信",
-  "0a390286be34ef82": "保存中",
   "aa48b4d278b7fae5": "入力欄で編集中",
   "49414ffb9aed57ab": "キューから削除",
   "de5c52c3f47ff209": "T3 Code から送信",
@@ -16108,6 +16027,8 @@
     ],
     "を表示"
   ],
+  "6fa5752472eab5b5": "「プロジェクトに保存」を選ぶと、.env.localに平文で書き込みます。",
+  "9df246ad54551fec": "「プロジェクトに保存」を選ぶと、削除するまでこのプロジェクトのすべてのエージェントが使えます。",
   "fe7cbb7c366db384": "キーの全文が下書きに表示され、送信するとチャット履歴にも残ります。",
   "993dcd04611f9571": "安全に保存",
   "c4e024a0269050de": [
@@ -17357,14 +17278,6 @@
     "。セットアップの進行状況を表示します。"
   ],
   "ff6edf13509031be": "ワークツリーをセットアップしています…",
-  "eb06160a98c4dd18": [
-    "作業中 ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "作業中...",
   "6f4b0e797341e214": "バックグラウンドのセットアップ",
   "e81927b01b8b505c": [
     "圧縮中 ",
@@ -26849,6 +26762,7 @@
   "69ec1271f1d3fabd": "録音を再生",
   "ff2669e4562b9ec4": "録音の再生位置",
   "0be6b2546df12f66": "停止",
+  "3b1e0e793bc1a00a": "Background controls",
   "7dbd7e8943e8931f": "マイクを起動しています…",
   "efa31f38b611e912": "この録音を再生できませんでした。もう一度録音してください。",
   "5e863511e8af63b1": "iPhone と iPad",
@@ -26874,10 +26788,6 @@
       "c": "詳細"
     }
   ],
-  "b98758fde5f1896b": "スレッドが完了、失敗したとき、または入力や承認が必要なときにシステム通知を表示します。T3 Code を開いている間、このデバイスに適用されます。",
-  "8f3543ce0f2efc8f": "通知には、HTTPS で接続した対応ブラウザーかデスクトップアプリが必要です。「サウンドのみ」は引き続き使用できます。",
-  "ef17f1556922239b": "このブラウザーでは通知を利用できません。「サウンドのみ」は引き続き使用できます。",
-  "9ee6f063bf6f5ed6": "ブラウザーまたはシステムの設定で通知を許可してから、このオプションをもう一度選択してください。「サウンドのみ」は引き続き使用できます。",
   "492e983fffbd2d95": "スレッドの通知",
   "6fecb28c9edcca49": [
     "ライセンスマニフェストのリクエストがステータス ",
@@ -27066,6 +26976,7 @@
   "6d08f0285e2bbf34": "フォルダーを追加",
   "b7820a37d8ff1918": "このフォルダー内のリポジトリは、そこに置かれた時点でプロジェクトの一部になります。別の場所にあるリポジトリを取り込むには、フォルダーを追加してください。",
   "111a44209dc6e701": "削除",
+  "b07c528f7c45412b": "プロジェクトに保存",
   "daafb41c2b3c066f": "ワークスペースファイルに記載",
   "2c5c798252f91fdc": "追加",
   "7e4d1ce9725c2327": "このプロジェクトのマシン上の任意の場所にあるリポジトリまたはフォルダーを追跡します。",
@@ -29044,7 +28955,6 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "最新",
   "80a5a5cada75eaa6": "承認、質問、失敗のみ。完了したターンは通知しません。",
-  "cbf6a6bbc17e75e1": "アプリがフォーカスされているときに、別のスレッドの完了・失敗や、入力・承認の要求をトースト通知で表示します。",
   "83ca942c7163904f": "環境をまたいで同じリポジトリをまとめて表示します。",
   "609da998ca13521e": "サイドバーのプロジェクト選択メニューとコマンドパレットでの表示順です。",
   "b4c541137a76b351": "作業中と監視中のスレッドを「作業中」セクションにまとめます。対応が必要になると受信トレイの先頭に戻ります。「試験的機能」のシンプルなサイドバーには「作業中」セクションはありません。",
@@ -31940,7 +31850,6 @@
   "3792d438dd71b999": "プルリクエスト マージ クローズ 自動 サイドバー pull request",
   "6481013eafb34fdb": "プルリクエスト 非アクティブ 自動対応済み マージ クローズ サイドバー auto-settle",
   "f1c5283ef348ebb4": "スレッド タイムアウト アクティビティ サイドバー timeout",
-  "06fc34ffaa476b64": "通知 サウンド アラート 完了 入力 承認 デスクトップ notification sound",
   "0aa70bdc67e51816": "通知 サウンド 静か 完了 承認 入力 失敗 notification sound",
   "e53926e46882fb86": "通知 トースト ポップアップ 完了 入力 承認 失敗 notification toast",
   "5ac8ffe5a0115823": "言語 ロケール 翻訳 english 英語 deutsch ドイツ語 español スペイン語 français フランス語 português ポルトガル語 brasil chinese 中文 中国語 japanese 日本語 korean 한국어 韓国語 russian русский スウェーデン語 swedish svenska ロシア語 sprache idioma langue 语言 言語 언어 язык language",
@@ -32170,7 +32079,6 @@
   "5d79960ab601b701": "ショートカットを選択",
   "2fbd421139ce3c29": "戻る",
   "c4828c33d09ed09c": "進む",
-  "18600b36873c0a35": "T3 Code ホーム",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -36101,20 +36009,7 @@
   "819d981d741a9e13": "Loading connected computers…",
   "7b620d828d02e77d": "変数を保存する前にプロジェクトを選択してください。",
   "bace5ebd03b81208": "保存できませんでした。接続を確認して再試行してください。",
-  "3a27dd8a2b2610c3": [
-    [
-      "name"
-    ],
-    " は既に存在します。別の名前を選ぶか、プロジェクト設定で削除してください。"
-  ],
   "768bc276c99b858a": "下書きが変更されました。何も貼り付けませんでした。",
-  "5df3ff22d75d2d30": "シークレットの値",
-  "f40be8512b8874e1": "シークレットの値を編集",
-  "bb37664b016adcc5": "シークレットの値を表示",
-  "ac1f9bc05815aaf0": "シークレットの値を隠す",
-  "f1e44a544ac9542d": "貼り付けたシークレットを先に確認してください。",
-  "68cf08f1d065b3d8": "プロジェクトに保存",
-  "ebadbd0176439738": "チャットには名前だけが入ります。プロジェクトのコマンドは値を読み取れます。",
   "9a4fec151752b1c5": [
     "Resize chat columns ",
     [
@@ -36395,15 +36290,8 @@
   "88c5d20552c9f113": "Reasoning",
   "94490c7706243363": "Scheduled",
   "3a38d8a4f875951a": "Agents",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% left"
-  ],
   "5ab4b295b9be5147": "Waiting for the agent to start",
-  "3e3f429c12e9fcb5": "Prompt queue",
+  "3e3f429c12e9fcb5": "プロンプトのキュー",
   "a09c030379aedb34": [
     "Show all ",
     [
@@ -36412,10 +36300,11 @@
     " queued prompts"
   ],
   "1a8929bf858d3451": [
-    "Reorder queued prompt ",
+    "キュー内のプロンプト",
     [
       "position"
-    ]
+    ],
+    "を並べ替え"
   ],
   "70cbc2e104561afd": [
     "Drag to reorder prompt ",
@@ -36450,10 +36339,11 @@
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
+    "キュー内のプロンプト",
     [
       "position"
-    ]
+    ],
+    "で軌道修正"
   ],
   "adfe1677f1244fe4": [
     "Send now: queued prompt ",
@@ -36481,14 +36371,14 @@
   "1d99f745e2b5d30c": "Send this queued prompt now",
   "fe9e3da9661156e1": "A guest's prompt can be removed, not edited",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "選択した内容で軌道修正 (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "選択した内容を今すぐ送信 (",
     [
       "count"
     ],
@@ -36511,8 +36401,8 @@
     " queued prompts"
   ],
   "2418e32afde270c2": "Collapse",
-  "9ed43da9a7e6394f": "Choose prompts to send",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "9ed43da9a7e6394f": "送信するプロンプトを選択",
+  "a89b2ced668c02b9": "選択したプロンプトはキューの順に送信されます。選択していないものはキューに残ります。",
   "cab403db8fea37e3": [
     "Created $",
     [
@@ -36525,19 +36415,6 @@
   "5c71760552564704": "No description provided.",
   "1de42a2b0190226c": "What the skill does and when the agent should use it",
   "8b02c4529606237f": "Describe the workflow the agent should follow…",
-  "3298954588097cdd": [
-    "空き ",
-    [
-      "free"
-    ],
-    " · 使用中"
-  ],
-  "76e2fbdd0af19a6b": [
-    [
-      "free"
-    ],
-    " free"
-  ],
   "b59af2fad2bb4bc6": "System notifications are not allowed yet.",
   "cf64f5a599774d11": "System notifications are blocked in your browser or OS settings.",
   "0daf8b1299408e00": "System notifications need HTTPS or the desktop app.",
@@ -36545,6 +36422,7 @@
   "3ce786bb8ca37ac2": "View and create skills for this project",
   "938941f675a6b22b": "Could not resume queued prompts.",
   "90a9cbc957f37803": "Desktop host",
+  "8532f3dd5da6c72c": "Background actions completed",
   "5d37e91f313fd557": "Latest application screenshot",
   "f72aa9aaf81baf6d": [
     [
@@ -36562,6 +36440,7 @@
     " completed"
   ],
   "a4127091f88c5600": "The native Computer Use bridge is unavailable.",
+  "19b78c40fc3c6235": "This action is disabled on this desktop. Check foreground control in Settings.",
   "70252a210697691b": "Show Computer Use monitor",
   "5087b8cd8c46186e": "Computer Use monitor",
   "826a642cac523c12": "Capturing application window",
@@ -36588,6 +36467,7 @@
   ],
   "6f2b2dab8228febb": "application",
   "7d7a51e34609d229": "No window captured yet",
+  "7379247ebe10e6d2": "Virtual pointer",
   "70a44a5a65228194": "Isolated session",
   "071dedb34d8e58aa": "Shared session",
   "2378bf723462c3d4": [
@@ -36713,90 +36593,6 @@
   ],
   "87ff2a59e13f8485": "Notifications",
   "622a159ad0eabdcb": "Running",
-  "d4111b58decfa721": "Reset time unavailable",
-  "7a3ccec0aeca8c59": [
-    "Resets ",
-    [
-      "date"
-    ]
-  ],
-  "eb63e4215c823f1e": "Refresh provider usage",
-  "bfd5f8b41cb52205": "Lifetime tokens",
-  "db2f37a6061ca593": "Peak chat",
-  "950f5bfec5245b20": "Chats with token data",
-  "863c43a76d97d026": "Live",
-  "8725554ac39767ea": "利用不可",
-  "e4e6c3946d6284cb": "No usage windows were reported for this account.",
-  "c3b650c4c74b6ef8": "Local profile",
-  "2ebe7dcfd980cf5f": "Usage across your connected environments",
-  "61d15995a6b6de23": "T3 Code user",
-  "53bff2a9a6503f8c": "Conversation activity during the last year",
-  "1ccb0d50d77542c9": [
-    [
-      "date"
-    ],
-    ": ",
-    [
-      "tokenCount",
-      "plural",
-      {
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokens"
-        ]
-      }
-    ],
-    " processed, ",
-    [
-      "chatCount",
-      "plural",
-      {
-        "one": [
-          [
-            "chats"
-          ],
-          " chat"
-        ],
-        "other": [
-          [
-            "chats"
-          ],
-          " chats"
-        ]
-      }
-    ],
-    " started"
-  ],
-  "8b48d15bc683d09d": "Total chats",
-  "9064e4d7d19a2d66": "Active days",
-  "47c3211de472dcf2": "Current streak",
-  "8250ed023fe0054b": [
-    [
-      "count"
-    ],
-    "日"
-  ],
-  "48030b6fcc6c490d": "Longest streak",
-  "03cf765976c071a7": "Plan usage remaining",
-  "85c02ebe953017ad": "Current provider quota windows; refreshed every five minutes",
-  "0d1fd01ccc203345": "No provider usage is available for this environment yet. Connect Codex or Claude Code in Provider settings, then refresh.",
-  "a67d074f540aec99": "Tokens processed",
-  "e1133982a7e9984e": "Chats started",
-  "051acc34eaf9d1df": "アクティビティ",
-  "dc8c60af659ff71b": "Daily chats and processed tokens during the last 52 weeks",
-  "e54e04fcd43da58e": "Activity insights",
-  "402f5fd9afd66334": "Busiest day",
-  "c36141fb2726bd69": "Average per active day",
-  "814e0bb6af9c1bd3": "Provider usage",
-  "a77b7f77530300fe": "Provider usage will appear after your first chat.",
   "44f1e80cbe56af72": [
     [
       "project"
@@ -36810,7 +36606,6 @@
   "4a3cdaf77820a8c6": "プロジェクト変数を更新できませんでした",
   "5d5c79e835fa33c7": "プロジェクト変数",
   "011f8bde4ce42711": "暗号化された変数",
-  "71793bc6475f5cf7": "チャットに機密情報を貼り付けて追加します。プロジェクトのエージェントはコマンドで変数を読み取れます。",
   "86a99c2fdac34df7": "管理",
   "85062c6d12d74245": "保存された変数はありません。",
   "08336f8433289149": "Cron expression",
@@ -36891,8 +36686,11 @@
   "b61487bcbe539d59": "This file cannot be opened as text",
   "a379969df0dcd794": "Notch task activity",
   "3b08589fdd6769c5": "Computer Use on this device",
+  "115921b3c4066497": "Allow selected environments to use controls in open windows. Using the same window can interfere with the agent.",
   "db7d20cb2a11df98": "Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.",
   "8a955442fe794ba8": "Allow Computer Use on this device",
+  "fddc8ece78bb93b4": "Allow foreground control",
+  "f9d30c8c7ff95cc6": "Let agents bring windows forward and use your mouse and keyboard. Leave off to restrict shared Macs to background controls.",
   "758fc5cc69594feb": "Allow agents connected through this environment to use this computer.",
   "f47a7f4d756c7e5d": [
     "Allow Computer Use from ",
@@ -36990,7 +36788,6 @@
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
-  "063404cd5a667474": "Profile",
   "8c979e02dbd5dbeb": "Daily project health",
   "84c1f947546cfd13": "Morning standup",
   "98dd4344d52775b2": "Weekly dependency review",
@@ -37032,13 +36829,6 @@
   "58ec5da37a9f89e7": "Agents and conversations",
   "6877c9b8e4d1a0e4": "Finder & IDE",
   "e2cdceeecb19a9af": "Browse and edit project files",
-  "c6648501e3fbc66c": "ディスクが過負荷です",
-  "6895e8782dc88a4c": [
-    [
-      "name"
-    ],
-    " のディスクが過負荷です"
-  ],
   "062cfc7d798a5bda": "Monitoring",
   "d4c203166650a593": "背景",
   "a592890c25ed9f18": "停止",
@@ -37193,172 +36983,51 @@
       }
     ]
   ],
-  "77e21b9b57db6e3b": [
-    "時間の ",
-    [
-      "busy"
-    ],
-    "% は読み書き中"
-  ],
-  "b1f5101e4ce5006d": "Where T3 Code keeps its data and worktrees",
-  "8f847615f82e115a": "ディスク速度",
-  "0e6976d841540d0a": "非常に遅い",
-  "6cc49794816aed27": "遅い",
-  "6b5e64af269accac": "処理がディスクの読み書きを待っているため、エージェントの動作が遅くなっています。",
-  "7ed687266bb96cfc": "GPU",
-  "33f91b9a9acb66a1": [
-    "ビデオメモリ ",
-    [
-      "memory"
-    ]
-  ],
-  "e344fc528cd0b2a2": ".env.local に保存",
   "a1ba74afe812942b": "同名の変数があります。別の名前を選んでください。",
-  "c29baf286f4aac64": "プロジェクト直下に平文で保存します。チャットには名前だけが入ります。",
   "ad5db32c0852f5ed": ".env.local を Git の追跡対象から外し、無視する設定にしてください。",
   "473ec1fb7a07222f": ".env.local に安全に追記できません。ファイルと権限を確認してください。",
   "86c7dd180a391fd5": "この値は暗号化が必要です。プロジェクト設定で変更してください。",
   "35321138c0947cb1": "保存先が変更されました。再読み込みしてやり直してください。",
   "e0755db3e94e4db3": "T3（暗号化）",
   "00a9d2b310911a9e": ".env.local（平文）",
-  "745953f3e0d3af7e": "貼り付けたシークレットの保存先",
+  "33c64a9c7d905190": "プロジェクト変数の保存先",
   "b6336b38e5880a68": "プロジェクト直下。Git でファイルを無視する必要があります。",
   "1955f7cb1586a06c": "T3 を推奨します。既存のシークレットは移動しません。",
   "b41c8c8f7d2a1369": "プロジェクトのエージェントはコマンドで値を読み取れます。",
-  "b587ba15d20394a8": [
+  "85a23fe67672017d": [
     [
-      "count"
-    ],
-    " 件の実行が進行中"
-  ],
-  "7c3356f5c9b20257": "1分未満",
-  "be0b1613de92e6ea": [
-    [
-      "count"
-    ],
-    "分"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    "時間"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    "日"
-  ],
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    "、",
-    [
-      "last"
-    ]
-  ],
-  "bbcaa620cee86923": [
-    [
-      "attempt",
-      "plural",
-      {
-        "other": [
-          "プロバイダーが復旧しました (再試行 ",
-          [
-            "progress"
-          ],
-          " 回)"
-        ]
-      }
-    ]
-  ],
-  "4eabca0c205a03e4": [
-    [
-      "attempt",
+      "count",
       "plural",
       {
         "other": [
           [
-            "progress"
+            "balance"
           ],
-          " 回の再試行後に使用量の上限に達しました"
+          " クレジット"
         ]
       }
     ]
   ],
-  "16c4ec04bb4ced1f": [
+  "51b7a4502718bb66": "無制限",
+  "11772e979cf263b8": "無制限クレジット",
+  "0e36da0aa64af528": [
     [
-      "attempt",
-      "plural",
-      {
-        "other": [
-          [
-            "progress"
-          ],
-          " 回の再試行後にプロバイダーエラーが発生しました"
-        ]
-      }
-    ]
+      "balance"
+    ],
+    " クレジット"
   ],
-  "16dc67f5429d8bae": "バックグラウンドの作業",
-  "4b560e8031503fc3": "ファイルまたはフォルダーを添付",
-  "b0f0eb1ac68d5dc8": "Clipboard API を利用できません。",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "a52d525c3ae98ed5": [
+    "クレジット:",
     " ",
     {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " トークン"
-  ],
-  "1ef62b9636671aea": [
-    "コンテキストを圧縮しました ",
-    {
+      "t": "span",
       "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 2
-    },
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " トークン"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
-  "4674823505f89562": "エージェントは T3 Code を経由して HTTP MCP サーバーに接続します。T3 Code がサインインを行い、その情報をエージェントの設定に含めません。他の場所でサインインしたサーバーは、ここで改めてサインインします。開いているスレッドは、エージェントの再起動時に切り替わります。",
-  "88466f5a03be2419": "環境全体の設定です。変更するには環境を選択してください。",
-  "c5f83d20a9dc96d6": "MCP サーバーは環境全体に適用されます。変更するには「すべてのプロジェクト」を選択してください。",
-  "df44fd2648fe2216": "このマシンで動作し、エージェントが自分で起動します。",
-  "27e7ad8e58037a82": "MCP ゲートウェイがオフのため、ここではサインインできません。",
-  "19eb5d33bba23381": "MCP ゲートウェイがオフのため、エージェントはこれらのサインインを使いません。",
-  "412211be51fc42c1": "MCP ゲートウェイがオフです。ここでサインインを使うには試験的機能でオンにしてください。",
-  "1513719fec2eab1c": "サインイン済み",
-  "09699211838572a5": "サインインが必要",
-  "4cfc9c05b5b568d7": "その他のサーバー",
-  "2e31de228d8d4aa6": "環境全体の設定です。変更するには環境を選択してください。",
-  "79c1175191d93fb9": "ほとんどの時間、処理が空き CPU を待っているため、エージェントとビルドの動作が遅くなっています。",
-  "a6932d527b6e3772": "ほとんどの時間、処理がディスクの読み書きを待っているため、エージェントの動作が遅くなっています。",
-  "f8bfe6b9e3a7d662": [
-    [
-      "target"
-    ],
-    " がこのモデルをマッピングしています。先に「適用先」から外すか、そのマッピングをクリアしてください。"
-  ],
-  "84abaaf04253aea5": "処理が空き CPU またはディスクを待っているため、エージェントの動作が遅くなっています。"
+  "880771454aa34557": "クレジット利用可能",
+  "ec862d197fafa23c": "クレジット"
 }

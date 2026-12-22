@@ -18667,8 +18667,6 @@
   "fa7ad42d8043440e": "Voltar ao início",
   "398d542a78877bd4": "Comentar citação",
   "cf063d4a1ffd5c6e": "Este comentário deixa a mensagem longa demais para enviar. Encurte-o para salvar e fechar.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Controle móvel dos seus ambientes de programação ativos",
   "4dff75c6cde64b6e": "T3 Code, Threads",
   "fef8fba3d31d6e90": [
@@ -21220,14 +21218,6 @@
     ],
     " para baixo"
   ],
-  "2e6a07a7d9171845": [
-    "As notificações exigem ",
-    [
-      "product"
-    ],
-    " nesta build do app."
-  ],
-  "ef321515d35aa916": "Instale uma build mais nova do app para ativar as notificações",
   "a4003c18149ab034": "As notificações de agentes não estão disponíveis nesta plataforma.",
   "5446e5374cd0f737": "Pesquisar licenças de código aberto",
   "4a80e125de9c47ab": "Limpar pesquisa de pacotes",
@@ -21262,6 +21252,7 @@
   ],
   "631cdfb02e12bd33": "Desarquivar projeto",
   "ae211d5b43d0bd29": "Oculta o projeto nos seletores de projeto. As threads e os arquivos são mantidos.",
+  "76dacc92c86d8197": "Salvar variáveis do projeto em .env.local",
   "fbc4eeaff3065c7c": "Zona de perigo",
   "728196a992e71c49": "Remover este projeto de todos os lugares",
   "d58cd2a76b084587": "Exclui as entradas de checkout da máquina selecionada e as threads delas. Outras máquinas e os arquivos no disco não são afetados.",
@@ -21590,6 +21581,8 @@
       "item"
     ]
   ],
+  "fcf6e882df998f8c": "Ordenar por último uso",
+  "09df35b67c440792": "As threads em andamento aparecem primeiro, seguidas das usadas mais recentemente. Desative para organizar as threads por conta própria.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
@@ -22186,7 +22179,6 @@
   "37f13f7bf80e0cb6": "Não foi possível atualizar a reserva do conteúdo compartilhado.",
   "65981672e5826f72": "Não foi possível carregar os rascunhos salvos. Tente novamente.",
   "cf13d3cec58613fb": "Nenhum projeto",
-  "f2114d3e53c54952": "Iniciar uma tarefa sem projeto",
   "7299e21472c048ce": "Nenhum projeto correspondente",
   "d99c1065f27bc4be": "Tente outro nome de projeto ou caminho de workspace.",
   "3554fbab5a8480ce": "Aprovação necessária",
@@ -22239,6 +22231,7 @@
     ". Ele roda por conta própria e não aceita mensagens."
   ],
   "3c7d6219554ab7dc": "Anexos demais.",
+  "c4e35e706956d5f7": "Não foi possível mover o prompt",
   "7a107d22578ec4fd": [
     "Referência de ",
     [
@@ -22523,19 +22516,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "Não foi possível enviar a mensagem na fila",
   "5d10a3131a8d5949": "Automação",
   "4fb2612d7b539d95": "Não foi possível retomar a fila",
   "88fd7892a67d9bac": "Abre esta mensagem no editor de mensagens para edição",
-  "b5e9dcc6e500bf20": [
-    "Enviar agora, mensagem da fila ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Fila pausada",
   "62180f6d3648fd2f": "Nenhuma mensagem aguardando nesta fila.",
-  "d506b798402041ab": "Enviar agora",
   "93588122692ad0be": "Abrindo thread…",
   "9950fe1527269349": "Ambiente não adicionado",
   "1ff116090cdf42cb": "Adicione-o para abrir esta thread.",
@@ -23047,7 +23032,6 @@
   ],
   "c28d4acb59f3bc45": "mensagens na fila para envio",
   "c222cb94d9e147e5": "regenerando título",
-  "2dc9aa6d357cd5bd": "Remover mensagem da fila",
   "8354df41546ca2a0": [
     [
       "term",
@@ -25712,14 +25696,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Disco sobrecarregado",
-  "6895e8782dc88a4c": [
-    "O disco de ",
-    [
-      "name"
-    ],
-    " está sobrecarregado"
-  ],
   "8125889e275308b5": "Salve até 32 variáveis por vez.",
   "38a6e9b2161b92d6": "Use nomes em maiúsculas como API_KEY, APP_TOKEN, APP_SECRET ou DB_PASSWORD.",
   "48c5b3294c85a512": "Use um nome diferente para cada variável.",
@@ -25727,7 +25703,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "O rascunho mudou",
   "fddd6705c3a434df": "Nada foi colado.",
-  "7b620d828d02e77d": "Escolha um projeto antes de salvar uma variável.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " parece ser um segredo. Salve em um arquivo privado e o chat mostrará só o nome. Os comandos do agente podem ler por 24 horas."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " parecem ser segredos. Salve em arquivos privados e o chat mostrará só os nomes. Os comandos do agente podem ler por 24 horas."
+  ],
+  "6fa5752472eab5b5": "“Manter no projeto” grava em .env.local como texto simples.",
+  "9df246ad54551fec": "“Manter no projeto” salva para todos os agentes deste projeto até você remover.",
+  "5e72fceb8d7a7421": "Manter no projeto",
   "7b887b669f0542d9": [
     "Nome da variável · ",
     [
@@ -25739,10 +25729,6 @@
   "cdc5cbdd66052c67": "Verifique a conexão e cole novamente.",
   "f43491b8fc071487": "A variável já existe",
   "4ec56ecde730aebc": "Cole novamente e escolha outro nome.",
-  "c1fec90142b3482b": "O texto parece confidencial",
-  "b53c96f376fa82fd": "Salve as variáveis criptografadas no servidor do projeto. Apenas as referências vão para o chat. A partir da próxima execução, os agentes do projeto poderão ler os valores por meio de comandos.",
-  "469f6b210ac7420e": "Colar como está",
-  "fa42cba994467805": "Salvar como variável",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -25927,14 +25913,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -26037,82 +26015,71 @@
     ],
     "%"
   ],
-  "3e3f429c12e9fcb5": "Prompt queue",
-  "c40cc29980826755": "Choose prompts to steer",
-  "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
+  "3e3f429c12e9fcb5": "Fila de prompts",
+  "c40cc29980826755": "Escolha os prompts para direcionar",
+  "3ab8abb790d42716": "Escolha os prompts para enviar",
   "ed70883cdd7d864d": [
-    "Select queued prompt ",
+    "Selecionar o prompt ",
     [
       "position"
     ],
-    ": ",
+    " da fila: ",
     [
       "prompt"
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
-    [
-      "position"
-    ]
-  ],
-  "95daa46d33a86712": [
-    "Send queued prompt ",
+    "Direcionar com o prompt ",
     [
       "position"
     ],
-    " now"
+    " da fila"
+  ],
+  "95daa46d33a86712": [
+    "Enviar agora o prompt ",
+    [
+      "position"
+    ],
+    " da fila"
   ],
   "e8b66ff2206124b3": "Direcionar",
   "5d24f195dbb22013": [
-    "Remove queued prompt ",
+    "Remover o prompt ",
     [
       "position"
-    ]
+    ],
+    " da fila"
   ],
+  "1a8929bf858d3451": [
+    "Reordenar o prompt ",
+    [
+      "position"
+    ],
+    " da fila"
+  ],
+  "56bd3693ecd48cd2": "Arraste para mudar quando este prompt é enviado",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "Direcionar com os selecionados (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "Enviar selecionados agora (",
     [
       "count"
     ],
     ")"
   ],
-  "97eeaed2f32d499f": "Queue paused. Nothing sends until you resume.",
+  "97eeaed2f32d499f": "Fila pausada. Nada é enviado até você retomar.",
   "3d9761e81798fcd8": "Retomar",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "a89b2ced668c02b9": "Os prompts selecionados são enviados na ordem da fila. Os demais continuam na fila.",
   "174b8d091a9bfa70": "Paused",
   "beaf75e3fddc7b17": "Review pull request",
   "8f288e2c673151f1": "Files, comments, and reviews",
-  "9f82ceafd3f369b5": "Couldn’t steer prompt",
-  "fdb00299c3e5afd2": "Couldn’t remove prompt",
+  "9f82ceafd3f369b5": "Não foi possível direcionar com o prompt",
+  "fdb00299c3e5afd2": "Não foi possível remover o prompt",
   "65335f6c8a0a8d9e": "Couldn’t save paused messages",
   "fd7f346d2f8c7de7": "Keep the app open and move paused messages back to the composer.",
   "6cea185f9c449ed9": "Parado",
@@ -26136,208 +26103,52 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Salvar segredos colados em .env.local",
   "43a99cf6b3578982": "Texto sem criptografia na raiz do projeto. Desative para usar a criptografia do T3.",
-  "c29baf286f4aac64": "Texto sem criptografia na raiz do projeto. O chat recebe o nome.",
-  "e344fc528cd0b2a2": "Salvar em .env.local",
   "ad5db32c0852f5ed": "O Git deve ignorar .env.local e não rastrear o arquivo.",
   "473ec1fb7a07222f": "Não foi possível adicionar a .env.local com segurança. Verifique o arquivo e as permissões.",
   "86c7dd180a391fd5": "Este valor exige criptografia. Altere as configurações do projeto.",
   "35321138c0947cb1": "O destino mudou. Atualize e tente novamente.",
-  "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
-  "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
-  "2c48d0c6ee3cc9ec": "agora",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Créditos: ",
     [
-      "count"
+      "credits"
+    ]
+  ],
+  "85a23fe67672017d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " crédito"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " créditos"
+        ]
+      }
+    ]
+  ],
+  "51b7a4502718bb66": "Ilimitado",
+  "11772e979cf263b8": "Créditos ilimitados",
+  "0e36da0aa64af528": [
+    [
+      "balance"
     ],
-    "min"
+    " créditos"
   ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    "h"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    "d"
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    "sem"
-  ],
-  "1f2a1a01291a134d": [
-    "Fechada há ",
-    [
-      "time"
-    ]
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Aberta há ",
-    [
-      "time"
-    ]
-  ],
-  "635cf59a04929016": [
-    "Atualizado há ",
-    [
-      "time"
-    ]
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "Este dispositivo guarda em cache a lista de threads, as threads abertas e a configuração do servidor de cada ambiente em ",
-    [
-      "path"
-    ],
-    ", para que as threads apareçam antes de carregar. Limpar o cache mantém seus ambientes, logins e configurações; o cache volta a ser preenchido conforme você usa o app. O iOS também pode limpá-lo quando o armazenamento estiver baixo."
-  ],
-  "115808deb6cce3ae": "Beta: Feedback dos agentes",
-  "0679c5c182b11ff5": [
-    "Beta: Feedback dos agentes · ",
-    [
-      "label"
-    ]
-  ],
-  "4fd2650e76e97386": "Transcrevendo",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
-  "d468c34ed4d4c170": [
-    "perguntou ",
-    [
-      "time"
-    ]
-  ],
-  "9c37dfce9fdbb448": [
-    [
-      "workflow"
-    ],
-    " · iniciado ",
-    [
-      "time"
-    ]
-  ],
-  "366e81c3514df129": [
-    "por você, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "respondido ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "por ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    [
-      "count"
-    ],
-    " execuções em andamento"
-  ],
-  "7c3356f5c9b20257": "<1min",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " e ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Fechada há",
-    " ",
+  "8ac7383058617d75": "Disponível",
+  "880771454aa34557": "Créditos disponíveis",
+  "66cfee6901962843": [
+    "Créditos: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "a2660cb34c30e67d": [
-    "Aberta há",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Atualizado há",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5609160185fd6322": [
-    "perguntou",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · iniciada",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "por você,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "respondida",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "por ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Solicitado ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Renomear grupo"
+  ]
 }

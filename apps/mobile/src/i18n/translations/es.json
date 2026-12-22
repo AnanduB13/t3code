@@ -18679,8 +18679,6 @@
   "fa7ad42d8043440e": "Volver al inicio",
   "398d542a78877bd4": "Comentar la cita",
   "cf063d4a1ffd5c6e": "Este comentario hace que el mensaje sea demasiado largo para enviarlo. Acórtalo para guardar y cerrar.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Vista previa",
   "72204cfcf2944f48": "Superficie de control móvil para tus entornos de código en vivo",
   "4dff75c6cde64b6e": "T3 Code, Hilos",
   "fef8fba3d31d6e90": [
@@ -21233,14 +21231,6 @@
       "tab"
     ]
   ],
-  "2e6a07a7d9171845": [
-    "Las notificaciones requieren ",
-    [
-      "product"
-    ],
-    " en esta compilación de la app."
-  ],
-  "ef321515d35aa916": "Instala una compilación más reciente de la app para activar las notificaciones",
   "a4003c18149ab034": "Las notificaciones de agentes no están disponibles en esta plataforma.",
   "5446e5374cd0f737": "Buscar licencias de código abierto",
   "4a80e125de9c47ab": "Borrar búsqueda de paquetes",
@@ -21275,6 +21265,7 @@
   ],
   "631cdfb02e12bd33": "Desarchivar proyecto",
   "ae211d5b43d0bd29": "Oculta el proyecto en los selectores de proyectos. Se conservan los hilos y archivos.",
+  "76dacc92c86d8197": "Guardar las variables del proyecto en .env.local",
   "fbc4eeaff3065c7c": "Peligro",
   "728196a992e71c49": "Quitar este proyecto en todas partes",
   "d58cd2a76b084587": "Elimina las entradas de checkout de la máquina seleccionada y sus hilos. No se tocan las demás máquinas ni los archivos en disco.",
@@ -21602,6 +21593,8 @@
       "item"
     ]
   ],
+  "fcf6e882df998f8c": "Ordenar por último uso",
+  "09df35b67c440792": "Primero aparecen los hilos en curso y luego los que usaste más recientemente. Desactívalo para organizar los hilos tú mismo.",
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
@@ -22198,7 +22191,6 @@
   "37f13f7bf80e0cb6": "No se pudo actualizar la reserva del contenido compartido.",
   "65981672e5826f72": "No se pudieron cargar los borradores guardados. Inténtalo de nuevo.",
   "cf13d3cec58613fb": "Sin proyecto",
-  "f2114d3e53c54952": "Iniciar una tarea sin proyecto",
   "7299e21472c048ce": "No hay proyectos coincidentes",
   "d99c1065f27bc4be": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
   "3554fbab5a8480ce": "Se necesita aprobación",
@@ -22251,6 +22243,7 @@
     ". Funciona por su cuenta y no acepta mensajes."
   ],
   "3c7d6219554ab7dc": "Demasiados adjuntos.",
+  "c4e35e706956d5f7": "No se pudo mover el prompt",
   "7a107d22578ec4fd": [
     "Referencia de ",
     [
@@ -22535,19 +22528,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "No se pudo enviar el mensaje en cola",
   "5d10a3131a8d5949": "Automatización",
   "4fb2612d7b539d95": "No se pudo reanudar la cola",
   "88fd7892a67d9bac": "Abre este mensaje en el cuadro de mensaje para editarlo",
-  "b5e9dcc6e500bf20": [
-    "Enviar ahora, mensaje en cola ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Cola en pausa",
   "62180f6d3648fd2f": "No hay mensajes esperando en esta cola.",
-  "d506b798402041ab": "Enviar ahora",
   "93588122692ad0be": "Abriendo hilo…",
   "9950fe1527269349": "Entorno no añadido",
   "1ff116090cdf42cb": "Añádelo para abrir este hilo.",
@@ -23061,7 +23046,6 @@
   ],
   "c28d4acb59f3bc45": "mensajes en cola para enviar",
   "c222cb94d9e147e5": "regenerando título",
-  "2dc9aa6d357cd5bd": "Quitar mensaje en cola",
   "8354df41546ca2a0": [
     [
       "term",
@@ -25735,14 +25719,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Disco sobrecargado",
-  "6895e8782dc88a4c": [
-    "El disco de ",
-    [
-      "name"
-    ],
-    " está sobrecargado"
-  ],
   "8125889e275308b5": "Guarda hasta 32 variables a la vez.",
   "38a6e9b2161b92d6": "Usa nombres en mayúsculas como API_KEY, APP_TOKEN, APP_SECRET o DB_PASSWORD.",
   "48c5b3294c85a512": "Usa un nombre distinto para cada variable.",
@@ -25750,7 +25726,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "El borrador ha cambiado",
   "fddd6705c3a434df": "No se ha pegado nada.",
-  "7b620d828d02e77d": "Elige un proyecto antes de guardar una variable.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " parece un secreto. Guárdalo en un archivo privado y el chat mostrará solo su nombre. Los comandos del agente podrán leerlo durante 24 horas."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " parecen secretos. Guárdalos en archivos privados y el chat mostrará solo sus nombres. Los comandos del agente podrán leerlos durante 24 horas."
+  ],
+  "6fa5752472eab5b5": "«Guardar en el proyecto» la escribe en .env.local como texto sin cifrar.",
+  "9df246ad54551fec": "«Guardar en el proyecto» la guarda para todos los agentes de este proyecto hasta que la quites.",
+  "5e72fceb8d7a7421": "Guardar en el proyecto",
   "7b887b669f0542d9": [
     "Nombre de la variable · ",
     [
@@ -25762,10 +25752,6 @@
   "cdc5cbdd66052c67": "Comprueba la conexión y vuelve a pegar el texto.",
   "f43491b8fc071487": "La variable ya existe",
   "4ec56ecde730aebc": "Vuelve a pegar el texto y elige otro nombre.",
-  "c1fec90142b3482b": "El texto parece confidencial",
-  "b53c96f376fa82fd": "Guarda las variables cifradas en el servidor del proyecto. Solo se incluyen referencias en el chat. A partir de la próxima ejecución, los agentes del proyecto podrán leer los valores mediante comandos.",
-  "469f6b210ac7420e": "Pegar tal cual",
-  "fa42cba994467805": "Guardar como variable",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -25950,14 +25936,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -26060,32 +26038,11 @@
     ],
     "%"
   ],
-  "3e3f429c12e9fcb5": "Prompt queue",
-  "c40cc29980826755": "Choose prompts to steer",
-  "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
+  "3e3f429c12e9fcb5": "Cola de prompts",
+  "c40cc29980826755": "Elige los prompts para redirigir",
+  "3ab8abb790d42716": "Elige los prompts que quieres enviar",
   "ed70883cdd7d864d": [
-    "Select queued prompt ",
+    "Seleccionar el prompt en cola ",
     [
       "position"
     ],
@@ -26095,47 +26052,53 @@
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
+    "Redirigir con el prompt en cola ",
     [
       "position"
     ]
   ],
   "95daa46d33a86712": [
-    "Send queued prompt ",
-    [
-      "position"
-    ],
-    " now"
-  ],
-  "e8b66ff2206124b3": "Redirigir",
-  "5d24f195dbb22013": [
-    "Remove queued prompt ",
+    "Enviar ahora el prompt en cola ",
     [
       "position"
     ]
   ],
+  "e8b66ff2206124b3": "Redirigir",
+  "5d24f195dbb22013": [
+    "Quitar el prompt en cola ",
+    [
+      "position"
+    ]
+  ],
+  "1a8929bf858d3451": [
+    "Reordenar el prompt en cola ",
+    [
+      "position"
+    ]
+  ],
+  "56bd3693ecd48cd2": "Arrastra para cambiar cuándo se envía este prompt",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "Redirigir con la selección (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "Enviar la selección ahora (",
     [
       "count"
     ],
     ")"
   ],
-  "97eeaed2f32d499f": "Queue paused. Nothing sends until you resume.",
+  "97eeaed2f32d499f": "Cola en pausa. No se envía nada hasta que la reanudes.",
   "3d9761e81798fcd8": "Reanudar",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "a89b2ced668c02b9": "Los prompts seleccionados se envían en el orden de la cola. Los demás siguen en cola.",
   "174b8d091a9bfa70": "Paused",
   "beaf75e3fddc7b17": "Review pull request",
   "8f288e2c673151f1": "Files, comments, and reviews",
-  "9f82ceafd3f369b5": "Couldn’t steer prompt",
-  "fdb00299c3e5afd2": "Couldn’t remove prompt",
+  "9f82ceafd3f369b5": "No se pudo redirigir con el prompt",
+  "fdb00299c3e5afd2": "No se pudo quitar el prompt",
   "65335f6c8a0a8d9e": "Couldn’t save paused messages",
   "fd7f346d2f8c7de7": "Keep the app open and move paused messages back to the composer.",
   "6cea185f9c449ed9": "Detenido",
@@ -26159,208 +26122,52 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Guardar secretos pegados en .env.local",
   "43a99cf6b3578982": "Texto sin cifrar en la raíz del proyecto. Desactiva esta opción para usar el cifrado de T3.",
-  "c29baf286f4aac64": "Texto sin cifrar en la raíz del proyecto. El chat recibe el nombre.",
-  "e344fc528cd0b2a2": "Guardar en .env.local",
   "ad5db32c0852f5ed": "Git debe ignorar .env.local y no hacer seguimiento del archivo.",
   "473ec1fb7a07222f": "No se puede añadir a .env.local de forma segura. Revisa el archivo y los permisos.",
   "86c7dd180a391fd5": "Este valor requiere cifrado. Cambia la opción en los ajustes del proyecto.",
   "35321138c0947cb1": "El destino cambió. Actualiza y vuelve a intentarlo.",
-  "79c1175191d93fb9": "El trabajo espera una CPU libre la mayor parte del tiempo, así que los agentes y las compilaciones van lentos.",
-  "a6932d527b6e3772": "El trabajo espera la mayor parte del tiempo a lecturas y escrituras del disco, así que los agentes van lentos.",
-  "2c48d0c6ee3cc9ec": "ahora",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Créditos: ",
     [
-      "count"
+      "credits"
+    ]
+  ],
+  "85a23fe67672017d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " crédito"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " créditos"
+        ]
+      }
+    ]
+  ],
+  "51b7a4502718bb66": "Ilimitado",
+  "11772e979cf263b8": "Créditos ilimitados",
+  "0e36da0aa64af528": [
+    [
+      "balance"
     ],
-    " min"
+    " créditos"
   ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    " h"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    " d"
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    " sem."
-  ],
-  "1f2a1a01291a134d": [
-    "Cerrado hace ",
-    [
-      "time"
-    ]
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Abierto hace ",
-    [
-      "time"
-    ]
-  ],
-  "635cf59a04929016": [
-    "Actualizado hace ",
-    [
-      "time"
-    ]
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "Este dispositivo guarda en caché la lista de hilos de cada entorno, los hilos abiertos y la configuración del servidor en ",
-    [
-      "path"
-    ],
-    " para que los hilos se muestren antes de cargarse. Borrarla conserva tus entornos, inicios de sesión y ajustes; la caché se vuelve a llenar mientras usas la app. iOS también puede borrarla cuando queda poco almacenamiento."
-  ],
-  "115808deb6cce3ae": "Beta: Comentarios de agentes",
-  "0679c5c182b11ff5": [
-    "Beta: Comentarios de agentes · ",
-    [
-      "label"
-    ]
-  ],
-  "4fd2650e76e97386": "Transcribiendo",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarea en segundo plano",
-  "d468c34ed4d4c170": [
-    "preguntado ",
-    [
-      "time"
-    ]
-  ],
-  "9c37dfce9fdbb448": [
-    [
-      "workflow"
-    ],
-    " · iniciado ",
-    [
-      "time"
-    ]
-  ],
-  "366e81c3514df129": [
-    "por ti, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "respondido ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "por ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    [
-      "count"
-    ],
-    " ejecuciones en curso"
-  ],
-  "7c3356f5c9b20257": "<1 min",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " y ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Cerrada hace",
-    " ",
+  "8ac7383058617d75": "Disponible",
+  "880771454aa34557": "Créditos disponibles",
+  "66cfee6901962843": [
+    "Créditos: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "a2660cb34c30e67d": [
-    "Abierta hace",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Actualizado hace",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5609160185fd6322": [
-    "preguntó",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · iniciada",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "por ti,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "respondida",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "por ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Solicitado ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Cambiar nombre del grupo"
+  ]
 }

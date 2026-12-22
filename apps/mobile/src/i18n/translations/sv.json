@@ -18658,8 +18658,6 @@
   "fa7ad42d8043440e": "Gå till start",
   "398d542a78877bd4": "Kommentera citatet",
   "cf063d4a1ffd5c6e": "Kommentaren gör meddelandet för långt för att skickas. Korta ned den för att spara och stänga.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Förhandsversion",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
   "4dff75c6cde64b6e": "T3 Code, trådar",
   "fef8fba3d31d6e90": [
@@ -21166,14 +21164,6 @@
       "tab"
     ]
   ],
-  "2e6a07a7d9171845": [
-    "Aviseringar kräver ",
-    [
-      "product"
-    ],
-    " i den här appversionen."
-  ],
-  "ef321515d35aa916": "Installera en nyare appversion för att aktivera aviseringar",
   "a4003c18149ab034": "Agentaviseringar är inte tillgängliga på den här plattformen.",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
   "4a80e125de9c47ab": "Rensa paketsökningen",
@@ -21208,6 +21198,7 @@
   ],
   "631cdfb02e12bd33": "Avarkivera projekt",
   "ae211d5b43d0bd29": "Döljer projektet i projektväljare. Trådar och filer behålls.",
+  "76dacc92c86d8197": "Spara projektvariabler i .env.local",
   "fbc4eeaff3065c7c": "Fara",
   "728196a992e71c49": "Ta bort projektet överallt",
   "d58cd2a76b084587": "Tar bort den valda datorns utcheckningsposter och deras trådar. Andra datorer och filer på disken berörs inte.",
@@ -21542,6 +21533,8 @@
       "item"
     ]
   ],
+  "fcf6e882df998f8c": "Sortera efter senast använd",
+  "09df35b67c440792": "Trådar som arbetar visas först, sedan de du använde senast. Stäng av det här för att ordna trådarna själv.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
@@ -22139,7 +22132,6 @@
   "37f13f7bf80e0cb6": "Reservationen av det delade innehållet kunde inte uppdateras.",
   "65981672e5826f72": "Sparade utkast kunde inte läsas in. Försök igen.",
   "cf13d3cec58613fb": "Inget projekt",
-  "f2114d3e53c54952": "Starta en uppgift utan projekt",
   "7299e21472c048ce": "Inga matchande projekt",
   "d99c1065f27bc4be": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
   "3554fbab5a8480ce": "Godkännande behövs",
@@ -22192,6 +22184,7 @@
     ". Den körs på egen hand och kan inte ta emot meddelanden."
   ],
   "3c7d6219554ab7dc": "För många bilagor.",
+  "c4e35e706956d5f7": "Kunde inte flytta prompten",
   "7a107d22578ec4fd": [
     "Referens för ",
     [
@@ -22477,19 +22470,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",
   "4fb2612d7b539d95": "Kunde inte återuppta kön",
   "88fd7892a67d9bac": "Öppnar meddelandet i inmatningsfältet för redigering",
-  "b5e9dcc6e500bf20": [
-    "Skicka nu, köat meddelande ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Kön är pausad",
   "62180f6d3648fd2f": "Inga meddelanden väntar i kön.",
-  "d506b798402041ab": "Skicka nu",
   "93588122692ad0be": "Öppnar tråden…",
   "9950fe1527269349": "Miljön är inte tillagd",
   "1ff116090cdf42cb": "Lägg till den för att öppna tråden.",
@@ -23001,7 +22986,6 @@
   ],
   "c28d4acb59f3bc45": "meddelanden köade för att skickas",
   "c222cb94d9e147e5": "genererar om titeln",
-  "2dc9aa6d357cd5bd": "Ta bort köat meddelande",
   "8354df41546ca2a0": [
     [
       "term",
@@ -25677,14 +25661,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Disken är överbelastad",
-  "6895e8782dc88a4c": [
-    "Disken på ",
-    [
-      "name"
-    ],
-    " är överbelastad"
-  ],
   "8125889e275308b5": "Spara upp till 32 variabler åt gången.",
   "38a6e9b2161b92d6": "Använd namn med versaler som API_KEY, APP_TOKEN, APP_SECRET eller DB_PASSWORD.",
   "48c5b3294c85a512": "Använd olika namn för varje variabel.",
@@ -25692,7 +25668,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "Utkastet ändrades",
   "fddd6705c3a434df": "Inget klistrades in.",
-  "7b620d828d02e77d": "Välj ett projekt innan du sparar en variabel.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " ser ut som en hemlighet. Spara den i en privat fil så visar chatten bara namnet. Agentens kommandon kan läsa den i 24 timmar."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " ser ut som hemligheter. Spara dem i privata filer så visar chatten bara namnen. Agentens kommandon kan läsa dem i 24 timmar."
+  ],
+  "6fa5752472eab5b5": "”Behåll i projektet” skriver den till .env.local som klartext.",
+  "9df246ad54551fec": "”Behåll i projektet” sparar den för alla agenter i projektet tills du tar bort den.",
+  "5e72fceb8d7a7421": "Behåll i projektet",
   "7b887b669f0542d9": [
     "Variabelnamn · ",
     [
@@ -25704,10 +25694,6 @@
   "cdc5cbdd66052c67": "Kontrollera anslutningen och klistra in igen.",
   "f43491b8fc071487": "Variabeln finns redan",
   "4ec56ecde730aebc": "Klistra in igen och välj ett annat namn.",
-  "c1fec90142b3482b": "Texten verkar innehålla känsliga uppgifter",
-  "b53c96f376fa82fd": "Spara krypterade variabler på projektets server. Bara referenser hamnar i chatten. Från och med nästa körning kan projektets agenter läsa värdena via kommandon.",
-  "469f6b210ac7420e": "Klistra in som det är",
-  "fa42cba994467805": "Spara som variabel",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -25892,14 +25878,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -26002,32 +25980,11 @@
     ],
     "%"
   ],
-  "3e3f429c12e9fcb5": "Prompt queue",
-  "c40cc29980826755": "Choose prompts to steer",
-  "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
+  "3e3f429c12e9fcb5": "Promptkö",
+  "c40cc29980826755": "Välj prompter att styra om med",
+  "3ab8abb790d42716": "Välj prompter att skicka",
   "ed70883cdd7d864d": [
-    "Select queued prompt ",
+    "Välj köad prompt ",
     [
       "position"
     ],
@@ -26037,47 +25994,54 @@
     ]
   ],
   "6c40e5cfe08d95bb": [
-    "Steer queued prompt ",
+    "Styr om med köad prompt ",
     [
       "position"
     ]
   ],
   "95daa46d33a86712": [
-    "Send queued prompt ",
+    "Skicka köad prompt ",
     [
       "position"
     ],
-    " now"
+    " nu"
   ],
   "e8b66ff2206124b3": "Styr om",
   "5d24f195dbb22013": [
-    "Remove queued prompt ",
+    "Ta bort köad prompt ",
     [
       "position"
     ]
   ],
+  "1a8929bf858d3451": [
+    "Ändra ordning på köad prompt ",
+    [
+      "position"
+    ]
+  ],
+  "56bd3693ecd48cd2": "Dra för att ändra när prompten skickas",
   "13b999a2337c67af": [
-    "Steer selected (",
+    "Styr om med valda (",
     [
       "count"
     ],
     ")"
   ],
   "d3b49bbfefa4626a": [
-    "Send selected now (",
+    "Skicka valda nu (",
     [
       "count"
     ],
     ")"
   ],
-  "97eeaed2f32d499f": "Queue paused. Nothing sends until you resume.",
+  "97eeaed2f32d499f": "Kön är pausad. Inget skickas förrän du återupptar den.",
   "3d9761e81798fcd8": "Återuppta",
-  "a89b2ced668c02b9": "Selected prompts are sent in queue order. Unselected prompts stay queued.",
+  "a89b2ced668c02b9": "Valda prompter skickas i köordning. De andra ligger kvar i kön.",
   "174b8d091a9bfa70": "Paused",
   "beaf75e3fddc7b17": "Review pull request",
   "8f288e2c673151f1": "Files, comments, and reviews",
-  "9f82ceafd3f369b5": "Couldn’t steer prompt",
-  "fdb00299c3e5afd2": "Couldn’t remove prompt",
+  "9f82ceafd3f369b5": "Kunde inte styra om med prompten",
+  "fdb00299c3e5afd2": "Kunde inte ta bort prompten",
   "65335f6c8a0a8d9e": "Couldn’t save paused messages",
   "fd7f346d2f8c7de7": "Keep the app open and move paused messages back to the composer.",
   "6cea185f9c449ed9": "Stoppad",
@@ -26101,217 +26065,52 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Spara inklistrade hemligheter i .env.local",
   "43a99cf6b3578982": "Klartext i projektroten. Stäng av för T3-kryptering.",
-  "c29baf286f4aac64": "Klartext i projektroten. Bara namnet hamnar i chatten.",
-  "e344fc528cd0b2a2": "Spara i .env.local",
   "ad5db32c0852f5ed": "Git måste ignorera .env.local och får inte spåra filen.",
   "473ec1fb7a07222f": "Kan inte lägga till i .env.local på ett säkert sätt. Kontrollera filen och behörigheterna.",
   "86c7dd180a391fd5": "Värdet kräver kryptering. Ändra i projektinställningarna.",
   "35321138c0947cb1": "Lagringsplatsen ändrades. Uppdatera och försök igen.",
-  "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
-  "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
-  "2c48d0c6ee3cc9ec": "nu",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Krediter: ",
     [
-      "count"
-    ],
-    " min"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    " h"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    " d"
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    " v"
-  ],
-  "1f2a1a01291a134d": [
-    "Stängdes för ",
-    [
-      "time"
-    ],
-    " sedan"
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Öppnades för ",
-    [
-      "time"
-    ],
-    " sedan"
-  ],
-  "635cf59a04929016": [
-    "Uppdaterades för ",
-    [
-      "time"
-    ],
-    " sedan"
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "Den här enheten cachar varje miljös trådlista, öppnade trådar och serverkonfiguration under ",
-    [
-      "path"
-    ],
-    " så att trådar visas innan de läses in. Att rensa den behåller dina miljöer, inloggningar och inställningar; cachen fylls på igen när du använder appen. iOS kan också rensa den när lagringsutrymmet tar slut."
-  ],
-  "115808deb6cce3ae": "Beta: återkoppling från agenter",
-  "0679c5c182b11ff5": [
-    "Beta: återkoppling från agenter · ",
-    [
-      "label"
+      "credits"
     ]
   ],
-  "4fd2650e76e97386": "Transkriberar",
-  "56a4f42d7088ad75": "Övervakare",
-  "51501c6c2d5a471e": "Bakgrundsuppgift",
-  "d468c34ed4d4c170": [
-    "frågade ",
+  "85a23fe67672017d": [
     [
-      "time"
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " kredit"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " krediter"
+        ]
+      }
     ]
   ],
-  "9c37dfce9fdbb448": [
+  "51b7a4502718bb66": "Obegränsat",
+  "11772e979cf263b8": "Obegränsade krediter",
+  "0e36da0aa64af528": [
     [
-      "workflow"
+      "balance"
     ],
-    " · startade ",
-    [
-      "time"
-    ]
+    " krediter"
   ],
-  "366e81c3514df129": [
-    "av dig, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "besvarades ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "av ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    [
-      "count"
-    ],
-    " körningar pågår"
-  ],
-  "7c3356f5c9b20257": "<1 min",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    " och ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Stängdes för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
-  "a2660cb34c30e67d": [
-    "Öppnades för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Uppdaterad för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
-  "5609160185fd6322": [
-    "frågade",
-    " ",
+  "8ac7383058617d75": "Tillgängligt",
+  "880771454aa34557": "Krediter tillgängliga",
+  "66cfee6901962843": [
+    "Krediter: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · startade",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "av dig,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "besvarad",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "av ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Begärd ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Byt namn på grupp"
+  ]
 }

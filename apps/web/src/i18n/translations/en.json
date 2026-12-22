@@ -11398,10 +11398,6 @@
     ],
     "\"."
   ],
-  "353b3edce762f5cc": "Off",
-  "6218c3fb8624cbcd": "Notifications only",
-  "763ad513af5fa9d2": "Sound only",
-  "9dd3469b2a5a9163": "Notifications with sound",
   "19b2e495ea84d16a": "Loading messages...",
   "4998b32b94fbd13b": "Syncing messages...",
   "b93a0fc300745519": "Could not sync messages",
@@ -18477,70 +18473,6 @@
   ],
   "ae51240f58f43cb1": "Runs on its own",
   "6e213186f9f6f071": "Open parent",
-  "660cc8dae49b790d": "Could not send queued message",
-  "c2d2854c41d42826": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued message"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued messages"
-        ]
-      }
-    ]
-  ],
-  "6b837ae5c11a4055": [
-    "Queued message ",
-    [
-      "position"
-    ],
-    " of ",
-    [
-      "total"
-    ],
-    ", not sent"
-  ],
-  "6c0182b471cc57c5": [
-    "Start a turn with this message (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "26b4f468ec940d81": [
-    "Skip compaction and send this message (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "bba3fea528c14d4f": [
-    "Move this command to the front of the queue (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "a2ec16acb81847b5": [
-    "Send into the current turn (",
-    [
-      "shortcut"
-    ],
-    ")"
-  ],
-  "4c6daf4dc3fc84a8": "Start a turn with this message",
-  "181c55b9cc91f9b9": "Skip compaction and send this message",
-  "145ee126152c5479": "Move this command to the front of the queue",
-  "e22cc8c6ea3fcab1": "Send into the current turn",
   "916d94493a523a44": "Cancel editing queued message",
   "a9c0add2f73225a3": [
     "Edit in the composer (",
@@ -18553,32 +18485,7 @@
   "d636ea8968d17cf4": "Edit queued message",
   "2dc9aa6d357cd5bd": "Remove queued message",
   "c40dd083ef2241c1": "Show fewer",
-  "a65ef296dab81f1b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Show all ",
-          [
-            "count"
-          ],
-          " queued"
-        ],
-        "other": [
-          "Show all ",
-          [
-            "count"
-          ],
-          " queued"
-        ]
-      }
-    ]
-  ],
   "5d10a3131a8d5949": "Automation",
-  "5582011065039481": "Agent",
-  "d506b798402041ab": "Send now",
-  "0a390286be34ef82": "Saving",
   "aa48b4d278b7fae5": "Editing in the composer",
   "49414ffb9aed57ab": "Remove from queue",
   "de5c52c3f47ff209": "Sent by T3 Code",
@@ -18594,6 +18501,8 @@
       "label"
     ]
   ],
+  "6fa5752472eab5b5": "Keep in project writes it to .env.local as plain text.",
+  "9df246ad54551fec": "Keep in project saves it for every agent in this project until you remove it.",
   "fe7cbb7c366db384": "The full key will appear in your draft and chat history if you send it.",
   "993dcd04611f9571": "Save securely",
   "c4e024a0269050de": [
@@ -19860,14 +19769,6 @@
     ". Show setup progress."
   ],
   "ff6edf13509031be": "Setting up worktree…",
-  "eb06160a98c4dd18": [
-    "Working for ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Working...",
   "6f4b0e797341e214": "Background setup",
   "e81927b01b8b505c": [
     "Compacting for ",
@@ -30104,6 +30005,7 @@
   "69ec1271f1d3fabd": "Play recording",
   "ff2669e4562b9ec4": "Recording playback position",
   "0be6b2546df12f66": "Stop",
+  "3b1e0e793bc1a00a": "Background controls",
   "7dbd7e8943e8931f": "Opening microphone…",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
   "5e863511e8af63b1": "iPhone and iPad",
@@ -30129,10 +30031,6 @@
       "c": "More info"
     }
   ],
-  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
-  "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
-  "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
-  "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
   "492e983fffbd2d95": "Thread notifications",
   "6fecb28c9edcca49": [
     "The license manifest request failed with status ",
@@ -30329,6 +30227,7 @@
   "6d08f0285e2bbf34": "Add folder",
   "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
   "111a44209dc6e701": "Remove",
+  "b07c528f7c45412b": "Keep in project",
   "daafb41c2b3c066f": "In workspace file",
   "2c5c798252f91fdc": "Add",
   "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
@@ -32416,7 +32315,6 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Latest",
   "80a5a5cada75eaa6": "Approvals, questions and failures. Finished turns stay quiet.",
-  "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
   "b4c541137a76b351": "Fold working and monitoring threads into a Working section. They return to the top of the inbox when they need you. The boring sidebar in Labs has no Working section.",
@@ -35425,7 +35323,6 @@
   "3792d438dd71b999": "pull request merge closed automatically sidebar",
   "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
-  "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
   "0aa70bdc67e51816": "notification sound quiet completion finished approval input failure",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
@@ -35667,7 +35564,6 @@
   "5d79960ab601b701": "Choose shortcut",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -40027,20 +39923,7 @@
   "819d981d741a9e13": "Loading connected computers…",
   "7b620d828d02e77d": "Choose a project before storing a variable.",
   "bace5ebd03b81208": "Could not save. Check the connection and try again.",
-  "3a27dd8a2b2610c3": [
-    [
-      "name"
-    ],
-    " already exists. Choose another name or remove it in Project Settings."
-  ],
   "768bc276c99b858a": "Draft changed. Nothing was pasted.",
-  "5df3ff22d75d2d30": "Secret value",
-  "f40be8512b8874e1": "Edit secret value",
-  "bb37664b016adcc5": "Show secret value",
-  "ac1f9bc05815aaf0": "Hide secret value",
-  "f1e44a544ac9542d": "Review the pasted secret first.",
-  "68cf08f1d065b3d8": "Save to project",
-  "ebadbd0176439738": "Chat gets the name. Project commands can read the value.",
   "9a4fec151752b1c5": [
     "Resize chat columns ",
     [
@@ -40321,13 +40204,6 @@
   "88c5d20552c9f113": "Reasoning",
   "94490c7706243363": "Scheduled",
   "3a38d8a4f875951a": "Agents",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% left"
-  ],
   "5ab4b295b9be5147": "Waiting for the agent to start",
   "3e3f429c12e9fcb5": "Prompt queue",
   "a09c030379aedb34": [
@@ -40451,18 +40327,6 @@
   "5c71760552564704": "No description provided.",
   "1de42a2b0190226c": "What the skill does and when the agent should use it",
   "8b02c4529606237f": "Describe the workflow the agent should follow…",
-  "3298954588097cdd": [
-    [
-      "free"
-    ],
-    " free · busy"
-  ],
-  "76e2fbdd0af19a6b": [
-    [
-      "free"
-    ],
-    " free"
-  ],
   "b59af2fad2bb4bc6": "System notifications are not allowed yet.",
   "cf64f5a599774d11": "System notifications are blocked in your browser or OS settings.",
   "0daf8b1299408e00": "System notifications need HTTPS or the desktop app.",
@@ -40470,6 +40334,7 @@
   "3ce786bb8ca37ac2": "View and create skills for this project",
   "938941f675a6b22b": "Could not resume queued prompts.",
   "90a9cbc957f37803": "Desktop host",
+  "8532f3dd5da6c72c": "Background actions completed",
   "5d37e91f313fd557": "Latest application screenshot",
   "f72aa9aaf81baf6d": [
     [
@@ -40487,6 +40352,7 @@
     " completed"
   ],
   "a4127091f88c5600": "The native Computer Use bridge is unavailable.",
+  "19b78c40fc3c6235": "This action is disabled on this desktop. Check foreground control in Settings.",
   "70252a210697691b": "Show Computer Use monitor",
   "5087b8cd8c46186e": "Computer Use monitor",
   "826a642cac523c12": "Capturing application window",
@@ -40513,6 +40379,7 @@
   ],
   "6f2b2dab8228febb": "application",
   "7d7a51e34609d229": "No window captured yet",
+  "7379247ebe10e6d2": "Virtual pointer",
   "70a44a5a65228194": "Isolated session",
   "071dedb34d8e58aa": "Shared session",
   "2378bf723462c3d4": [
@@ -40638,90 +40505,6 @@
   ],
   "87ff2a59e13f8485": "Notifications",
   "622a159ad0eabdcb": "Running",
-  "d4111b58decfa721": "Reset time unavailable",
-  "7a3ccec0aeca8c59": [
-    "Resets ",
-    [
-      "date"
-    ]
-  ],
-  "eb63e4215c823f1e": "Refresh provider usage",
-  "bfd5f8b41cb52205": "Lifetime tokens",
-  "db2f37a6061ca593": "Peak chat",
-  "950f5bfec5245b20": "Chats with token data",
-  "863c43a76d97d026": "Live",
-  "8725554ac39767ea": "Unavailable",
-  "e4e6c3946d6284cb": "No usage windows were reported for this account.",
-  "c3b650c4c74b6ef8": "Local profile",
-  "2ebe7dcfd980cf5f": "Usage across your connected environments",
-  "61d15995a6b6de23": "T3 Code user",
-  "53bff2a9a6503f8c": "Conversation activity during the last year",
-  "1ccb0d50d77542c9": [
-    [
-      "date"
-    ],
-    ": ",
-    [
-      "tokenCount",
-      "plural",
-      {
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokens"
-        ]
-      }
-    ],
-    " processed, ",
-    [
-      "chatCount",
-      "plural",
-      {
-        "one": [
-          [
-            "chats"
-          ],
-          " chat"
-        ],
-        "other": [
-          [
-            "chats"
-          ],
-          " chats"
-        ]
-      }
-    ],
-    " started"
-  ],
-  "8b48d15bc683d09d": "Total chats",
-  "9064e4d7d19a2d66": "Active days",
-  "47c3211de472dcf2": "Current streak",
-  "8250ed023fe0054b": [
-    [
-      "count"
-    ],
-    "d"
-  ],
-  "48030b6fcc6c490d": "Longest streak",
-  "03cf765976c071a7": "Plan usage remaining",
-  "85c02ebe953017ad": "Current provider quota windows; refreshed every five minutes",
-  "0d1fd01ccc203345": "No provider usage is available for this environment yet. Connect Codex or Claude Code in Provider settings, then refresh.",
-  "a67d074f540aec99": "Tokens processed",
-  "e1133982a7e9984e": "Chats started",
-  "051acc34eaf9d1df": "Activity",
-  "dc8c60af659ff71b": "Daily chats and processed tokens during the last 52 weeks",
-  "e54e04fcd43da58e": "Activity insights",
-  "402f5fd9afd66334": "Busiest day",
-  "c36141fb2726bd69": "Average per active day",
-  "814e0bb6af9c1bd3": "Provider usage",
-  "a77b7f77530300fe": "Provider usage will appear after your first chat.",
   "44f1e80cbe56af72": [
     "Remove ",
     [
@@ -40736,7 +40519,6 @@
   "4a3cdaf77820a8c6": "Could not update project variables",
   "5d5c79e835fa33c7": "Project variables",
   "011f8bde4ce42711": "Encrypted variables",
-  "71793bc6475f5cf7": "Paste a secret in chat to add it. Project agents can read variables through commands.",
   "86a99c2fdac34df7": "Manage",
   "85062c6d12d74245": "No variables saved.",
   "08336f8433289149": "Cron expression",
@@ -40817,8 +40599,11 @@
   "b61487bcbe539d59": "This file cannot be opened as text",
   "a379969df0dcd794": "Notch task activity",
   "3b08589fdd6769c5": "Computer Use on this device",
+  "115921b3c4066497": "Allow selected environments to use controls in open windows. Using the same window can interfere with the agent.",
   "db7d20cb2a11df98": "Allow agents from selected environments to capture and control local applications. This uses the real pointer and keyboard focus, and is off by default.",
   "8a955442fe794ba8": "Allow Computer Use on this device",
+  "fddc8ece78bb93b4": "Allow foreground control",
+  "f9d30c8c7ff95cc6": "Let agents bring windows forward and use your mouse and keyboard. Leave off to restrict shared Macs to background controls.",
   "758fc5cc69594feb": "Allow agents connected through this environment to use this computer.",
   "f47a7f4d756c7e5d": [
     "Allow Computer Use from ",
@@ -40916,7 +40701,6 @@
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
-  "063404cd5a667474": "Profile",
   "8c979e02dbd5dbeb": "Daily project health",
   "84c1f947546cfd13": "Morning standup",
   "98dd4344d52775b2": "Weekly dependency review",
@@ -40958,14 +40742,6 @@
   "58ec5da37a9f89e7": "Agents and conversations",
   "6877c9b8e4d1a0e4": "Finder & IDE",
   "e2cdceeecb19a9af": "Browse and edit project files",
-  "c6648501e3fbc66c": "Disk overloaded",
-  "6895e8782dc88a4c": [
-    "Disk on ",
-    [
-      "name"
-    ],
-    " is overloaded"
-  ],
   "062cfc7d798a5bda": "Monitoring",
   "d4c203166650a593": "Background",
   "a592890c25ed9f18": "Stopped",
@@ -41120,195 +40896,57 @@
       }
     ]
   ],
-  "77e21b9b57db6e3b": [
-    "Reading or writing ",
-    [
-      "busy"
-    ],
-    "% of the time"
-  ],
-  "b1f5101e4ce5006d": "Where T3 Code keeps its data and worktrees",
-  "8f847615f82e115a": "Disk speed",
-  "0e6976d841540d0a": "Very slow",
-  "6cc49794816aed27": "Slow",
-  "6b5e64af269accac": "Work waits on disk reads and writes, so agents run slowly.",
-  "7ed687266bb96cfc": "GPU",
-  "33f91b9a9acb66a1": [
-    [
-      "memory"
-    ],
-    " video memory"
-  ],
-  "e344fc528cd0b2a2": "Save to .env.local",
   "a1ba74afe812942b": "Variable already exists. Choose another name.",
-  "c29baf286f4aac64": "Saved as plain text in the project root. Chat gets the name.",
   "ad5db32c0852f5ed": "Git must ignore .env.local and leave it untracked.",
   "473ec1fb7a07222f": "Cannot safely append to .env.local. Check the file and permissions.",
   "86c7dd180a391fd5": "This value needs encrypted storage. Change it in Project Settings.",
   "35321138c0947cb1": "Storage changed. Refresh and try again.",
   "e0755db3e94e4db3": "T3 (encrypted)",
   "00a9d2b310911a9e": ".env.local (plain text)",
-  "745953f3e0d3af7e": "Save pasted secrets to",
+  "33c64a9c7d905190": "Save project variables to",
   "b6336b38e5880a68": "Project root. Git must ignore the file.",
   "1955f7cb1586a06c": "T3 is recommended. Existing secrets stay where they are.",
   "b41c8c8f7d2a1369": "Project agents can read these through commands.",
-  "b587ba15d20394a8": [
+  "85a23fe67672017d": [
     [
-      "count"
-    ],
-    " runs under way"
-  ],
-  "7c3356f5c9b20257": "<1m",
-  "be0b1613de92e6ea": [
-    [
-      "count"
-    ],
-    "m"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    "h"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    "d"
-  ],
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    ", and ",
-    [
-      "last"
-    ]
-  ],
-  "bbcaa620cee86923": [
-    [
-      "attempt",
+      "count",
       "plural",
       {
         "one": [
-          "Provider recovered (",
           [
-            "progress"
+            "balance"
           ],
-          " retries)"
+          " credit"
         ],
         "other": [
-          "Provider recovered (",
           [
-            "progress"
+            "balance"
           ],
-          " retries)"
+          " credits"
         ]
       }
     ]
   ],
-  "4eabca0c205a03e4": [
+  "51b7a4502718bb66": "Unlimited",
+  "11772e979cf263b8": "Unlimited credits",
+  "0e36da0aa64af528": [
     [
-      "attempt",
-      "plural",
-      {
-        "one": [
-          "Usage limit reached after ",
-          [
-            "progress"
-          ],
-          " retries"
-        ],
-        "other": [
-          "Usage limit reached after ",
-          [
-            "progress"
-          ],
-          " retries"
-        ]
-      }
-    ]
+      "balance"
+    ],
+    " credits"
   ],
-  "16c4ec04bb4ced1f": [
-    [
-      "attempt",
-      "plural",
-      {
-        "one": [
-          "Provider error after ",
-          [
-            "progress"
-          ],
-          " retries"
-        ],
-        "other": [
-          "Provider error after ",
-          [
-            "progress"
-          ],
-          " retries"
-        ]
-      }
-    ]
-  ],
-  "16dc67f5429d8bae": "Background work",
-  "4b560e8031503fc3": "Attach files or a folder",
-  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "a52d525c3ae98ed5": [
+    "Credits:",
     " ",
     {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Context compacted ",
-    {
+      "t": "span",
       "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 2
-    },
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " tokens"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
   ],
-  "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
-  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
-  "df44fd2648fe2216": "Runs on this machine; agents start it themselves.",
-  "27e7ad8e58037a82": "The MCP gateway is off, so you can't sign in here.",
-  "19eb5d33bba23381": "The MCP gateway is off, so agents don't use these sign-ins.",
-  "412211be51fc42c1": "The MCP gateway is off. Turn it on in Labs to use sign-ins here.",
-  "1513719fec2eab1c": "Signed in",
-  "09699211838572a5": "Needs sign-in",
-  "4cfc9c05b5b568d7": "Other servers",
-  "2e31de228d8d4aa6": "Environment-wide setting. Select an environment to change it.",
-  "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
-  "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
-  "f8bfe6b9e3a7d662": [
-    [
-      "target"
-    ],
-    " maps this model. Remove it from \"Apply to\" or clear its mapping first."
-  ],
-  "84abaaf04253aea5": "Work waits for a free CPU or for the disk, so agents run slowly."
+  "880771454aa34557": "Credits available",
+  "ec862d197fafa23c": "Credits"
 }

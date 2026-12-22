@@ -18648,8 +18648,6 @@
   "fa7ad42d8043440e": "Return home",
   "398d542a78877bd4": "Comment on quote",
   "cf063d4a1ffd5c6e": "This comment makes the message too long to send. Shorten it to save and close.",
-  "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Mobile control surface for your live coding environments",
   "4dff75c6cde64b6e": "T3 Code, Threads",
   "fef8fba3d31d6e90": [
@@ -21197,14 +21195,6 @@
     ],
     " down"
   ],
-  "2e6a07a7d9171845": [
-    "Notifications require ",
-    [
-      "product"
-    ],
-    " in this app build."
-  ],
-  "ef321515d35aa916": "Install a newer app build to enable notifications",
   "a4003c18149ab034": "Agent notifications are unavailable on this platform.",
   "5446e5374cd0f737": "Search open-source licenses",
   "4a80e125de9c47ab": "Clear package search",
@@ -21239,6 +21229,7 @@
   ],
   "631cdfb02e12bd33": "Unarchive project",
   "ae211d5b43d0bd29": "Hides the project from project pickers. Threads and files are kept.",
+  "76dacc92c86d8197": "Save project variables to .env.local",
   "fbc4eeaff3065c7c": "Danger",
   "728196a992e71c49": "Remove this project everywhere",
   "d58cd2a76b084587": "Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.",
@@ -21566,6 +21557,8 @@
       "item"
     ]
   ],
+  "fcf6e882df998f8c": "Sort by last used",
+  "09df35b67c440792": "Working threads come first, then the ones you used last. Turn this off to arrange threads yourself.",
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
   "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
@@ -22159,7 +22152,6 @@
   "37f13f7bf80e0cb6": "The shared content reservation could not be updated.",
   "65981672e5826f72": "Saved drafts could not be loaded. Try again.",
   "cf13d3cec58613fb": "No project",
-  "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
   "3554fbab5a8480ce": "Approval needed",
@@ -22211,6 +22203,7 @@
     ". It runs on its own and cannot take messages."
   ],
   "3c7d6219554ab7dc": "Too many attachments.",
+  "c4e35e706956d5f7": "Couldn’t move prompt",
   "7a107d22578ec4fd": [
     [
       "label"
@@ -22496,19 +22489,11 @@
       "project"
     ]
   ],
-  "660cc8dae49b790d": "Could not send queued message",
   "5d10a3131a8d5949": "Automation",
   "4fb2612d7b539d95": "Could not resume queue",
   "88fd7892a67d9bac": "Opens this message in the composer for editing",
-  "b5e9dcc6e500bf20": [
-    "Send now, queued message ",
-    [
-      "number"
-    ]
-  ],
   "2ef0a0cae25e2ffd": "Queue paused",
   "62180f6d3648fd2f": "No messages waiting in this queue.",
-  "d506b798402041ab": "Send now",
   "93588122692ad0be": "Opening thread…",
   "9950fe1527269349": "Environment not added",
   "1ff116090cdf42cb": "Add it to open this thread.",
@@ -23017,7 +23002,6 @@
   ],
   "c28d4acb59f3bc45": "messages queued to send",
   "c222cb94d9e147e5": "regenerating title",
-  "2dc9aa6d357cd5bd": "Remove queued message",
   "8354df41546ca2a0": [
     [
       "term",
@@ -25667,14 +25651,6 @@
       "source"
     ]
   ],
-  "c6648501e3fbc66c": "Disk overloaded",
-  "6895e8782dc88a4c": [
-    "Disk on ",
-    [
-      "name"
-    ],
-    " is overloaded"
-  ],
   "8125889e275308b5": "Store up to 32 variables at a time.",
   "38a6e9b2161b92d6": "Use uppercase names like API_KEY, APP_TOKEN, APP_SECRET or DB_PASSWORD.",
   "48c5b3294c85a512": "Use a different name for each variable.",
@@ -25682,7 +25658,21 @@
   "3f0374bf616c6c2c": "Create a chat to start a conversation.",
   "7451ec36a3e4cc08": "Draft changed",
   "fddd6705c3a434df": "Nothing was pasted.",
-  "7b620d828d02e77d": "Choose a project before storing a variable.",
+  "e1116de4c02326dc": [
+    [
+      "names"
+    ],
+    " looks like a secret. Save it to a private file and the chat shows only its name. The agent's commands can read it for 24 hours."
+  ],
+  "ba1d087192e57618": [
+    [
+      "names"
+    ],
+    " look like secrets. Save them to private files and the chat shows only their names. The agent's commands can read them for 24 hours."
+  ],
+  "6fa5752472eab5b5": "Keep in project writes it to .env.local as plain text.",
+  "9df246ad54551fec": "Keep in project saves it for every agent in this project until you remove it.",
+  "5e72fceb8d7a7421": "Keep in project",
   "7b887b669f0542d9": [
     "Variable name · ",
     [
@@ -25694,10 +25684,6 @@
   "cdc5cbdd66052c67": "Check the connection and paste again.",
   "f43491b8fc071487": "Variable already exists",
   "4ec56ecde730aebc": "Paste again and choose a different name.",
-  "c1fec90142b3482b": "This paste looks sensitive",
-  "b53c96f376fa82fd": "Only references go into chat if you save encrypted variables on this project’s server. Project agents can read them through commands starting with the next run.",
-  "469f6b210ac7420e": "Paste as is",
-  "fa42cba994467805": "Store as variable",
   "62a827437ac8f8f7": "Allow notifications",
   "944cfda59bc22962": "Enable notifications for T3 Code in system settings.",
   "63700e2b85f35ddc": "Direct chat notifications",
@@ -25882,14 +25868,6 @@
   "f74d49c5835c14d4": "Enter an IANA time zone, such as Europe/London.",
   "4b259beaa230a2bf": "This schedule never matches a date.",
   "f4c35dad9dbfda47": "Enter five fields: minute, hour, day of month, month, and day of week.",
-  "31bcf03b79fef6ff": "Cron is not available here",
-  "b82cec405847175c": [
-    "This environment runs an older ",
-    [
-      "product"
-    ],
-    ". Update it to use a cron schedule, or pick another schedule."
-  ],
   "d5b8847e6eb4b9c0": "Invalid cron schedule",
   "68ecbf2aab3c0c28": "Cron",
   "08336f8433289149": "Cron expression",
@@ -25995,27 +25973,6 @@
   "3e3f429c12e9fcb5": "Prompt queue",
   "c40cc29980826755": "Choose prompts to steer",
   "3ab8abb790d42716": "Choose prompts to send",
-  "068b1f8912647689": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "count"
-          ],
-          " queued prompt"
-        ],
-        "other": [
-          [
-            "count"
-          ],
-          " queued prompts"
-        ]
-      }
-    ]
-  ],
-  "5d176c1125e4ed73": "Queued prompt",
   "ed70883cdd7d864d": [
     "Select queued prompt ",
     [
@@ -26046,6 +26003,13 @@
       "position"
     ]
   ],
+  "1a8929bf858d3451": [
+    "Reorder queued prompt ",
+    [
+      "position"
+    ]
+  ],
+  "56bd3693ecd48cd2": "Drag to change when this prompt is sent",
   "13b999a2337c67af": [
     "Steer selected (",
     [
@@ -26091,217 +26055,52 @@
     " per active day"
   ],
   "23fe9954504782b2": "Read changes, comments, and submit a review",
-  "ed1e89fe0dd95750": "Save pasted secrets to .env.local",
   "43a99cf6b3578982": "Plain text in the project root. Turn off for T3 encryption.",
-  "c29baf286f4aac64": "Saved as plain text in the project root. Chat gets the name.",
-  "e344fc528cd0b2a2": "Save to .env.local",
   "ad5db32c0852f5ed": "Git must ignore .env.local and leave it untracked.",
   "473ec1fb7a07222f": "Cannot safely append to .env.local. Check the file and permissions.",
   "86c7dd180a391fd5": "This value needs encrypted storage. Change it in Project Settings.",
   "35321138c0947cb1": "Storage changed. Refresh and try again.",
-  "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
-  "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
-  "2c48d0c6ee3cc9ec": "now",
-  "be0b1613de92e6ea": [
+  "1e604c61fc0627bd": [
+    "Credits: ",
     [
-      "count"
-    ],
-    "m"
-  ],
-  "2623428ac6566efa": [
-    [
-      "count"
-    ],
-    "h"
-  ],
-  "0494da6b334ce1dc": [
-    [
-      "count"
-    ],
-    "d"
-  ],
-  "740d0e527a516259": [
-    [
-      "count"
-    ],
-    "w"
-  ],
-  "1f2a1a01291a134d": [
-    "Closed ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "e6b4b5bdcd6e1fdd": [
-    "Opened ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "635cf59a04929016": [
-    "Updated ",
-    [
-      "time"
-    ],
-    " ago"
-  ],
-  "bb9c3e90a29d5145": "This device caches each environment's thread list, opened threads and server config in the app cache directory so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. Android may also clear it when storage runs low.",
-  "fc4c03fcf791c13d": [
-    "This device caches each environment's thread list, opened threads and server config under ",
-    [
-      "path"
-    ],
-    " so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low."
-  ],
-  "115808deb6cce3ae": "Beta: Agent feedback",
-  "0679c5c182b11ff5": [
-    "Beta: Agent feedback · ",
-    [
-      "label"
+      "credits"
     ]
   ],
-  "4fd2650e76e97386": "Transcribing",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Background task",
-  "d468c34ed4d4c170": [
-    "asked ",
+  "85a23fe67672017d": [
     [
-      "time"
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "balance"
+          ],
+          " credit"
+        ],
+        "other": [
+          [
+            "balance"
+          ],
+          " credits"
+        ]
+      }
     ]
   ],
-  "9c37dfce9fdbb448": [
+  "51b7a4502718bb66": "Unlimited",
+  "11772e979cf263b8": "Unlimited credits",
+  "0e36da0aa64af528": [
     [
-      "workflow"
+      "balance"
     ],
-    " · started ",
-    [
-      "time"
-    ]
+    " credits"
   ],
-  "366e81c3514df129": [
-    "by you, ",
-    [
-      "time"
-    ]
-  ],
-  "71c95a5976a3f601": [
-    "answered ",
-    [
-      "time"
-    ]
-  ],
-  "2f09590a7f4f03e3": [
-    "by ",
-    [
-      "who"
-    ],
-    ", ",
-    [
-      "time"
-    ]
-  ],
-  "b587ba15d20394a8": [
-    [
-      "count"
-    ],
-    " runs under way"
-  ],
-  "7c3356f5c9b20257": "<1m",
-  "b3b574a4fc90cc14": [
-    [
-      "items"
-    ],
-    ", and ",
-    [
-      "last"
-    ]
-  ],
-  "dd9fcfe87ea82d44": [
-    "Closed",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
-  "a2660cb34c30e67d": [
-    "Opened",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
-  "eee7d2e73ea2c1eb": [
-    "Updated",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
-  "5609160185fd6322": [
-    "asked",
-    " ",
+  "8ac7383058617d75": "Available",
+  "880771454aa34557": "Credits available",
+  "66cfee6901962843": [
+    "Credits: ",
     {
       "i": 1,
       "v": "v"
     }
-  ],
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · started",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "by you,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "answered",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "by ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "ae12614ead202764": [
-    "Requested ",
-    [
-      "time"
-    ]
-  ],
-  "e383e5fef833243b": "Rename group"
+  ]
 }
