@@ -112,7 +112,7 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   await page.viewport(640, 800);
   await expect.element(search).toHaveValue("");
   await expect.element(page.getByRole("option", { name: /Theme accent/ })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Appearance" })).toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Appearance" })).toBeInTheDocument();
   await page.getByRole("button", { name: "Search settings" }).click();
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme accent/ })).toBeVisible();

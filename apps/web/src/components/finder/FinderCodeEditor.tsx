@@ -2,10 +2,11 @@ import { Editor, type EditorChangeEvent, type EditorFactory } from "@pierre/diff
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 
 import { useTheme } from "~/hooks/useTheme";
-import { DIFF_SURFACE_THEME_UNSAFE_CSS, resolveDiffThemeName } from "~/lib/diffRendering";
+import { resolveDiffThemeName } from "~/lib/diffRendering";
+import diffThemeCss from "~/lib/diffTheme.css?inline";
 
 const FINDER_EDITOR_UNSAFE_CSS = `
-  ${DIFF_SURFACE_THEME_UNSAFE_CSS}
+  ${diffThemeCss}
 
   diffs-container {
     --diffs-bg: var(--code-background, var(--background)) !important;

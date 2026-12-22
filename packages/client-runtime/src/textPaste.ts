@@ -1,5 +1,5 @@
 export {
-  detectSecretPaste,
+  detectComposerSecrets,
   maskSecret,
   secretSaveProblem,
   variableNameError,

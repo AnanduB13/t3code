@@ -111,6 +111,8 @@ async function renderDevice(phone: boolean, platform: DevicePlatform = "android"
         decoderOutput!({ displayWidth: 400, displayHeight: 800, close() {} } as VideoFrame),
       );
     }
+    // The screen opens flat; the 3D device is a choice.
+    if (phone) await screen.getByRole("button", { name: "3D", exact: true }).click();
     socket.send.mockClear();
     const { container } = screen;
     const owned = stack.move();

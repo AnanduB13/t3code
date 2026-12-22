@@ -7,6 +7,8 @@ const DESKTOP_RUNTIME_EXTERNAL_PREFIXES = [
   "ffi-rs",
   // Native providers resolve platform libraries relative to their package files.
   "@nut-tree-fork/nut-js",
+  "koffi",
+  "@koromix/",
   "@yuuang/",
   // Playwright reads its runtime bundle/driver from disk; inlining cannot replace those files.
   "playwright-core",

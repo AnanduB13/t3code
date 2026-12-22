@@ -1,19 +1,10 @@
 import { useLayoutEffect } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import { render, type Screen } from "../../test/render";
 import type { TimelineEntriesInput } from "../session-logic";
 import { makeStreamingTimelineFixture } from "../test-fixtures";
 import { useIncrementalTimelineEntries } from "./useIncrementalTimelineEntries";
-
-vi.mock("gt-react", async (importOriginal) => {
-  const resolve = (message: string) => message;
-  return {
-    ...(await importOriginal<typeof import("gt-react")>()),
-    useLocale: () => "en",
-    useMessages: () => resolve,
-  };
-});
 
 type Entries = ReturnType<typeof useIncrementalTimelineEntries>;
 type Items = TimelineEntriesInput["visibleTurnItems"];

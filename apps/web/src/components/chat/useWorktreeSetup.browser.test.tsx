@@ -5,7 +5,12 @@ import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
 import { useWorktreeSetup } from "./useWorktreeSetup";
 
-const query = vi.hoisted(() => ({ data: undefined as WorktreeSetupSnapshot | null | undefined }));
+const query = vi.hoisted(() => ({
+  data: undefined as WorktreeSetupSnapshot | null | undefined,
+  get isSuccess() {
+    return this.data !== undefined;
+  },
+}));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: (() => query) as never,
@@ -73,7 +78,7 @@ it("opens a thread with a fresh route reference while setup is loading", async (
   expect(hook.setup()?.blocksSend).toBe(false);
 });
 
-it("retains the newest setup snapshot until the route changes", async () => {
+it("retains the newest setup snapshot until the server drops it or the route changes", async () => {
   const snapshot: WorktreeSetupSnapshot = {
     threadId,
     phase: "running",
@@ -93,10 +98,15 @@ it("retains the newest setup snapshot until the route changes", async () => {
   query.data = { ...snapshot, sequence: 1 };
   await hook.update();
   expect(hook.setup()?.worktreeSetup?.sequence).toBe(2);
+  // The server drops a setup only after it ends, so a held running one is stale.
   query.data = null;
   await hook.update();
-  expect(hook.setup()?.worktreeSetup).toEqual(snapshot);
+  expect(hook.setup()?.worktreeSetup).toBeNull();
 
+  query.data = snapshot;
+  await hook.update();
+  expect(hook.setup()?.worktreeSetup).toEqual(snapshot);
+  query.data = undefined;
   await hook.update({ environment: EnvironmentId.make("environment-two") });
   expect(hook.setup()?.worktreeSetup).toBeNull();
   query.data = snapshot;

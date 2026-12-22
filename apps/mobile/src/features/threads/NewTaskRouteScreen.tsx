@@ -436,7 +436,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     <View collapsable={false} className="flex-1 bg-sheet">
       {header}
 
-      <ScreenContent>
+      <ScreenContent avoidsKeyboard>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}

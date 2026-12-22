@@ -20,7 +20,6 @@ export function resolveThreadDetailsCardLayout({
   frame,
   overlapsDetailsCard = false,
   topInset = 0,
-  bottomInset = 0,
 }: {
   container: { width: number; height: number };
   // While a panel animates the container, the card fits only if it fits at both ends.
@@ -31,8 +30,6 @@ export function resolveThreadDetailsCardLayout({
   frame: PreviewMiniPlayerFrame | null;
   overlapsDetailsCard?: boolean;
   topInset?: number;
-  /** Space kept clear at the bottom, such as the composer the card floats beside. */
-  bottomInset?: number;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
   const x = container.width - width - gap;
@@ -42,11 +39,10 @@ export function resolveThreadDetailsCardLayout({
   if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
     return null;
   const y = gap + topInset;
-  const available = container.height - y - gap - bottomInset;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(available, frame.y - y - gap)
-      : available;
+      ? Math.min(container.height - y - gap, frame.y - y - gap)
+      : container.height - y - gap;
   if (height < 160) return null;
   return {
     x,

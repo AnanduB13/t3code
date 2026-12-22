@@ -4,7 +4,10 @@ import * as NodeChildProcess from "node:child_process";
 
 import * as Schema from "effect/Schema";
 
+import { JXA_STDIN_ARGS, sendJxaScript } from "../electron/MacJxa.ts";
 import { loadWindowsForegroundApi } from "../electron/WindowsForeground.ts";
+import macLookupScript from "./activeWindow.jxa.js?raw";
+import windowOwnersScript from "./windowOwners.jxa.js?raw";
 
 /** id is CGWindowNumber on macOS or HWND on Windows, matching the capture backend. */
 export type ActiveWindow = {
@@ -59,90 +62,37 @@ const decodeMacActiveWindowLookup = Schema.decodeUnknownSync(
   Schema.fromJsonString(MacActiveWindowLookup),
 );
 
-const MAC_LOOKUP_SCRIPT = `
-ObjC.import("CoreGraphics");
-ObjC.import("AppKit");
-function run() {
-  const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-  if (app.isNil()) return "";
-  const pid = app.processIdentifier;
-  let ownerName = String(app.localizedName.js || "");
-  const list = $.CGWindowListCopyWindowInfo(
-    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements,
-    $.kCGNullWindowID,
-  );
-  $.CFMakeCollectable(list);
-  const count = $.CFArrayGetCount(list);
-  const windows = [];
-  for (let i = 0; i < count; i++) {
-    const w = ObjC.castRefToObject($.CFArrayGetValueAtIndex(list, i));
-    if (w.objectForKey("kCGWindowOwnerPID").js !== pid) continue;
-    if (w.objectForKey("kCGWindowLayer").js !== 0) continue;
-    if (!ownerName) {
-      ownerName = String(ObjC.unwrap(w.objectForKey("kCGWindowOwnerName")) || "");
-    }
-    const b = ObjC.deepUnwrap(w.objectForKey("kCGWindowBounds"));
-    windows.push({
-      id: w.objectForKey("kCGWindowNumber").js,
-      title: String(ObjC.unwrap(w.objectForKey("kCGWindowName")) || ""),
-      bounds: { x: b.X, y: b.Y, width: b.Width, height: b.Height },
-      alpha: w.objectForKey("kCGWindowAlpha").js,
-    });
-  }
-  return JSON.stringify({
-    owner: {
-      name: ownerName,
-      processId: pid,
-      path: String(app.bundleURL.path.js || ""),
-      bundleId: String(app.bundleIdentifier.js || ""),
-    },
-    windows,
-  });
-}`;
-
 const decodeWindowOwners = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Number)),
 );
 
+/** The process that owns an on-screen window, by CGWindowNumber. Rejects when the window is gone. */
 export async function macWindowOwner(windowId: number) {
   if (!Number.isSafeInteger(windowId) || windowId <= 0) throw new Error("Invalid Mac window.");
-  const output = await runMacLookup(`
-ObjC.import("CoreGraphics");
-function run() {
-  const list = $.CGWindowListCopyWindowInfo(
-    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements,
-    $.kCGNullWindowID
-  );
-  $.CFMakeCollectable(list);
-  const owners = {};
-  for (let i = 0; i < $.CFArrayGetCount(list); i++) {
-    const w = ObjC.castRefToObject($.CFArrayGetValueAtIndex(list, i));
-    owners[w.objectForKey("kCGWindowNumber").js] = w.objectForKey("kCGWindowOwnerPID").js;
-  }
-  return JSON.stringify(owners);
-}`);
+  const output = await runMacLookup(windowOwnersScript);
   const pid = decodeWindowOwners(output)[String(windowId)];
   if (!pid || !Number.isSafeInteger(pid) || pid < 1)
     throw new Error("Mac window is no longer available.");
   return pid;
 }
 
-function runMacLookup(script = MAC_LOOKUP_SCRIPT): Promise<string> {
+function runMacLookup(script: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    NodeChildProcess.execFile(
+    const child = NodeChildProcess.execFile(
       "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", script],
+      JXA_STDIN_ARGS,
       { timeout: MAC_LOOKUP_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
       (error, stdout) => {
         if (error) reject(error);
         else resolve(stdout);
       },
     );
+    sendJxaScript(child.stdin, script);
   });
 }
 
 async function macActiveWindow(): Promise<ActiveWindow | undefined> {
-  const output = (await runMacLookup()).trim();
+  const output = (await runMacLookup(macLookupScript)).trim();
   if (!output) return undefined;
   const lookup = decodeMacActiveWindowLookup(output);
   const visible = lookup.windows.filter(

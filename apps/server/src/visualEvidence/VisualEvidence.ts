@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Finds the browser executable and checks capture files synchronously, outside any service.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

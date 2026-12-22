@@ -38,14 +38,7 @@ export function ThreadVisitSync() {
   const [sync] = useState(() =>
     createThreadVisitSync({
       readLocal: (key) => useUiStateStore.getState().threadLastVisitedAtById[key],
-      apply: (key, value) =>
-        useUiStateStore.setState((state) => {
-          if (state.threadLastVisitedAtById[key] === value) return state;
-          const visits = { ...state.threadLastVisitedAtById };
-          if (value === undefined) delete visits[key];
-          else visits[key] = value;
-          return { threadLastVisitedAtById: visits };
-        }),
+      apply: (key, value) => useUiStateStore.getState().applyServerThreadVisit(key, value),
       send,
     }),
   );

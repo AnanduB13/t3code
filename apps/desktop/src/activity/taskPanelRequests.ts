@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Mirrors the composer's short single-choice advance in a sandboxed preload.
+// oxlint-disable effecttsgo/global-timers -- Mirrors the composer's short single-choice advance in a sandboxed preload.
 import type {
   DesktopTask,
   DesktopTaskRequestTarget,

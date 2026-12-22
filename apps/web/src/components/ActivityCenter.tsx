@@ -1,6 +1,7 @@
 "use client";
 
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -24,7 +25,6 @@ import { useSystemNotificationAccess } from "../hooks/useSystemNotificationAcces
 import { cn } from "../lib/utils";
 import { useEnvironments } from "../state/environments";
 import { useProjects, useThreadShells } from "../state/entities";
-import { formatRelativeTimeLabel } from "../timestampFormat";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { hasDesktopNotifications } from "../threadNotifications";
 import { useUiStateStore } from "../uiStateStore";
@@ -66,8 +66,8 @@ export function ActivityCenter() {
   const [view, setView] = useState<ActivityView>("notifications");
   const lastVisitedAtByThreadKey = useUiStateStore((state) => state.threadLastVisitedAtById);
   const markThreadVisited = useUiStateStore((state) => state.markThreadVisited);
-  // Refresh relative labels once a minute without making every row own a timer.
-  useNowMinute();
+  // One clock for every relative label, so no row owns a timer.
+  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
 
   const gt = useGT();
   const messages = useMessages();
@@ -289,7 +289,7 @@ export function ActivityCenter() {
                         {entry.thread.title}
                       </span>
                       <span className="shrink-0 text-3xs text-muted-foreground/70">
-                        {formatRelativeTimeLabel(entry.since, undefined, messages)}
+                        {formatRelativeTimeLabel(entry.since, messages, nowMs)}
                       </span>
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground/75">
@@ -332,7 +332,7 @@ export function ActivityCenter() {
                           {notification.thread.title}
                         </span>
                         <span className="shrink-0 text-3xs text-muted-foreground/70">
-                          {formatRelativeTimeLabel(notification.completedAt, undefined, messages)}
+                          {formatRelativeTimeLabel(notification.completedAt, messages, nowMs)}
                         </span>
                       </span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground/75">
@@ -394,7 +394,7 @@ export function ActivityCenter() {
                           <span className="min-w-0 truncate">{contextLabel(entry.thread)}</span>
                           <span aria-hidden>·</span>
                           <span className="shrink-0">
-                            {gt`started ${{ time: formatRelativeTimeLabel(entry.startedAt, undefined, messages) }}`}
+                            {gt`started ${{ time: formatRelativeTimeLabel(entry.startedAt, messages, nowMs) }}`}
                           </span>
                         </span>
                       </span>

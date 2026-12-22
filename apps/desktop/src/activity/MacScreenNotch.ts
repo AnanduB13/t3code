@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Read AppKit display geometry through the system JXA bridge.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Read AppKit display geometry through the system JXA bridge.
 import * as NodeChildProcess from "node:child_process";
 import * as Schema from "effect/Schema";
 

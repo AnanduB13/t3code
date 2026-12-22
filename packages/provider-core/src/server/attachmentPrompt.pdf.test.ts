@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the prompt reads text the claim step wrote to disk.
+// oxlint-disable effecttsgo/node-builtin-import -- The prompt reads text the claim step wrote to disk.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

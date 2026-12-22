@@ -22,12 +22,14 @@ import {
 } from "../../chatWorkspaceLayout";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { isElectron } from "../../env";
 import { resolveThreadDetailRef, useThreadProjection, useThreadShell } from "../../state/entities";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useThreadPopout } from "../../threadPopoutStore";
 import ChatView from "../ChatView";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { SidebarInset } from "../ui/sidebar";
 
 const MIN_COLUMN_SIZE_PX = 160;
@@ -230,7 +232,10 @@ const ChatWorkspacePane = memo(function ChatWorkspacePane(props: {
 
   if (poppedOut) {
     return (
-      <div className="flex min-h-0 min-w-0 flex-1 bg-background">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        {isElectron ? (
+          <WorkspacePageHeader electron reserveNativeControls={props.reserveNativeControls} />
+        ) : null}
         <PoppedOutThreadState threadRef={props.threadRef} />
       </div>
     );

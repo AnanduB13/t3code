@@ -38,10 +38,13 @@ export function resolveChatCanvasLayout({
   detailsCard?: PreviewMiniPlayerObstacles["detailsCard"];
   findBar?: PreviewMiniPlayerObstacles["detailsCard"];
 }) {
-  // The details card floats over the chat instead of moving it; it stays above the composer.
-  const normalWidth = Math.max(0, Math.min(maxChatWidth, container.width - padding * 2));
-  const normalLeft = Math.max(padding, (container.width - normalWidth) / 2);
-  const chatLaneRight = container.width - padding;
+  const centeredWidth = Math.max(0, Math.min(maxChatWidth, container.width - padding * 2));
+  const laneRight = detailsCard
+    ? detailsCard.left - DETAILS_CARD_CLEARANCE
+    : container.width - padding;
+  const normalWidth = Math.max(0, Math.min(centeredWidth, laneRight - padding));
+  const canvasCenterLeft = (container.width - normalWidth) / 2;
+  const normalLeft = Math.max(padding, Math.min(canvasCenterLeft, laneRight - normalWidth));
   let chat = {
     left: normalLeft,
     width: normalWidth,
@@ -53,6 +56,7 @@ export function resolveChatCanvasLayout({
   if (preview && container.width > 0 && container.height > 0) {
     const explicitlySized = preview.width !== null;
     const canReflowChat =
+      normalWidth === centeredWidth &&
       container.width > padding + minChatWidth + PREVIEW_MINI_PLAYER_MIN_SIZE.width + GAP * 2;
     frame = resolvePreviewMiniPlayerFrame({ ...preview, container });
     // Reserve a chat lane only if the preview still has room to drag.
@@ -120,7 +124,7 @@ export function resolveChatCanvasLayout({
       if (width < minChatWidth) {
         const start = player.x + player.width + GAP;
         if (start <= normalLeft) return chat;
-        const endWidth = Math.min(maxChatWidth, chatLaneRight - start);
+        const endWidth = Math.min(maxChatWidth, laneRight - start);
         return endWidth >= minChatWidth ? laneAt(start, endWidth) : null;
       }
       const left = Math.min(normalLeft, player.x - GAP - width);
@@ -140,8 +144,8 @@ export function resolveChatCanvasLayout({
     else overlapsChat = true;
     if (overlapsChat && explicitlySized && canReflowChat) {
       const width = Math.min(normalWidth, minChatWidth);
-      const previewOnLeft = frame.x + frame.width / 2 < (padding + chatLaneRight) / 2;
-      chat = laneAt(previewOnLeft ? chatLaneRight - width : padding, width);
+      const previewOnLeft = frame.x + frame.width / 2 < (padding + laneRight) / 2;
+      chat = laneAt(previewOnLeft ? laneRight - width : padding, width);
     } else if (overlapsChat) {
       const obstacles = {
         detailsCard: cardObstacle,
@@ -185,7 +189,6 @@ export function resolveChatCanvasLayout({
   );
   // A wider HTML preview stays centered on the chat column while that fits, and
   // clear of the details card and a mini player on either side of the chat column.
-  const laneRight = detailsCard ? detailsCard.left - DETAILS_CARD_CLEARANCE : chatLaneRight;
   const playerOnLeft = frame !== null && frame.x + frame.width + GAP <= chat.left;
   const laneStart = frame && playerOnLeft ? frame.x + frame.width + GAP : padding;
   const laneEnd = frame && !playerOnLeft ? Math.min(laneRight, frame.x - GAP) : laneRight;

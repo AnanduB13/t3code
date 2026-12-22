@@ -1,5 +1,4 @@
-// @effect-diagnostics globalDate:off -- Sandboxed preload uses the browser clock without an Effect runtime.
-// @effect-diagnostics globalTimers:off -- One browser timer runs only while the panel is visible.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- The sandboxed preload has no Effect runtime: it reads the browser clock, and one timer runs only while the panel is visible.
 import { ipcRenderer } from "electron";
 import type {
   DesktopTask,

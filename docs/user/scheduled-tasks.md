@@ -16,7 +16,8 @@ Schedules:
 - **Every interval** repeats after a number of minutes, for example 120 for every two hours.
 - **Custom (cron)** takes a five-field cron expression (minute, hour, day of month,
   month, day of week) and the time zone it is read in, such as `0 9 * * 1-5` in
-  `Europe/London`. The form previews the next runs.
+  `Europe/London`. The form previews the next runs. Create these on the web or desktop
+  app; the phone app can edit an existing one.
 - **On webhook** runs for each request sent to the task's URL.
 
 A run the computer was off for is skipped for time and cron schedules, and runs

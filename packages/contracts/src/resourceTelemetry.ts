@@ -120,26 +120,6 @@ export function hostPressureCulprit(
   return pressure.heaviestAgents.find((agent) => agent.threadId === threadId) ?? null;
 }
 
-const GiB = 1024 ** 3;
-
-/**
- * How short of free space a volume is: severe below 5 GiB or 5% free, elevated below 20 GiB or
- * 15%, whichever is smaller. With the previous level, a level is left only a quarter above where
- * it was entered, so it does not flicker.
- */
-export function hostDiskSpaceLevel(
-  freeBytes: number,
-  totalBytes: number,
-  previous: HostPressureLevel = "none",
-): HostPressureLevel {
-  const below = (level: HostPressureLevel, limit: number) =>
-    freeBytes < (HOST_PRESSURE_RANK[previous] >= HOST_PRESSURE_RANK[level] ? limit * 1.25 : limit);
-  if (below("severe", Math.min(5 * GiB, totalBytes * 0.05))) return "severe";
-  return below("elevated", Math.min(20 * GiB, totalBytes * 0.15)) ? "elevated" : "none";
-}
-
-const Share = Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
-
 export const HostDiskSnapshot = Schema.Struct({
   /** Mount point or drive root, such as `/`, `/work`, `/Volumes/External`, or `C:\`. */
   mount: NonBlankString,
@@ -149,26 +129,14 @@ export const HostDiskSnapshot = Schema.Struct({
   totalBytes: NonNegativeInt,
   /** True when T3 Code keeps its data or worktrees on this volume. */
   isT3Storage: Schema.optionalKey(Schema.Boolean),
-  /** The drive's model, where the server can read it (Linux). */
-  model: Schema.optionalKey(TrimmedNonEmptyString),
-  /** Share of the sample it had a read or write in flight, where the server can read it (Linux). */
-  busy: Schema.optionalKey(Share),
+  /** A Windows drive mounted in WSL can also hold the distro's virtual disk. */
+  isWslDrive: Schema.optionalKey(Schema.Boolean),
 });
 export type HostDiskSnapshot = typeof HostDiskSnapshot.Type;
 
-export const HostGpu = Schema.Struct({
-  /** The kernel's name for the card, as in `card0`. */
-  id: Schema.String,
-  vendor: Schema.NullOr(Schema.String),
-  utilization: Schema.NullOr(Share),
-  memoryUsedBytes: Schema.NullOr(NonNegativeInt),
-  memoryTotalBytes: Schema.NullOr(NonNegativeInt),
-});
-export type HostGpu = typeof HostGpu.Type;
-
 export const HostResourcesSnapshot = Schema.Struct({
   sampledAt: NonNegativeInt,
-  cpuUtilization: Schema.NullOr(Share),
+  cpuUtilization: Schema.NullOr(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
   cpuCount: NonNegativeInt,
   availableMemoryBytes: NonNegativeInt,
   totalMemoryBytes: NonNegativeInt,
@@ -177,8 +145,6 @@ export const HostResourcesSnapshot = Schema.Struct({
   diskTotalBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
   /** Mounted local storage volumes on the host; absent from older servers or when unreadable. */
   disks: Schema.optionalKey(Schema.Array(HostDiskSnapshot)),
-  /** GPUs whose driver reports their load (Linux); absent where there are none or elsewhere. */
-  gpus: Schema.optionalKey(Schema.Array(HostGpu)),
 });
 export type HostResourcesSnapshot = typeof HostResourcesSnapshot.Type;
 

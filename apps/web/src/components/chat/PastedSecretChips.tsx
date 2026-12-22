@@ -1,53 +1,66 @@
-// Adapted from Maria's inline key review in pingdotgg/t3code#57906.
-import { maskSecret, variableNameError } from "@t3tools/client-runtime/text-paste";
-import * as Redacted from "effect/Redacted";
+import {
+  pastedSecretNameProblem,
+  secretRequestPrivacyNote,
+} from "@t3tools/client-runtime/secret-request";
+import type { SecretReference } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
-  CheckIcon,
   ChevronDownIcon,
   EyeIcon,
   EyeOffIcon,
   KeyRoundIcon,
-  PencilIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Textarea } from "../ui/textarea";
-import type { PendingKey } from "./secretPasteReview";
 
-interface ChipProps {
-  readonly items: readonly PendingKey[];
+export type PastedKey = {
+  readonly id: number;
+  readonly name: string;
+  readonly value: string;
+  readonly text: string;
+  /** Saved by reading this through a secret provider; `value` then holds the reference text. */
+  readonly reference?: SecretReference;
+};
+
+interface PastedSecretChipsProps {
+  readonly items: readonly PastedKey[];
+  readonly savedNames: readonly string[];
   readonly busy: boolean;
-  readonly local: boolean;
-  readonly onRemove: (item: PendingKey) => void;
-  readonly onPlain: (item: PendingKey) => void;
-  readonly onChange: (item: PendingKey) => void;
-  readonly onReplace: (item: PendingKey) => void;
-  readonly onPaste: (text: string) => boolean;
+  readonly onRemove: (id: number) => void;
+  readonly onPlain: (id: number) => void;
+  readonly onRename: (id: number, name: string) => void;
+  readonly onReplace: (id: number) => void;
+  /** Also offers to keep a key as a project variable; `local` ones go to `.env.local`. */
+  readonly project: { readonly local: boolean; readonly onKeep: (id: number) => void } | null;
 }
 
-export function PastedSecretChips(props: ChipProps & { compactAction: ReactNode }) {
-  const seen = new Set<string>();
+export function PastedSecretChips(props: PastedSecretChipsProps) {
+  const seen = new Set(props.savedNames);
   return (
-    <div className="flex max-h-[min(30dvh,12rem)] flex-wrap gap-1.5 overflow-y-auto p-0.5">
+    <div className="flex flex-wrap gap-1.5">
       {props.items.map((item) => {
         const duplicate = seen.has(item.name);
         seen.add(item.name);
-        const warning = duplicate || !Redacted.value(item.value);
-        const Icon = warning ? TriangleAlertIcon : KeyRoundIcon;
+        const Icon = duplicate ? TriangleAlertIcon : KeyRoundIcon;
         return (
           <Popover key={item.id}>
             <PopoverTrigger
               disabled={props.busy}
               render={
-                <Button type="button" size="xs" variant={warning ? "warning-outline" : "outline"} />
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={duplicate ? "warning-outline" : "outline"}
+                />
               }
             >
               <Icon aria-hidden className="text-warning-foreground" />
-              <span className="max-w-[min(55vw,14rem)] truncate">{item.name}</span>
+              <span dir="auto" className="max-w-[min(55vw,14rem)] truncate">
+                {item.name}
+              </span>
               <ChevronDownIcon aria-hidden />
             </PopoverTrigger>
             <PopoverPopup
@@ -62,27 +75,26 @@ export function PastedSecretChips(props: ChipProps & { compactAction: ReactNode 
           </Popover>
         );
       })}
-      {props.compactAction}
     </div>
   );
 }
 
-function KeyDetails(props: ChipProps & { item: PendingKey; duplicate: boolean }) {
+function KeyDetails(props: PastedSecretChipsProps & { item: PastedKey; duplicate: boolean }) {
   const { item, duplicate, busy } = props;
+  // A secret provider's reference is not the key itself, so a project cannot keep it.
+  const project = item.reference === undefined ? props.project : null;
   const gt = useGT();
-  const m = useMessages();
+  const messages = useMessages();
   const [revealed, setRevealed] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(item.name);
-  const error = name === item.name ? null : variableNameError([name]);
-  const taken = name !== item.name && props.items.some((key) => key.name === name);
-  const rename = () => {
-    if (!error && !taken && !busy && name !== item.name) props.onChange({ ...item, name });
-  };
-  const raw = Redacted.value(item.value);
-  const multiline = /[\r\n]/.test(raw);
-  const edit = (value: string) => props.onChange({ ...item, value: Redacted.make(value) });
+  const trimmedName = name.trim();
+  const canRename =
+    trimmedName !== item.name &&
+    pastedSecretNameProblem(trimmedName, [
+      ...props.savedNames,
+      ...props.items.map((key) => key.name),
+    ]) === null;
   if (confirming)
     return (
       <div className="space-y-2 text-xs">
@@ -98,7 +110,7 @@ function KeyDetails(props: ChipProps & { item: PendingKey; duplicate: boolean })
             disabled={busy}
             variant="destructive"
             size="xs"
-            onClick={() => props.onPlain(item)}
+            onClick={() => props.onPlain(item.id)}
           >
             <T>Paste as is</T>
           </Button>
@@ -114,115 +126,47 @@ function KeyDetails(props: ChipProps & { item: PendingKey; duplicate: boolean })
           aria-label={gt`Key name`}
           autoComplete="off"
           spellCheck={false}
-          maxLength={128}
           value={name}
           disabled={busy}
-          aria-invalid={Boolean(error) || taken}
-          onPaste={(event) => {
-            if (props.onPaste(event.clipboardData.getData("text/plain"))) {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-          }}
-          onChange={(event) => setName(event.currentTarget.value.toUpperCase())}
+          onChange={(event) => setName(event.currentTarget.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
-              rename();
+              if (canRename) props.onRename(item.id, trimmedName);
             }
           }}
         />
-        {name !== item.name && (
+        {trimmedName !== item.name ? (
           <Button
             type="button"
             size="xs"
-            disabled={Boolean(error) || taken || busy}
-            onClick={rename}
+            disabled={!canRename || busy}
+            onClick={() => props.onRename(item.id, trimmedName)}
           >
             <T>Rename</T>
           </Button>
-        )}
+        ) : null}
       </div>
-      {(error || taken) && (
-        <p role="alert" className="text-destructive">
-          {error ? m(error) : gt`Duplicate key name`}
-        </p>
-      )}
-      <div className="flex items-center gap-1">
-        {editing ? (
-          multiline && revealed ? (
-            <Textarea
-              rows={3}
-              disabled={busy}
-              autoFocus
-              aria-label={gt`Secret value`}
-              autoComplete="off"
-              spellCheck={false}
-              value={raw}
-              onChange={(event) => edit(event.currentTarget.value)}
-            />
-          ) : (
-            <Input
-              size="compact"
-              font="mono"
-              autoFocus
-              autoComplete="off"
-              spellCheck={false}
-              type={revealed ? "text" : "password"}
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore
-              aria-label={gt`Secret value`}
-              aria-invalid={!raw}
-              disabled={busy}
-              readOnly={multiline}
-              value={multiline ? maskSecret(raw) : raw}
-              onFocus={(event) => event.currentTarget.select()}
-              onPaste={(event) => {
-                const value = event.clipboardData.getData("text/plain");
-                if (multiline || /[\r\n]/.test(value)) {
-                  event.preventDefault();
-                  edit(value);
-                }
-              }}
-              onChange={(event) => edit(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setEditing(false);
-                }
-              }}
-            />
-          )
-        ) : (
-          <code className="max-h-32 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-all">
-            {revealed ? raw : maskSecret(raw)}
-          </code>
-        )}
+      <div className="flex items-center justify-between gap-2">
+        <code className="max-h-32 min-w-0 overflow-y-auto break-all whitespace-pre-wrap">
+          {revealed
+            ? item.value
+            : // The last characters of a password would give most of it away.
+              `•••• •••• ${item.value.length > 12 ? item.value.trimEnd().slice(-4) : ""}`}
+        </code>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          disabled={busy}
-          aria-label={editing ? gt`Done` : gt`Edit secret value`}
-          onClick={() => setEditing(!editing)}
-        >
-          {editing ? <CheckIcon aria-hidden /> : <PencilIcon aria-hidden />}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={revealed ? gt`Hide secret value` : gt`Show secret value`}
+          aria-label={gt`Show ${{ label: item.name }}`}
           aria-pressed={revealed}
           onClick={() => setRevealed(!revealed)}
         >
           {revealed ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
         </Button>
       </div>
-      {duplicate && (
+      {duplicate ? (
         <div className="flex flex-wrap items-center justify-between gap-1 text-warning-foreground">
           <T>Duplicate key name</T>
           <Button
@@ -230,36 +174,54 @@ function KeyDetails(props: ChipProps & { item: PendingKey; duplicate: boolean })
             size="xs"
             variant="warning-outline"
             disabled={busy}
-            onClick={() => props.onReplace(item)}
+            onClick={() => props.onReplace(item.id)}
           >
             <T>Replace existing</T>
           </Button>
         </div>
-      )}
+      ) : null}
       <p className="text-muted-foreground">
-        {props.local
-          ? gt`Saved as plain text in the project root. Chat gets the name.`
-          : gt`Chat gets the name. Project commands can read the value.`}
+        {secretRequestPrivacyNote({ delivery: "file" }, messages)}
       </p>
+      {project ? (
+        <p className="text-muted-foreground">
+          {project.local
+            ? gt`Keep in project writes it to .env.local as plain text.`
+            : gt`Keep in project saves it for every agent in this project until you remove it.`}
+        </p>
+      ) : null}
       <div className="flex flex-wrap justify-between gap-1">
         <Button
           type="button"
           size="xs"
           variant="ghost-destructive"
           disabled={busy}
-          onClick={() => props.onRemove(item)}
+          onClick={() => props.onRemove(item.id)}
         >
           <T>Remove</T>
         </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={busy || !raw}
-          onClick={() => setConfirming(true)}
-        >
-          <T>Paste as is</T>
-        </Button>
+        <div className="flex flex-wrap gap-1">
+          {project ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busy || duplicate}
+              onClick={() => project.onKeep(item.id)}
+            >
+              <T>Keep in project</T>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+          >
+            <T>Paste as is</T>
+          </Button>
+        </div>
       </div>
     </div>
   );

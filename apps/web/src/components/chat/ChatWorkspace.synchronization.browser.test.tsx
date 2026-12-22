@@ -1,31 +1,16 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AVAILABLE_CONNECTION_STATE,
-  EnvironmentSupervisor,
-  PrimaryConnectionTarget,
-  type PreparedConnection,
-} from "@t3tools/client-runtime/connection";
-import { Persistence } from "@t3tools/client-runtime/platform";
-import type { RpcSession, WsRpcProtocolClient } from "@t3tools/client-runtime/rpc";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   createEnvironmentThreadDetailAtoms,
+  createEnvironmentThreadStateAtoms,
   EMPTY_ENVIRONMENT_THREAD_STATE,
-  makeEnvironmentThreadState,
-  ThreadSnapshotLoader,
+  EnvironmentThreads,
+  type EnvironmentThreadState,
 } from "@t3tools/client-runtime/state/threads";
-import {
-  EnvironmentId,
-  EventId,
-  MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
-  type ThreadId,
-  type OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, type ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -79,88 +64,37 @@ it.effect("receives new-thread responses without reloading after visiting the un
     const projection = makeThreadProjectionFixture();
     const environmentId = EnvironmentId.make("environment");
     const ref = { environmentId, threadId: projection.thread.id };
-    const target = new PrimaryConnectionTarget({
-      environmentId,
-      label: "Test",
-      httpBaseUrl: "https://environment.example.test",
-      wsBaseUrl: "wss://environment.example.test",
-    });
-    const events = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
-    const subscriptions = yield* Queue.unbounded<void>();
-    const client = {
-      [ORCHESTRATION_V2_WS_METHODS.subscribeThread]: () =>
-        Stream.unwrap(
-          Queue.offer(subscriptions, undefined).pipe(Effect.as(Stream.fromQueue(events))),
-        ),
-    } as unknown as WsRpcProtocolClient;
-    const session: RpcSession = {
-      client,
-      initialConfig: Effect.succeed({ threadResumeCompletionMarker: true } as never),
-      subscribeServerConfig: (input) => client.subscribeServerConfig(input ?? {}),
-      ready: Effect.void,
-      probe: Effect.void,
-      inboundFrames: Effect.succeed(0),
-      awaitingReply: Effect.succeed(false),
-      closed: Effect.never,
-    };
-    const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-      target,
-      state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-      session: yield* SubscriptionRef.make(Option.some(session)),
-      prepared: yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(
-        Option.some({
-          environmentId,
-          label: target.label,
-          httpBaseUrl: target.httpBaseUrl,
-          socketUrl: target.wsBaseUrl,
-          httpAuthorization: null,
-          target,
-        }),
-      ),
-      connect: Effect.void,
-      disconnect: Effect.void,
-      retryNow: Effect.void,
+    const answered = yield* SubscriptionRef.make<EnvironmentThreadState>({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.some(projection),
+      status: "live",
     });
     let created = false;
-    let snapshotLoads = 0;
-    const runtime = Atom.runtime(
-      Layer.mergeAll(
-        Layer.succeed(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-        Layer.succeed(Persistence.EnvironmentCacheStore, {
-          loadShell: () => Effect.succeedNone,
-          saveShell: () => Effect.void,
-          loadThread: () => Effect.succeedNone,
-          saveThread: () => Effect.void,
-          removeThread: () => Effect.void,
-          loadServerConfig: () => Effect.succeedNone,
-          saveServerConfig: () => Effect.void,
-          loadVcsRefs: () => Effect.succeedNone,
-          saveVcsRefs: () => Effect.void,
-          removeVcsRefs: () => Effect.void,
-          clearVcsRefs: () => Effect.void,
-          clear: () => Effect.void,
-        }),
-        Layer.succeed(ThreadSnapshotLoader, {
-          load: () =>
-            Effect.sync(() => {
-              snapshotLoads++;
-              return created
-                ? {
-                    _tag: "present" as const,
-                    snapshot: { snapshotSequence: 0, projection },
-                  }
-                : { _tag: "missing" as const };
-            }),
-        }),
+    let reads = 0;
+    const threadStates = createEnvironmentThreadStateAtoms(
+      Atom.runtime(
+        Layer.succeed(
+          EnvironmentThreads.EnvironmentThreads,
+          EnvironmentThreads.EnvironmentThreads.of({
+            changes: () =>
+              Stream.suspend(() => {
+                reads += 1;
+                return created
+                  ? SubscriptionRef.changes(answered)
+                  : Stream.concat(
+                      Stream.make({ ...EMPTY_ENVIRONMENT_THREAD_STATE, status: "deleted" as const }),
+                      Stream.never,
+                    );
+              }),
+            loadEarlier: () => Effect.succeed({ _tag: "noop" as const }),
+            reconcilePendingWork: () => Effect.void,
+            saveLatestPage: () => Effect.void,
+          }),
+        ),
       ),
+      { threadShellAtom: () => sources.shell! },
     );
-    const state = runtime.atom(
-      Stream.unwrap(
-        makeEnvironmentThreadState(ref.threadId).pipe(Effect.map(SubscriptionRef.changes)),
-      ),
-      { initialValue: EMPTY_ENVIRONMENT_THREAD_STATE },
-    );
-    sources.details = createEnvironmentThreadDetailAtoms(() => state);
+    sources.details = createEnvironmentThreadDetailAtoms(threadStates.stateAtom);
     sources.shell = Atom.make<EnvironmentThreadShell | null>(null);
     const registry = yield* Effect.acquireRelease(
       Effect.sync(() => AtomRegistry.make()),
@@ -184,7 +118,7 @@ it.effect("receives new-thread responses without reloading after visiting the un
     const screen = yield* Effect.acquireDisposable(
       Effect.promise(() => render(workspace("draft"))),
     );
-    expect(snapshotLoads).toBe(0);
+    expect(reads).toBe(0);
 
     created = true;
     yield* Effect.promise(() =>
@@ -193,7 +127,6 @@ it.effect("receives new-thread responses without reloading after visiting the un
       ),
     );
     yield* Effect.promise(() => screen.rerender(workspace("server")));
-    yield* Queue.take(subscriptions);
     const response = "This response appears without a reload";
     const observed = new Promise<void>((resolve) => {
       const stop = registry.subscribe(sources.details!.threadAtom(ref), (thread) => {
@@ -203,35 +136,30 @@ it.effect("receives new-thread responses without reloading after visiting the un
         }
       });
     });
-    yield* Queue.offerAll(events, [
-      { kind: "synchronized" },
-      {
-        kind: "event",
-        sequence: 1,
-        event: {
-          id: EventId.make("response"),
-          type: "message.updated",
-          threadId: ref.threadId,
-          occurredAt: projection.thread.createdAt,
-          payload: {
+    yield* SubscriptionRef.update(answered, (state) => ({
+      ...state,
+      data: Option.some({
+        ...projection,
+        messages: [
+          {
             id: MessageId.make("response"),
             threadId: ref.threadId,
             runId: null,
             nodeId: null,
-            role: "assistant",
+            role: "assistant" as const,
             text: response,
             streaming: false,
             attachments: [],
-            createdBy: "agent",
-            creationSource: "provider",
+            createdBy: "agent" as const,
+            creationSource: "provider" as const,
             createdAt: projection.thread.createdAt,
             updatedAt: projection.thread.createdAt,
           },
-        },
-      },
-    ]);
+        ],
+      }),
+    }));
     yield* Effect.promise(async () => act(() => observed));
     expect(screen.container.querySelector("p")?.textContent).toBe(response);
-    expect(snapshotLoads).toBe(1);
+    expect(reads).toBe(1);
   }),
 );

@@ -33,12 +33,7 @@ function run(
   });
 }
 
-export async function voiceAnswer(
-  helper: string,
-  model: VoiceModel,
-  prompt: string,
-  signal: AbortSignal,
-) {
+async function voiceAnswer(helper: string, model: VoiceModel, prompt: string, signal: AbortSignal) {
   if (model === "apple") return run(helper, ["local-answer"], prompt, 10000, signal);
   const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-voice-"));
   try {

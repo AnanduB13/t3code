@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off preferSchemaOverJson:off - External CLI and HTTP discovery boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- External CLI and HTTP discovery boundary.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import type {

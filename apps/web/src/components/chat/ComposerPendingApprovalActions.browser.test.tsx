@@ -1,4 +1,4 @@
-import { RuntimeRequestId, type ProviderApprovalOption } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, type ProviderApprovalOption } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -8,6 +8,7 @@ async function renderActions(options?: ReadonlyArray<ProviderApprovalOption>) {
   const onRespond = vi.fn(async () => undefined);
   const screen = await render(
     <ComposerPendingApprovalActions
+      environmentId={EnvironmentId.make("environment-1")}
       requestId={RuntimeRequestId.make("approval-1")}
       canRespond
       isResponding={false}

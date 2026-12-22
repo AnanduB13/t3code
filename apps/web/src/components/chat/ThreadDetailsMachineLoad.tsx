@@ -1,4 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  type HostStorageSummary,
+  percentOf,
+  summarizeHostStorage,
+} from "@t3tools/client-runtime/host-storage";
 import type { EnvironmentId, HostPressureLevel, HostResourcesSnapshot } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
@@ -8,7 +13,6 @@ import { formatBytes } from "../../lib/formatBytes";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { HiddenThreadContext } from "./backgroundThread";
-import { type HostDriveRow, hostDriveRows, percentOf } from "./ThreadDetailsMachineLoad.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { UsageRow, type UsageTone } from "./ThreadDetailsUsage";
 
@@ -31,51 +35,116 @@ const readServerDocumentVisible = () => true;
 const toneOf = (level: HostPressureLevel | undefined): UsageTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
 
-// A gauge: its color follows how busy the processor is, also while no work waits for one.
-const BUSY = 0.6;
-const SATURATED = 0.9;
-function gaugeToneOf(utilization: number | null, level?: HostPressureLevel): UsageTone {
-  const busy = utilization ?? 0;
-  if (level === "severe" || busy >= SATURATED) return "error";
-  return level === "elevated" || busy >= BUSY ? "warning" : null;
-}
-// A drive this busy says so in its row; the tooltip always gives the share.
-const DRIVE_BUSY = 0.5;
-
-function DriveTooltip({ drive }: { readonly drive: HostDriveRow }) {
+function DiskTooltip({
+  storage,
+  diskPressure,
+  pressureFreeBytes,
+}: {
+  readonly storage: HostStorageSummary;
+  readonly diskPressure: HostPressureLevel | undefined;
+  readonly pressureFreeBytes: number | null | undefined;
+}) {
   const gt = useGT();
-  const free = formatBytes(drive.freeBytes);
-  const busy = drive.busy === null ? null : percentOf(drive.busy);
+  const primaryFree = formatBytes(storage.primary.freeBytes);
+  const primaryTotal = formatBytes(storage.primary.totalBytes);
+  const diskCount = storage.disks.length;
+  const hasWarning = diskPressure === "severe" || diskPressure === "elevated";
+  const warningFreeBytes =
+    storage.primarySource === "t3"
+      ? pressureFreeBytes != null
+        ? Math.min(storage.primary.freeBytes, pressureFreeBytes)
+        : storage.primary.freeBytes
+      : (pressureFreeBytes ?? null);
+  const warningFree = warningFreeBytes === null ? null : formatBytes(warningFreeBytes);
+  const singleDiskMatchesGauge =
+    diskCount === 1 &&
+    (storage.primarySource === "disks" ||
+      (storage.disks[0]!.totalBytes === storage.primary.totalBytes &&
+        storage.disks[0]!.freeBytes === storage.primary.freeBytes));
+  const showDiskBreakdown = diskCount > 1 || (diskCount === 1 && !singleDiskMatchesGauge);
+
+  let summaryHeadline: string;
+  let summaryDetail: string;
+  if (diskCount > 1 && storage.combined !== null) {
+    const totalUsed = formatBytes(storage.combined.usedBytes);
+    const totalCapacity = formatBytes(storage.combined.totalBytes);
+    const totalFree = formatBytes(storage.combined.freeBytes);
+    summaryHeadline = gt`${{ free: totalFree }} free across ${plural(
+      { count: diskCount },
+      {
+        one: part`${{ count: diskCount }} disk`,
+        other: part`${{ count: diskCount }} disks`,
+      },
+    )}`;
+    summaryDetail = gt`${{ used: totalUsed }} / ${{ total: totalCapacity }} used (${{ percent: storage.combined.usedPercent }}%)`;
+  } else if (singleDiskMatchesGauge) {
+    summaryHeadline = gt`${{ free: primaryFree }} free of ${{ total: primaryTotal }}`;
+    summaryDetail = gt`${{ percent: storage.primary.usedPercent }}% used · 1 disk · ${{ name: storage.disks[0]!.displayName }}`;
+  } else {
+    summaryHeadline = gt`${{ free: primaryFree }} free of ${{ total: primaryTotal }}`;
+    summaryDetail = gt`${{ percent: storage.primary.usedPercent }}% used`;
+  }
+
   return (
-    <div className="flex flex-col gap-0.5 text-foreground">
-      {drive.spaceLevel === "severe" ? (
+    <>
+      {diskPressure === "severe" ? (
         <>
           <span className="text-error-foreground">
-            {gt`Almost out of disk space · ${{ free }} free`}
+            {warningFree !== null
+              ? gt`Almost out of disk space · ${{ free: warningFree }} free`
+              : gt`Almost out of disk space`}
           </span>
-          {drive.isT3Storage ? (
-            <span className="text-muted-foreground">
-              {gt`Agents fail once the disk is full. Free space or remove unused worktrees.`}
-            </span>
-          ) : null}
+          <span className="text-muted-foreground">
+            {gt`Agents fail once the disk is full. Free space or remove unused worktrees.`}
+          </span>
         </>
-      ) : drive.spaceLevel === "elevated" ? (
+      ) : diskPressure === "elevated" ? (
         <span className="text-warning-foreground">
-          {gt`Running low on disk space · ${{ free }} free`}
+          {warningFree !== null
+            ? gt`Running low on disk space · ${{ free: warningFree }} free`
+            : gt`Running low on disk space`}
         </span>
       ) : null}
-      {drive.model !== null ? <span>{drive.model}</span> : null}
-      <span>{gt`${{ free }} free of ${{ total: formatBytes(drive.totalBytes) }}`}</span>
-      {busy !== null ? <span>{gt`Reading or writing ${{ busy }}% of the time`}</span> : null}
-      {drive.mount !== null ? <span className="text-muted-foreground">{drive.mount}</span> : null}
-      {drive.isT3Storage ? (
-        <span className="text-muted-foreground">{gt`Where T3 Code keeps its data and worktrees`}</span>
+      <div
+        className={
+          hasWarning
+            ? "mt-1.5 flex flex-col gap-0.5 border-t border-border/60 pt-1.5"
+            : "flex flex-col gap-0.5"
+        }
+      >
+        <span className="text-foreground">{summaryHeadline}</span>
+        <span className="text-muted-foreground">{summaryDetail}</span>
+      </div>
+      {showDiskBreakdown ? (
+        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 tabular-nums">
+          {storage.disks.map((disk) => (
+            <div key={disk.mount} className="col-span-3 grid grid-cols-subgrid items-baseline">
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span
+                  dir={disk.displayName === disk.mount ? "ltr" : "auto"}
+                  className="truncate text-foreground"
+                >
+                  {disk.displayName}
+                </span>
+                {disk.isT3Storage ? (
+                  <span className="shrink-0 text-3xs text-muted-foreground">T3</span>
+                ) : null}
+              </span>
+              <span className="whitespace-nowrap text-end text-foreground/80">
+                {`${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`}
+              </span>
+              <span className="whitespace-nowrap text-end text-muted-foreground">
+                {`${disk.usedPercent}%`}
+              </span>
+            </div>
+          ))}
+        </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
-/** CPU, memory, drives and GPUs of the machine the thread runs on, each colored by its own trouble. */
+/** CPU, memory and disk on the machine the thread runs on, colored by whether work there stalls. */
 export function ThreadDetailsMachineLoad({
   environmentId,
 }: {
@@ -109,10 +178,10 @@ export function ThreadDetailsMachineLoad({
   if (!connected || sample === null || sample === staleSample) return null;
   const snapshot = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
-  const cpuWaits = pressure !== undefined && pressure.cpu !== "none";
-  const diskSpeedTone = toneOf(pressure?.io);
-  const drives = hostDriveRows(snapshot, pressure?.disk);
-  const gpus = snapshot.gpus ?? [];
+  const storage = summarizeHostStorage(snapshot);
+  const cpuTone = toneOf(pressure?.cpu);
+  const ioTone = toneOf(pressure?.io);
+  const ioDetail = gt`Some tasks are waiting for disk reads or writes.`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -120,12 +189,11 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      {/* Values stay on one line; a long drive name is cut short instead. */}
-      <div className="grid grid-cols-[minmax(0,auto)_minmax(1.5rem,1fr)_max-content] gap-x-3 text-xs">
+      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
         <UsageRow
           label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
-          tone={gaugeToneOf(snapshot.cpuUtilization, pressure?.cpu)}
+          tone={cpuTone}
           muted
           value={
             snapshot.cpuUtilization === null
@@ -134,7 +202,7 @@ export function ThreadDetailsMachineLoad({
           }
           tooltip={
             <span className="text-foreground">
-              {!cpuWaits
+              {cpuTone === null
                 ? gt`${plural(
                     { count: snapshot.cpuCount },
                     {
@@ -142,7 +210,7 @@ export function ThreadDetailsMachineLoad({
                       other: part`${{ count: snapshot.cpuCount }} CPUs`,
                     },
                   )}`
-                : gt`Work waits for a free CPU most of the time, so agents and builds run slowly.`}
+                : gt`Some tasks are waiting for a free CPU.`}
             </span>
           }
         />
@@ -162,84 +230,37 @@ export function ThreadDetailsMachineLoad({
             </span>
           }
         />
-        {drives.map((drive) => {
-          const free = formatBytes(drive.freeBytes);
-          return (
-            <UsageRow
-              key={drive.key}
-              label={drive.name ?? gt({ context: "machine load row label" })`Disk`}
-              fill={drive.usedPercent}
-              tone={toneOf(drive.spaceLevel)}
-              muted
-              value={
-                drive.busy !== null && drive.busy >= DRIVE_BUSY
-                  ? gt({
-                      context: "a drive's free space, while it reads or writes",
-                    })`${{ free }} free · busy`
-                  : gt`${{ free }} free`
-              }
-              tooltip={<DriveTooltip drive={drive} />}
-            />
-          );
-        })}
-        {/* A slow disk has no gauge of its own, so its row appears only while work waits on it. */}
-        {diskSpeedTone !== null ? (
+        {storage !== null ? (
           <UsageRow
-            label={gt({ context: "machine load row label" })`Disk speed`}
-            fill={null}
-            tone={diskSpeedTone}
+            label={gt({ context: "machine load row label" })`Disk`}
+            fill={storage.primary.usedPercent}
+            tone={toneOf(pressure?.disk)}
             muted
-            value={
-              diskSpeedTone === "error"
-                ? gt({ context: "disk speed" })`Very slow`
-                : gt({ context: "disk speed" })`Slow`
-            }
+            value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
+            ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
             tooltip={
-              <span className="text-foreground">
-                {gt`Work waits on disk reads and writes, so agents run slowly.`}
-              </span>
+              <DiskTooltip
+                storage={storage}
+                diskPressure={pressure?.disk}
+                pressureFreeBytes={pressure?.diskFreeBytes}
+              />
             }
           />
         ) : null}
-        {gpus.map((gpu, index) => {
-          const memory =
-            gpu.memoryUsedBytes !== null &&
-            gpu.memoryTotalBytes !== null &&
-            gpu.memoryTotalBytes > 0
-              ? { used: gpu.memoryUsedBytes, total: gpu.memoryTotalBytes }
-              : null;
-          const memoryText =
-            memory === null ? null : `${formatBytes(memory.used)} / ${formatBytes(memory.total)}`;
-          const name = gt({ context: "machine load row label" })`GPU`;
-          return (
-            <UsageRow
-              key={gpu.id}
-              label={gpus.length > 1 ? `${name} ${index + 1}` : name}
-              fill={
-                gpu.utilization !== null
-                  ? percentOf(gpu.utilization)
-                  : memory === null
-                    ? null
-                    : percentOf(memory.used / memory.total)
-              }
-              tone={gaugeToneOf(gpu.utilization)}
-              muted
-              value={
-                gpu.utilization !== null
-                  ? `${percentOf(gpu.utilization)}%`
-                  : (memoryText ?? gt`Unavailable`)
-              }
-              tooltip={
-                <div className="flex flex-col gap-0.5 text-foreground">
-                  {gpu.vendor !== null ? <span>{gpu.vendor}</span> : null}
-                  {memoryText !== null ? (
-                    <span>{gt`${{ memory: memoryText }} video memory`}</span>
-                  ) : null}
-                </div>
-              }
-            />
-          );
-        })}
+        {ioTone !== null ? (
+          <UsageRow
+            label={gt({ context: "machine load row label" })`Disk I/O`}
+            fill={null}
+            tone={ioTone}
+            value={
+              ioTone === "error"
+                ? gt({ context: "disk I/O wait time" })`High wait time`
+                : gt({ context: "disk I/O wait time" })`Elevated wait time`
+            }
+            description={[ioDetail]}
+            tooltip={ioDetail}
+          />
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );

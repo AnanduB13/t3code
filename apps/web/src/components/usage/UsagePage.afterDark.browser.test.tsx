@@ -82,6 +82,7 @@ const environment = {
   isPending: false,
   error: null,
   summary: null,
+  accessRequests: [],
   canReadDiagnostics: true,
 };
 

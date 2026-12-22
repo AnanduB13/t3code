@@ -18,38 +18,16 @@ The composer renders Markdown live as you type and reveals raw markers when your
 
 ## Paste a secret
 
-Recognized keys appear as chips below your draft. Open a chip to rename, edit,
-reveal, or remove the key. If two keys share a name, rename one or choose
-**Replace existing** to replace the other pending key. This won't overwrite a
-saved variable.
-
-Choose **Secure key** or **Secure all** to save the keys. In the mobile app,
-choose **Store as variable**.
-
-By default, T3 encrypts the value on the project's server and inserts a reference such as
-`$OPENROUTER_API_KEY` in your draft. **Paste as is** puts the actual value,
-including any edits, in your draft. Detection can miss secrets, so check the
-draft before sending.
-
-To save new secrets in a file instead, open **Settings → Projects**, select the
-project, and choose **.env.local (plain text)** under **Project variables**.
-**Save to .env.local** appends to the file in the project root. Git must ignore
-the file and it must be untracked. Your app needs to load it. Anyone with file
-access, including agents, can read it. Edit or remove these values in the file.
-Switching back to **T3 (encrypted)** leaves existing values in place.
-
-For encrypted variables, starting with the next run, agent processes launched by T3 for this project can
-read the variable. Commands can print it, so only store values you trust the
-project to use. Shared OpenCode 2 servers and external provider servers don't
-inherit these variables. Manage or remove names in the project's settings. Running commands
-keep their current environment until they exit.
+Recognized keys and passwords stay out of your draft. On web and desktop they appear as chips
+below it; the mobile app asks what to do. Save them for this agent, or keep them in the project
+for every thread. See [When you paste API keys](./secrets.md#when-you-paste-api-keys).
 
 ## Attach files
 
 Attach up to **100 files** per message:
 
 - **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and oversized photos are resized automatically.
-- **Other files (including videos)**: Up to 50 MiB each (subject to environment limits). On web and desktop, an environment on this computer or one you reach directly over Tailscale takes files up to 2 GiB each. Video attachments pass a file path; only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
+- **Other files (including videos)**: Up to 50 MiB each (subject to environment limits). On web and desktop, you can attach files up to 2 GiB each on this computer or over a direct LAN or Tailscale connection. Video attachments pass a file path. Only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
 Files upload to the environment's machine as soon as you attach them, and all uploads must finish before sending. Provider and model limits still apply.
 
@@ -198,8 +176,11 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 
 Type `/` for commands or `$` for skills from the selected environment and provider.
 
+Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
+
 - Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu** (under Advanced).
-- Provider commands must start the message; T3 Code commands (like `/model`) and `$` skills work on any line.
+- Provider commands must start the message. `/model` and `$` skills work on any line.
+- `/fork` opens a new thread with the conversation through the last completed agent reply.
 - `/compact` reduces context usage when supported by the provider.
 - `/clear` starts a fresh provider session in the same thread (earlier messages and diffs stay visible above a **New session** divider).
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.

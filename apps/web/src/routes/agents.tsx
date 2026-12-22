@@ -35,6 +35,7 @@ import type {
   HermesSession,
   EnvironmentId,
 } from "@t3tools/contracts";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -52,7 +53,6 @@ import { useAgentEnvironment } from "../components/agents/useAgentEnvironment";
 import { hermesAgentEnvironment } from "../state/hermesAgents";
 import { useEnvironmentQuery } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../timestampFormat";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../workspaceTitlebar";
 import {
   resolveHermesConnectionState,
@@ -126,7 +126,7 @@ function TaskRunView({
           ) : null}
           {timestamp ? (
             <span className="text-xs text-muted-foreground">
-              {formatRelativeTimeLabel(timestamp, undefined, m)}
+              {formatRelativeTimeLabel(timestamp, m)}
             </span>
           ) : null}
         </div>
@@ -828,7 +828,7 @@ function HermesEnvironmentWorkspace({
                             },
                           )}`}
                           {session.lastActive ? (
-                            <>· {formatRelativeTimeLabel(session.lastActive, undefined, m)}</>
+                            <>· {formatRelativeTimeLabel(session.lastActive, m)}</>
                           ) : null}
                         </span>
                       </button>
@@ -1055,7 +1055,7 @@ function HermesEnvironmentWorkspace({
                           <T>
                             Next run{" "}
                             <Var>
-                              {formatRelativeTimeLabel(selectedTask.job.nextRunAt, undefined, m)}
+                              {formatRelativeTimeLabel(selectedTask.job.nextRunAt, m)}
                             </Var>
                           </T>
                         </p>

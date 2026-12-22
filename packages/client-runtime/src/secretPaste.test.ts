@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { detectSecretPaste, variableNameError } from "./secretPaste.ts";
+import { detectComposerSecrets, detectSecretPaste, variableNameError } from "./secretPaste.ts";
 
 describe("secret paste", () => {
   it("replaces repeated credentials in prose, keeping selection content and whitespace", () => {
@@ -78,5 +78,45 @@ describe("secret paste", () => {
     expect(variableNameError(["NODE_OPTIONS"])).toBeTruthy();
     expect(variableNameError(["T3_MCP_BEARER_TOKEN"])).toBeTruthy();
     expect(variableNameError(["FOO_KEY", "EXAMPLE_TOKEN"])).toBeNull();
+  });
+});
+
+describe("keys pasted into a message box", () => {
+  const split = (text: string) => detectComposerSecrets(text)!;
+  const plain = (text: string) => split(text).secrets.map((secret) => secret.text);
+
+  it("keeps ordinary lines in the draft and gives each key its own entry", () => {
+    const { text, secrets } = split(
+      'Set up the app\nAPI_KEY="first-example"\nNODE_ENV=development\nDB_PASSWORD=second-example',
+    );
+    expect(text).toBe("Set up the app\nNODE_ENV=development\n");
+    expect(secrets).toEqual([
+      { name: "API_KEY", value: "first-example", text: 'API_KEY="first-example"' },
+      { name: "DB_PASSWORD", value: "second-example", text: "DB_PASSWORD=second-example" },
+    ]);
+  });
+
+  it("removes repeated values from prose without removing unrelated text", () => {
+    const { text, secrets } = split("Use first-example here.\nAPP_TOKEN=first-example");
+    expect(text).toBe("Use  here.\n");
+    expect(secrets).toHaveLength(1);
+  });
+
+  it("keeps multiline keys and quoted assignments out of a Windows-style draft", () => {
+    const pem = "-----BEGIN PRIVATE KEY-----\r\ndemo\r\n-----END PRIVATE KEY-----";
+    const paste = "export APP_TOKEN='demo-key'\r\n" + pem + "\r\nRun this";
+    expect(split(paste).text).toBe("Run this");
+    expect(plain(paste)).toEqual(["export APP_TOKEN='demo-key'", pem]);
+  });
+
+  it("names a known key by its format and counts a copy of it in the prose once", () => {
+    const key = "ghp_" + "aB3dEF7h".repeat(5).slice(0, 36);
+    const { text, secrets } = split(`Try ${key} first\n${key}\nDB_PASSWORD=second-example`);
+    expect(text).toBe("Try  first\n");
+    expect(secrets.map((secret) => secret.name)).toEqual(["GITHUB_TOKEN", "DB_PASSWORD"]);
+  });
+
+  it("leaves ordinary text alone", () => {
+    expect(detectComposerSecrets("normal text")).toBeNull();
   });
 });

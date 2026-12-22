@@ -1,6 +1,7 @@
 import { msg } from "gt-i18n";
 import { PROJECT_VARIABLE_NAME, type ProjectVariableProblem } from "@t3tools/contracts";
 import * as Redacted from "effect/Redacted";
+import { detectPastedSecrets } from "./secretRequest.ts";
 
 const prefixes: ReadonlyArray<readonly [string, string]> = [
   ["sk-or-", "OPENROUTER_API_KEY"],
@@ -72,7 +73,7 @@ export function detectSecretPaste(text: string): SecretPaste | null {
     )
       return;
     const name =
-      suggested && PROJECT_VARIABLE_NAME.test(suggested)
+      suggested && suggested.length <= 64 && PROJECT_VARIABLE_NAME.test(suggested)
         ? suggested
         : (prefixes.find(([prefix]) => value.startsWith(prefix))?.[1] ?? "API_KEY");
     matches.push({ start, value, name });
@@ -142,6 +143,54 @@ export function detectSecretPaste(text: string): SecretPaste | null {
       }
       return result + text.slice(cursor);
     },
+  };
+}
+
+/**
+ * Every key in a paste, for a message box: known API key formats first, so they keep their own
+ * names, then passwords, tokens, connection strings and private keys in the rest. `text` is what
+ * may enter the draft; a secret's own `text` is what pasting it as is puts back.
+ */
+export function detectComposerSecrets(text: string, formatted = text) {
+  const known = detectPastedSecrets(text, formatted);
+  const rest = known?.text ?? formatted;
+  const paste = detectSecretPaste(rest);
+  if (!paste) return known;
+  const found = paste.entries.map(({ name, value }) => {
+    const raw = Redacted.value(value);
+    return { name, value: raw, text: raw };
+  });
+  let cursor = 0;
+  let remaining = "";
+  for (const { start, end, index } of paste.occurrences) {
+    const before = rest.slice(cursor, start);
+    const lineStart = cursor + before.lastIndexOf("\n") + 1;
+    const prefix = rest.slice(lineStart, start);
+    const suffix = /^(["']?[ \t]*)(?:\r?\n|$)/.exec(rest.slice(end));
+    // A standalone assignment leaves with its key, including its original quoting.
+    if (
+      (lineStart === 0 || rest[lineStart - 1] === "\n") &&
+      /^[ \t]*(?:export[ \t]+)?(?:[\w.-]+[ \t]*[:=][ \t]*["']?)?$/.test(prefix) &&
+      suffix
+    ) {
+      const secret = found[index]!;
+      secret.text = prefix + secret.value + suffix[1]!;
+      remaining += rest.slice(cursor, lineStart);
+      cursor = end + suffix[0].length;
+    } else {
+      remaining += before;
+      cursor = end;
+    }
+  }
+  remaining += rest.slice(cursor);
+  const secrets = known?.secrets ?? [];
+  return {
+    // A known key repeated in the prose around it is one key.
+    secrets: [
+      ...secrets,
+      ...found.filter((secret) => !secrets.some((key) => key.value === secret.value)),
+    ],
+    text: remaining.trim() ? remaining : "",
   };
 }
 

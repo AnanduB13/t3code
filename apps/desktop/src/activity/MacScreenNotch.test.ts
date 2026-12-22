@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Mock the native geometry subprocess at its Node boundary.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Mock the native geometry subprocess at its Node boundary.
 import * as NodeChildProcess from "node:child_process";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { readMacScreenNotches } from "./MacScreenNotch.ts";

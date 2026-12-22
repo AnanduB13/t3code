@@ -10,12 +10,13 @@ import {
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { APP_EDITION_LABEL } from "../../branding";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { isHomeDraftOpen } from "../../homeDraft";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
@@ -184,7 +185,7 @@ function HistoryNavigationButton({
 function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const navigate = useNavigate();
   const gt = useGT();
-
+  const router = useRouter();
   return (
     <Menu>
       <MenuTrigger
@@ -202,7 +203,12 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
         <SidebarBrandMark onBackdrop={onBackdrop} />
       </MenuTrigger>
       <MenuPopup align="start" className="w-56">
-        <MenuItem onClick={() => void navigate({ to: "/" })}>
+        <MenuItem
+          onClick={() => {
+            // Home would replace itself with this same draft, leaving a duplicate Back stop.
+            if (!isHomeDraftOpen(router)) void navigate({ to: "/" });
+          }}
+        >
           <Code2Icon />
           <span className="flex flex-col">
             <span>{"T3 Code"}</span>

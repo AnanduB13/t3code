@@ -130,7 +130,7 @@ describe("general chats project", () => {
     expect(
       isGeneralChatsProjectAlreadyExistsError(
         new Error(
-          `Orchestration command invariant failed (project.create): ${`Project '${GENERAL_CHATS_PROJECT_ID}' already exists and cannot be created twice.`}`,
+          `Orchestration command invariant failed (project.create): Project '${GENERAL_CHATS_PROJECT_ID}' already exists and cannot be created twice.`,
         ),
       ),
     ).toBe(true);
