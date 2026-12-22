@@ -344,8 +344,9 @@ export function DeviceStreamView(props: {
         }
         onFocus={(event) => {
           // 3D canvases focus the host. Keep an editable target so chat's
-          // type-to-focus handler leaves device typing and paste alone.
-          if (event.target === event.currentTarget)
+          // type-to-focus handler leaves device typing and paste alone. Without
+          // input, Shift+Tab passes through the host and must not be sent back.
+          if (event.target === event.currentTarget && inputState.connected)
             keyboardRef.current?.focus({ preventScroll: true });
         }}
         onKeyDown={(event) => {
