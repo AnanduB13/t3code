@@ -17,7 +17,7 @@ export function useVoiceListener() {
     let context: AudioContext | undefined;
     let active = false;
     function release() {
-      generation++;
+      generation += 1;
       resetConversation?.();
       resetConversation = undefined;
       stream?.getTracks().forEach((track) => track.stop());
@@ -53,7 +53,7 @@ export function useVoiceListener() {
       const speaker = voiceSpeaker(macVoiceStream(trace), status, trace);
       let replyId = 0;
       function silence() {
-        replyId++;
+        replyId += 1;
         bridge?.interrupt?.();
         speaker.stop();
       }
@@ -78,7 +78,8 @@ export function useVoiceListener() {
           }
           if (!bridge.answer) return status("Update Mac app");
           status("Answering…");
-          const request = ++replyId;
+          replyId += 1;
+          const request = replyId;
           void bridge
             .answer(text)
             .catch(() => "")
@@ -132,7 +133,7 @@ export function useVoiceListener() {
       const detector = () =>
         utteranceDetector(
           () => {
-            utterance++;
+            utterance += 1;
             trace("speech.started", String(utterance));
             silence();
             turn.pause();
@@ -142,7 +143,7 @@ export function useVoiceListener() {
         );
       let detect = detector();
       resetConversation = () => {
-        revision++;
+        revision += 1;
         silence();
         turn.clear();
         detect = detector();

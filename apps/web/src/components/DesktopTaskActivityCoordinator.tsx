@@ -158,9 +158,8 @@ export function DesktopTaskActivityCoordinator() {
       } catch (failure) {
         error =
           failure instanceof Error ? failure.message : gt`Could not send your response. Try again.`;
-      } finally {
-        responsesInFlight.current.delete(key);
       }
+      responsesInFlight.current.delete(key);
       await bridge?.setTaskActivityResponseResult?.({ ...target, error });
     })().catch((error: unknown) => console.warn("Could not return notch response status", error));
   });

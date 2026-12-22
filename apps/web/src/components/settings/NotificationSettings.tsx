@@ -43,11 +43,7 @@ export function NotificationSettings() {
 
   const allow = async () => {
     setRequesting(true);
-    try {
-      return (await request()) === "granted";
-    } finally {
-      setRequesting(false);
-    }
+    return (await request().finally(() => setRequesting(false))) === "granted";
   };
 
   const sendTest = () => {

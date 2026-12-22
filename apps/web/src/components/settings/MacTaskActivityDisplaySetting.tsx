@@ -22,7 +22,8 @@ export function MacTaskActivityDisplaySetting() {
     let active = true;
     let request = 0;
     const refresh = () => {
-      const revision = ++request;
+      request += 1;
+      const revision = request;
       void bridge
         ?.getTaskActivityDisplays?.()
         .then((next) => {

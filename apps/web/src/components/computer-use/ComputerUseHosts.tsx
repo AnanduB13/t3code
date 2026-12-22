@@ -237,6 +237,20 @@ export function ComputerUseHosts() {
   );
 }
 
+/** Runs `run`, calling `onAbort` if `signal` aborts before it settles. */
+async function runAbortable<T>(
+  signal: AbortSignal,
+  onAbort: () => void,
+  run: () => Promise<T>,
+): Promise<T> {
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await run();
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 function ComputerUseHostConnection(props: {
   readonly environmentId: EnvironmentId;
   readonly device: ComputerUseDevice;
@@ -263,18 +277,17 @@ function ComputerUseHostConnection(props: {
       const onAbort = () => {
         void bridge.cancel(id);
       };
-      signal.addEventListener("abort", onAbort, { once: true });
-      onRequestStarted(request);
-      try {
-        const result = await bridge.execute(id, request.operation, request.input);
-        if (!signal.aborted) onRequestSucceeded(request, result);
-        return result;
-      } catch (cause) {
-        if (!signal.aborted) onRequestFailed(request, cause);
-        throw cause;
-      } finally {
-        signal.removeEventListener("abort", onAbort);
-      }
+      return runAbortable(signal, onAbort, async () => {
+        onRequestStarted(request);
+        try {
+          const result = await bridge.execute(id, request.operation, request.input);
+          if (!signal.aborted) onRequestSucceeded(request, result);
+          return result;
+        } catch (cause) {
+          if (!signal.aborted) onRequestFailed(request, cause);
+          throw cause;
+        }
+      });
     });
   });
   const cancelRequest = useStableCallback((requestId: string) => {

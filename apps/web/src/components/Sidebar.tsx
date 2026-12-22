@@ -1717,37 +1717,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
     creatingGeneralChatRef.current = true;
     setIsCreatingGeneralChat(true);
-    void (async () => {
+    const create = async () => {
       const projectRef = scopeProjectRef(chatStorageEnvironmentId, GENERAL_CHATS_PROJECT_ID);
-      try {
-        if (generalChatsProject === null) {
-          const providers =
-            appAtomRegistry
-              .get(environmentPresentations.providersByEnvironmentAtom)
-              .get(chatStorageEnvironmentId) ?? [];
-          const result = await createProject({
-            environmentId: chatStorageEnvironmentId,
-            input: {
-              projectId: GENERAL_CHATS_PROJECT_ID,
-              title: GENERAL_CHATS_PROJECT_TITLE,
-              workspaceRoot: GENERAL_CHATS_WORKSPACE_ROOT,
-              createWorkspaceRootIfMissing: true,
-              defaultModelSelection: resolveDefaultProviderModelSelection(providers, null),
-            },
-          });
-          if (result._tag === "Failure") {
-            if (isAtomCommandInterrupted(result)) return;
-            const error = squashAtomCommandFailure(result);
-            if (!isGeneralChatsProjectAlreadyExistsError(error)) throw error;
-          }
+      if (generalChatsProject === null) {
+        const providers =
+          appAtomRegistry
+            .get(environmentPresentations.providersByEnvironmentAtom)
+            .get(chatStorageEnvironmentId) ?? [];
+        const result = await createProject({
+          environmentId: chatStorageEnvironmentId,
+          input: {
+            projectId: GENERAL_CHATS_PROJECT_ID,
+            title: GENERAL_CHATS_PROJECT_TITLE,
+            workspaceRoot: GENERAL_CHATS_WORKSPACE_ROOT,
+            createWorkspaceRootIfMissing: true,
+            defaultModelSelection: resolveDefaultProviderModelSelection(providers, null),
+          },
+        });
+        if (result._tag === "Failure") {
+          if (isAtomCommandInterrupted(result)) return;
+          const error = squashAtomCommandFailure(result);
+          if (!isGeneralChatsProjectAlreadyExistsError(error)) throw error;
         }
+      }
 
-        const result = await settlePromise(() =>
-          newThreadContext.handleNewThread(projectRef, GENERAL_CHAT_NEW_THREAD_OPTIONS),
-        );
-        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-        if (isMobile) setOpenMobile(false);
-      } catch (error) {
+      const result = await settlePromise(() =>
+        newThreadContext.handleNewThread(projectRef, GENERAL_CHAT_NEW_THREAD_OPTIONS),
+      );
+      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+      if (isMobile) setOpenMobile(false);
+    };
+    // Promise handlers, not try/finally: React Compiler skips a component that contains one.
+    void create()
+      .catch((error: unknown) => {
         toastManager.add(
           stackedThreadToast({
             type: "error",
@@ -1755,11 +1757,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
-      } finally {
+      })
+      .finally(() => {
         creatingGeneralChatRef.current = false;
         setIsCreatingGeneralChat(false);
-      }
-    })();
+      });
   };
 
   const setThreadGroups = useSetThreadGroups();
