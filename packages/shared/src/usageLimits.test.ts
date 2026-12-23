@@ -19,6 +19,8 @@ import {
   displayLimitWindows,
   elapsedShare,
   exhaustedUsageWindow,
+  formatPoolCredits,
+  formatUsageCredits,
   paceOf,
   paceRemainingPercent,
   usageLimitDisplayPercent,
@@ -1358,5 +1360,58 @@ describe("Antigravity limit presentation", () => {
       "3p-weekly",
     ]);
     expect(windows.map((window) => window.remainingPercent)).toEqual([80, 90, 10, 0]);
+  });
+});
+
+describe("formatUsageCredits and formatPoolCredits", () => {
+  it("formats numeric balances, omitUnit mode, currency balances, unlimited, and generic credits", () => {
+    expect(formatUsageCredits({ hasCredits: true, unlimited: false, balance: "41426.5503375000" })).toBe(
+      "41,426.55 credits",
+    );
+    expect(
+      formatUsageCredits(
+        { hasCredits: true, unlimited: false, balance: "41426.5503375000" },
+        { omitUnit: true },
+      ),
+    ).toBe("41,426.55");
+    expect(formatUsageCredits({ hasCredits: true, unlimited: false, balance: "1" })).toBe(
+      "1 credit",
+    );
+    expect(formatUsageCredits({ hasCredits: true, unlimited: false, balance: "$12.50" })).toBe(
+      "$12.50",
+    );
+    expect(formatUsageCredits({ hasCredits: false, unlimited: true })).toBe("Unlimited credits");
+    expect(formatUsageCredits({ hasCredits: false, unlimited: true }, { omitUnit: true })).toBe(
+      "Unlimited",
+    );
+    expect(formatUsageCredits({ hasCredits: true, unlimited: false })).toBe("Credits available");
+    expect(formatUsageCredits(undefined)).toBeNull();
+  });
+
+  it("sums numeric credit balances across accounts in a pool", () => {
+    const account = (credits: NonNullable<LimitAccount["limits"]["credits"]>): LimitAccount => ({
+      key: `codex:${credits.balance ?? "u"}`,
+      driver: ProviderDriverKind.make("codex"),
+      displayName: "Codex",
+      email: undefined,
+      plan: undefined,
+      accentColor: undefined,
+      environments: [],
+      sourceLabel: null,
+      redeem: null,
+      limits: { checkedAt: "2026-09-03T12:00:00.000Z", windows: [], credits },
+    });
+    expect(
+      formatPoolCredits([
+        account({ hasCredits: true, unlimited: false, balance: "100.5" }),
+        account({ hasCredits: true, unlimited: false, balance: "49.5" }),
+      ]),
+    ).toBe("150 credits");
+    expect(
+      formatPoolCredits([
+        account({ hasCredits: true, unlimited: false, balance: "100" }),
+        account({ hasCredits: false, unlimited: true }),
+      ]),
+    ).toBe("Unlimited credits");
   });
 });

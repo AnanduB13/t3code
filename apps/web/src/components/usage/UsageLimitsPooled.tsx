@@ -4,6 +4,8 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  formatPoolCredits,
+  formatUsageCredits,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
@@ -166,6 +168,7 @@ function SegmentPopover({
     redeem && account.redeem && account.limits.resetCredits?.availableCount
       ? resetCreditChoices(account.limits.resetCredits, account.redeem.input, now, true, m)
       : [];
+  const usageCreditsLabel = formatUsageCredits(account.limits.credits, { omitUnit: true });
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -229,6 +232,7 @@ function SegmentPopover({
             {gt`+${{ percent: reset.restoresPercent }}% of pool`}
           </Row>
         ) : null}
+        {usageCreditsLabel ? <Row label={gt`Credits`}>{usageCreditsLabel}</Row> : null}
       </div>
       {choices.length > 0 && redeem ? (
         <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2.5 text-muted-foreground">
@@ -764,6 +768,7 @@ function PoolSection({
   const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
+  const poolCreditsLabel = formatPoolCredits(pool.accounts);
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
@@ -781,6 +786,11 @@ function PoolSection({
         {links.map((link) => (
           <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
         ))}
+        {poolCreditsLabel ? (
+          <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+            {poolCreditsLabel}
+          </span>
+        ) : null}
       </div>
       {windows.map((window) => {
         const details =

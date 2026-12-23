@@ -4,6 +4,7 @@ import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  codexCreditsToContract,
   codexMessageResetAt,
   codexRateLimitsToLimits,
   codexRateLimitsToUpdate,
@@ -248,5 +249,56 @@ describe("codexMessageResetAt", () => {
         "2026-11-01T06:31:00.000Z",
       );
     }
+  });
+});
+
+describe("codex credits", () => {
+  it("maps remaining credit balances and unlimited plans onto usage limits", () => {
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: {
+          planType: "pro",
+          primary: { usedPercent: 100, windowDurationMins: 10080 },
+          credits: { hasCredits: true, unlimited: false, balance: "41426.5503375000" },
+        },
+      }),
+    ).toEqual({
+      checkedAt,
+      windows: [
+        {
+          id: "primary",
+          kind: "weekly",
+          label: "Weekly",
+          usedPercent: 100,
+          windowDurationMins: 10080,
+        },
+      ],
+      credits: { hasCredits: true, unlimited: false, balance: "41426.5503375000" },
+    });
+
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: true, balance: null })).toEqual({
+      hasCredits: false,
+      unlimited: true,
+    });
+  });
+
+  it("omits empty zero credit snapshots and emits only changed credit updates", () => {
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: false, balance: null })).toBeUndefined();
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: false, balance: "0" })).toBeUndefined();
+    const previous = {
+      limitId: "codex",
+      credits: { hasCredits: true, unlimited: false, balance: "420.5" },
+    };
+    expect(codexRateLimitsToUpdate(previous, previous)).toBeUndefined();
+    expect(
+      codexRateLimitsToUpdate(
+        { limitId: "codex", credits: { hasCredits: true, unlimited: false, balance: "418.25" } },
+        previous,
+      ),
+    ).toEqual({
+      windows: [],
+      credits: { hasCredits: true, unlimited: false, balance: "418.25" },
+    });
   });
 });

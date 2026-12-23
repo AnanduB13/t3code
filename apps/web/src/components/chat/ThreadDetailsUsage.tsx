@@ -7,6 +7,8 @@ import {
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
+  formatPoolCredits,
+  formatUsageCredits,
   type LimitPace,
   type LimitPoolMember,
   type LimitPoolWindow,
@@ -23,6 +25,7 @@ import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -37,6 +40,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
+import { barColor, usePaceMark } from "../usage/UsageLimits";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
@@ -102,6 +106,7 @@ export function ThreadDetailsUsage({
 
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
+  const instanceCredits = limits?.credits;
   const notice = limits && limitsNotice(limits, m);
   const windows =
     resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []);
@@ -185,6 +190,11 @@ export function ThreadDetailsUsage({
             (driver === provider?.driver && !pool && provider?.displayName?.trim()) ||
             (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
           const count = pool?.columns.length ?? 1;
+          const creditsLabel = pool
+            ? formatPoolCredits(pool.members.map((member) => member.account))
+            : accountLabel === undefined && driver === provider?.driver
+              ? formatUsageCredits(instanceCredits)
+              : null;
           const [weekly] = weeklyLimits;
           const summary = weekly ? [weekly] : limits.length > 3 ? limits.slice(0, 2) : limits;
           const overflow = (weekly ? weeklyLimits : limits).length - summary.length;
@@ -252,6 +262,11 @@ export function ThreadDetailsUsage({
                       ? gt({ context: "consumed usage" })`Used`
                       : gt({ context: "remaining usage" })`Left`}
                   </span>
+                  {creditsLabel ? (
+                    <span className="hidden truncate text-xs font-normal text-muted-foreground tabular-nums group-aria-expanded/limits:inline">
+                      {creditsLabel}
+                    </span>
+                  ) : null}
                   <ChevronDownIcon
                     aria-hidden
                     className={cn(
@@ -265,14 +280,24 @@ export function ThreadDetailsUsage({
                 <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
                   {limits.flatMap(({ key, reading }) => {
                     const { weeklyMembers } = reading;
+                    const baseColor = driver ? barColor(driver) : "var(--foreground)";
+                    const instanceColor =
+                      (driver === provider?.driver
+                        ? normalizeProviderAccentColor(provider?.accentColor)
+                        : null) ?? baseColor;
                     const props = { anchor: limitsRef, now, showUsed, accountLabel };
                     if (!weeklyMembers) {
-                      return <LimitRow key={key} {...props} reading={reading} />;
+                      return (
+                        <LimitRow key={key} {...props} color={instanceColor} reading={reading} />
+                      );
                     }
                     return weeklyMembers.map((member) => (
                       <LimitRow
                         key={JSON.stringify([key, member.account.key])}
                         {...props}
+                        color={
+                          normalizeProviderAccentColor(member.account.accentColor) ?? baseColor
+                        }
                         member={member}
                         reading={limitReading(member.window, now, showUsed)}
                       />
@@ -448,6 +473,7 @@ function limitValueColor(tone: UsageTone) {
 
 function LimitRow({
   anchor,
+  color,
   reading,
   member,
   now,
@@ -455,6 +481,7 @@ function LimitRow({
   showUsed,
 }: {
   readonly anchor: RefObject<HTMLDivElement | null>;
+  readonly color: string;
   readonly reading: ReturnType<typeof limitReading>;
   readonly member?: LimitPoolMember;
   readonly now: number;
@@ -474,6 +501,7 @@ function LimitRow({
     ? [...from.hubs, ...(from.signedIn ? [gt`Signed-in accounts`] : [])]
     : [];
   const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
+  const [barRef, paceMark] = usePaceMark(tick);
   const resetsAt = "members" in window ? next?.member.window.resetsAt : window.resetsAt;
   const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN;
   const reset =
@@ -503,6 +531,12 @@ function LimitRow({
       ? gt`${{ label: window.label }}: ${{ left }}% left across ${{ accounts }} accounts`
       : gt`${{ label: window.label }}: ${{ left }}% left`;
   const ariaValue = showUsed ? gt`${{ used: displayed }}% used` : gt`${{ left }}% left`;
+  const showRefillHatch = left < 100 && Boolean(reset);
+  const hatchWidth = 100 - left;
+  const hatchPattern = {
+    backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, ${color} 1px 2px, transparent 2px 50%)`,
+    backgroundSize: "7px 7px",
+  };
   const descriptionId = useId();
   const wide = member !== undefined || window.label.length > 9 || window.label.includes("·");
   return (
@@ -517,31 +551,50 @@ function LimitRow({
             }
             aria-describedby={details.length > 0 ? descriptionId : undefined}
             className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
+              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:ring-1 data-popup-open:ring-inset data-popup-open:ring-border",
               wide ? "basis-full" : "basis-[45%]",
             )}
           />
         }
       >
         <span
+          ref={barRef}
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
+          style={paceMark?.gappedTrack}
+          className="pointer-events-none absolute inset-0 -z-10 rounded-md bg-muted"
         >
-          <span
-            className={cn(
-              "absolute inset-y-0 start-0",
-              tone === "error"
-                ? "bg-error/15"
-                : tone === "warning"
-                  ? "bg-warning/15"
-                  : "bg-foreground/10",
-            )}
-            style={{ width: `${displayed}%` }}
-          />
-          {tick !== null ? (
+          <span className="absolute inset-0 overflow-hidden rounded-md">
+            <span className="absolute inset-0" style={paceMark?.gap}>
+              <span
+                className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
+                style={{ width: `${displayed}%` }}
+              >
+                <span className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
+                {showUsed && showRefillHatch && displayed > 0 ? (
+                  <span
+                    className="absolute inset-y-0 right-0 opacity-20"
+                    style={{
+                      width: `${(hatchWidth / displayed) * 100}%`,
+                      ...hatchPattern,
+                    }}
+                  />
+                ) : null}
+              </span>
+              {!showUsed && showRefillHatch ? (
+                <span
+                  className="absolute inset-y-0 right-0 opacity-20"
+                  style={{
+                    width: `${hatchWidth}%`,
+                    ...hatchPattern,
+                  }}
+                />
+              ) : null}
+            </span>
+          </span>
+          {paceMark ? (
             <span
-              className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
-              style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
+              className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={paceMark.tick}
             />
           ) : null}
         </span>

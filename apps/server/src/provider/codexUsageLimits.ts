@@ -1,6 +1,7 @@
 import type {
   ProviderUsageLimitsUpdate,
   ServerProviderResetCredits,
+  ServerProviderUsageCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
@@ -16,12 +17,19 @@ interface CodexRateLimitWindow {
   readonly windowDurationMins?: number | null;
 }
 
+interface CodexCreditsSnapshot {
+  readonly hasCredits: boolean;
+  readonly unlimited: boolean;
+  readonly balance?: string | null;
+}
+
 export interface CodexRateLimitSnapshot {
   readonly limitId?: string | null;
   readonly planType?: string | null;
   readonly rateLimitReachedType?: string | null;
   readonly primary?: CodexRateLimitWindow | null;
   readonly secondary?: CodexRateLimitWindow | null;
+  readonly credits?: CodexCreditsSnapshot | null;
   readonly individualLimit?: {
     readonly remainingPercent: number;
     readonly resetsAt: number;
@@ -97,6 +105,23 @@ function codexRateLimitsToWindows(
   return windows;
 }
 
+export function codexCreditsToContract(
+  credits: CodexCreditsSnapshot | null | undefined,
+): ServerProviderUsageCredits | undefined {
+  if (!credits) return undefined;
+  const balance = credits.balance?.trim() || undefined;
+  const numericBalance = balance !== undefined ? Number(balance.replace(/^\$/, "")) : Number.NaN;
+  const hasPositiveBalance = Number.isFinite(numericBalance) && numericBalance > 0;
+  if (!credits.unlimited && !credits.hasCredits && !hasPositiveBalance) {
+    return undefined;
+  }
+  return {
+    hasCredits: credits.hasCredits,
+    unlimited: credits.unlimited,
+    ...(balance ? { balance } : {}),
+  };
+}
+
 function codexResetCreditsToContract(
   summary: CodexResetCreditsSummary | null | undefined,
 ): ServerProviderResetCredits | undefined {
@@ -123,12 +148,15 @@ export function codexRateLimitsToLimits(input: {
   readonly checkedAt: string;
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
-  const windows = codexRateLimitsToWindows(input.rateLimitsByLimitId?.codex ?? input.snapshot);
+  const mainSnapshot = input.rateLimitsByLimitId?.codex ?? input.snapshot;
+  const windows = codexRateLimitsToWindows(mainSnapshot);
+  const credits = codexCreditsToContract(mainSnapshot.credits ?? input.snapshot.credits);
   return {
     ...makeUsageLimits({
       checkedAt: input.checkedAt,
       windows,
     }),
+    ...(credits ? { credits } : {}),
     ...(resetCredits ? { resetCredits } : {}),
   };
 }
@@ -137,6 +165,7 @@ export function codexRateLimitsToUpdate(
   snapshot: CodexRateLimitSnapshot,
   previous?: CodexRateLimitSnapshot,
 ): ProviderUsageLimitsUpdate | undefined {
+  if (snapshot.limitId && snapshot.limitId !== "codex") return undefined;
   const previousWindows = previous ? codexRateLimitsToWindows(previous) : [];
   // Token ticks repeat session-cached limits that may predate an account probe or reset.
   const windows = codexRateLimitsToWindows(snapshot).filter((window) => {
@@ -149,7 +178,17 @@ export function codexRateLimitsToUpdate(
       existing.windowDurationMins !== window.windowDurationMins
     );
   });
-  return windows.length > 0 ? { windows } : undefined;
+  const credits = codexCreditsToContract(snapshot.credits);
+  const previousCredits = previous ? codexCreditsToContract(previous.credits) : undefined;
+  const creditsChanged =
+    credits !== undefined &&
+    (previousCredits === undefined ||
+      previousCredits.hasCredits !== credits.hasCredits ||
+      previousCredits.unlimited !== credits.unlimited ||
+      previousCredits.balance !== credits.balance);
+  return windows.length > 0 || creditsChanged
+    ? { windows, ...(creditsChanged ? { credits } : {}) }
+    : undefined;
 }
 
 export function codexRateLimitsFailureMessage(error: CodexErrors.CodexAppServerError): string {
@@ -182,6 +221,7 @@ export function mergeCodexRateLimits(
       : {}),
     ...(update.primary !== undefined ? { primary: update.primary } : {}),
     ...(update.secondary !== undefined ? { secondary: update.secondary } : {}),
+    ...(update.credits !== undefined ? { credits: update.credits } : {}),
     ...(update.individualLimit !== undefined ? { individualLimit: update.individualLimit } : {}),
   };
 }

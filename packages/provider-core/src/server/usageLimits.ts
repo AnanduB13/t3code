@@ -1,5 +1,6 @@
 import type {
   ProviderUsageLimitsUpdate,
+  ServerProviderUsageCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
@@ -55,7 +56,10 @@ export function applyUsageLimitsUpdate(input: {
   readonly checkedAt: string;
 }): ServerProviderUsageLimits | undefined {
   const { previous, update } = input;
-  if (update.windows.length === 0 || previous?.unavailable?.reason === "unsupported") {
+  if (
+    (update.windows.length === 0 && update.credits === undefined) ||
+    previous?.unavailable?.reason === "unsupported"
+  ) {
     return previous;
   }
   const merged = new Map(previous?.windows.map((window) => [window.id, window] as const));
@@ -78,6 +82,10 @@ export function applyUsageLimitsUpdate(input: {
       changed = true;
     }
   }
+  const nextCredits = update.credits ?? previous?.credits;
+  if (!usageCreditsEquals(previous?.credits, nextCredits)) {
+    changed = true;
+  }
   if (!changed && previous !== undefined) {
     return previous;
   }
@@ -85,10 +93,20 @@ export function applyUsageLimitsUpdate(input: {
     previous === undefined ? { reason: "probeFailed" as const } : previous.unavailable;
   return {
     ...makeUsageLimits({ checkedAt: input.checkedAt, windows: merged.values() }),
+    ...(nextCredits !== undefined ? { credits: nextCredits } : {}),
     ...(previous?.resetCredits !== undefined ? { resetCredits: previous.resetCredits } : {}),
     ...(previous?.zeroSpendCap ? { zeroSpendCap: true } : {}),
     ...(unavailable !== undefined ? { unavailable } : {}),
   };
+}
+
+function usageCreditsEquals(
+  a: ServerProviderUsageCredits | undefined,
+  b: ServerProviderUsageCredits | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.hasCredits === b.hasCredits && a.unlimited === b.unlimited && a.balance === b.balance;
 }
 
 function usageWindowEquals(a: ServerProviderUsageWindow, b: ServerProviderUsageWindow): boolean {

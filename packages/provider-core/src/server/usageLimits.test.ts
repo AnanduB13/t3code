@@ -72,6 +72,27 @@ describe("applyUsageLimitsUpdate", () => {
       windows: [{ ...session, usedPercent: 55 }, weekly],
     });
   });
+
+  it("updates provider credits without reallocating on unchanged ticks", () => {
+    const credits = { hasCredits: true, unlimited: false, balance: "41426.55" };
+    const withCredits = applyUsageLimitsUpdate({
+      previous: published,
+      checkedAt: "2026-09-03T12:00:05.000Z",
+      update: { windows: [], credits },
+    });
+    expect(withCredits).toEqual({
+      checkedAt: "2026-09-03T12:00:05.000Z",
+      windows: [session, weekly],
+      credits,
+    });
+    expect(
+      applyUsageLimitsUpdate({
+        previous: withCredits,
+        checkedAt: "2026-09-03T12:00:10.000Z",
+        update: { windows: [], credits: { ...credits } },
+      }),
+    ).toBe(withCredits);
+  });
 });
 
 describe("resolveUsageLimitsAfterProbe", () => {
