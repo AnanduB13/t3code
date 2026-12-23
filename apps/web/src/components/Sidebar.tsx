@@ -216,6 +216,7 @@ import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
   sidebarFolderExpansionKeys,
+  archiveSelectedThreadEntries,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
@@ -3352,6 +3353,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ],
             [
               {
+                id: "archive",
+                label: gt`Archive (${{ count }})`,
+                disabled:
+                  selectedThreads.some((thread) => !threadRuntimeCanArchive(thread.runtime)) ||
+                  !canOperateThreads(selectedThreads),
+              },
+              {
                 id: "delete",
                 label: gt`Delete (${{ count }})`,
                 destructive: true,
@@ -3453,6 +3461,49 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           markThreadUnread(scopeThreadRef(thread.environmentId, thread.id));
         }
         clearSelection();
+        return;
+      }
+      if (clicked.value === "archive") {
+        if (confirmThreadArchive) {
+          const confirmed = await settlePromise(() =>
+            api.dialogs.confirm(
+              gt`${plural(
+                { count },
+                {
+                  one: part`Archive ${{ count }} thread?`,
+                  other: part`Archive ${{ count }} threads?`,
+                },
+              )}`,
+            ),
+          );
+          if (confirmed._tag === "Failure" || !confirmed.value) return;
+        }
+        const { archivedThreadKeys, archiveFailure, followupFailure } =
+          await archiveSelectedThreadEntries({
+            entries: threadKeys.map((threadKey) => ({ threadKey })),
+            archive: async ({ threadKey }, onArchived) => {
+              const thread = threadByKeyRef.current.get(threadKey);
+              if (!thread) return null;
+              return archiveThread(scopeThreadRef(thread.environmentId, thread.id), { onArchived });
+            },
+          });
+        const failure = archiveFailure ?? followupFailure;
+        if (failure !== null && !isAtomCommandInterrupted(failure)) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: archiveFailure
+                ? gt`Failed to archive threads`
+                : gt`Thread archived, but navigation failed`,
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(failure), messages) ??
+                gt`An error occurred.`,
+            }),
+          );
+        }
+        // After a failure, keep the threads that were not archived selected so it can be retried.
+        if (archiveFailure === null) clearSelection();
+        else removeFromSelection([...archivedThreadKeys]);
         return;
       }
       if (clicked.value !== "delete") return;

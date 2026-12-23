@@ -782,6 +782,89 @@ describe("sidebar settle sweep", () => {
   });
 });
 
+describe("sidebar multi-select menu", () => {
+  it("archives every selected thread, and offers it only while none is running", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+
+    const activeProject = project("active");
+    const threads = [0, 1, 2].map((index) => threadShell(activeProject.id, index));
+    const running = {
+      ...threadShell(activeProject.id, 3),
+      runtime: {
+        status: "running",
+        activeRunId: RunId.make("run-3"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        lastError: null,
+        updatedAt: threads[0]!.updatedAt,
+      },
+    } as EnvironmentThreadShell;
+    const allThreads = [...threads, running];
+    const keys = allThreads.map((thread) =>
+      scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+    );
+    const selection = useThreadSelectionStore.getState();
+    selection.clearSelection();
+    stack.defer(() => selection.clearSelection());
+    stack.defer(() => {
+      for (const key of keys) ThreadUndo.invalidate("archive", key);
+    });
+    const archive = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(allThreads);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(
+      new Set([activeProject.environmentId]),
+    );
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+    vi.mocked(useOrchestrationCommand).mockReturnValue(archive);
+    vi.mocked(readThreadShell).mockImplementation(
+      (ref) => allThreads.find((thread) => thread.id === ref.threadId) ?? null,
+    );
+    stack.defer(() => {
+      vi.mocked(useProjects).mockReset();
+      vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useServerConfigEnvironmentIds).mockReset();
+      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+      vi.mocked(useOrchestrationCommand).mockReset();
+      vi.mocked(readThreadShell).mockReset();
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+      { router: "/" },
+    );
+    const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+    const select = (title: string) =>
+      userEvent.click(screen.getByText(title, { exact: true }), { modifiers: [modifier] });
+    const openMenu = () =>
+      userEvent.click(screen.getByText("Thread 1", { exact: true }), { button: "right" });
+
+    await select("Thread 1");
+    await select("Thread 3");
+    await openMenu();
+    await expect.element(page.getByRole("menuitem", { name: "Archive (2)" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+
+    await select("Thread 3");
+    await select("Thread 2");
+    await openMenu();
+    await userEvent.click(page.getByRole("menuitem", { name: "Archive (2)" }));
+    await vi.waitFor(() =>
+      expect(archive.mock.calls.map(([command]) => command.input.threadId)).toEqual([
+        threads[1]!.id,
+        threads[2]!.id,
+      ]),
+    );
+    await vi.waitFor(() =>
+      expect(useThreadSelectionStore.getState().selectedThreadKeys.size).toBe(0),
+    );
+  });
+});
+
 describe("sidebar thread click", () => {
   // regression: #40715 macOS counts quick clicks on different rows, so the next row got detail 2 and was ignored
   it("opens another thread when the click arrives with a double-click count", async () => {

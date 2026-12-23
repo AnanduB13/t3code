@@ -13985,6 +13985,13 @@
     ],
     ")"
   ],
+  "9880288bddc83b5a": [
+    "Archivieren (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "fc5b2a4b55f5fcc0": [
     "Löschen (",
     [
@@ -13992,6 +13999,27 @@
     ],
     ")"
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Thread archivieren?"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Threads archivieren?"
+        ]
+      }
+    ]
+  ],
+  "8d8b0e129dd2f920": "Threads konnten nicht archiviert werden",
   "0deb66c028bd202e": [
     [
       "count",

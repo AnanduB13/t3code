@@ -14055,6 +14055,13 @@
     ],
     ")"
   ],
+  "9880288bddc83b5a": [
+    "Arkivera (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "fc5b2a4b55f5fcc0": [
     "Ta bort (",
     [
@@ -14062,6 +14069,29 @@
     ],
     ")"
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Arkivera ",
+          [
+            "count"
+          ],
+          " tråd?"
+        ],
+        "other": [
+          "Arkivera ",
+          [
+            "count"
+          ],
+          " trådar?"
+        ]
+      }
+    ]
+  ],
+  "8d8b0e129dd2f920": "Det gick inte att arkivera trådarna",
   "0deb66c028bd202e": [
     [
       "count",

@@ -14047,6 +14047,13 @@
     ],
     ")"
   ],
+  "9880288bddc83b5a": [
+    "Arquivar (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "fc5b2a4b55f5fcc0": [
     "Excluir (",
     [
@@ -14054,6 +14061,29 @@
     ],
     ")"
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Arquivar ",
+          [
+            "count"
+          ],
+          " thread?"
+        ],
+        "other": [
+          "Arquivar ",
+          [
+            "count"
+          ],
+          " threads?"
+        ]
+      }
+    ]
+  ],
+  "8d8b0e129dd2f920": "Falha ao arquivar as threads",
   "0deb66c028bd202e": [
     [
       "count",

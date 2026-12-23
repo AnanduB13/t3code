@@ -13945,6 +13945,13 @@
     ],
     ")"
   ],
+  "9880288bddc83b5a": [
+    "Archiver (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "fc5b2a4b55f5fcc0": [
     "Supprimer (",
     [
@@ -13952,6 +13959,29 @@
     ],
     ")"
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Archiver ",
+          [
+            "count"
+          ],
+          " fil ?"
+        ],
+        "other": [
+          "Archiver ",
+          [
+            "count"
+          ],
+          " fils ?"
+        ]
+      }
+    ]
+  ],
+  "8d8b0e129dd2f920": "Échec de l’archivage des fils",
   "0deb66c028bd202e": [
     [
       "count",

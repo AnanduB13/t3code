@@ -18234,6 +18234,13 @@
     ],
     ")"
   ],
+  "9880288bddc83b5a": [
+    "Zarchiwizuj (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "fc5b2a4b55f5fcc0": [
     "Usuń (",
     [
@@ -18241,6 +18248,43 @@
     ],
     ")"
   ],
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Zarchiwizować ",
+          [
+            "count"
+          ],
+          " wątki?"
+        ],
+        "many": [
+          "Zarchiwizować ",
+          [
+            "count"
+          ],
+          " wątków?"
+        ],
+        "one": [
+          "Zarchiwizować ",
+          [
+            "count"
+          ],
+          " wątek?"
+        ],
+        "other": [
+          "Zarchiwizować ",
+          [
+            "count"
+          ],
+          " wątków?"
+        ]
+      }
+    ]
+  ],
+  "8d8b0e129dd2f920": "Nie udało się zarchiwizować wątków",
   "0deb66c028bd202e": [
     [
       "count",

@@ -6,6 +6,7 @@ import {
   isThreadWorking as isSidebarThreadWorking,
   sortInboxThreadsByReturn,
 } from "@t3tools/client-runtime/state/thread-inbox";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { AsyncResult } from "effect/reactivity";
@@ -15,6 +16,7 @@ import {
   shouldRecedeThreadListRow,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
+  archiveSelectedThreadEntries,
   resolveSidebarRowAccessibility,
   resolveSidebarThreadProviders,
   type SidebarProviderEntryLike,
@@ -152,6 +154,47 @@ describe("deleteSelectedThreadEntries", () => {
     expect(outcome).toEqual({
       deletedThreadKeys: new Set(["one", "two", "three"]),
       firstFailure: null,
+    });
+  });
+});
+
+describe("archiveSelectedThreadEntries", () => {
+  const entries = [{ threadKey: "one" }, { threadKey: "two" }, { threadKey: "three" }] as const;
+  const success = AsyncResult.success(undefined);
+  const failure = AsyncResult.failure(Cause.fail("offline"));
+
+  it("stops at a thread that cannot be archived and reports the ones already archived", async () => {
+    const attempted: string[] = [];
+    const outcome = await archiveSelectedThreadEntries({
+      entries,
+      archive: async ({ threadKey }) => {
+        attempted.push(threadKey);
+        return threadKey === "two" ? failure : success;
+      },
+    });
+
+    expect(attempted).toEqual(["one", "two"]);
+    expect(outcome).toEqual({
+      archivedThreadKeys: new Set(["one"]),
+      archiveFailure: failure,
+      followupFailure: null,
+    });
+  });
+
+  it("archives the rest when only opening the next thread failed", async () => {
+    const outcome = await archiveSelectedThreadEntries({
+      entries,
+      archive: async ({ threadKey }, onArchived) => {
+        if (threadKey !== "one") return success;
+        onArchived();
+        return failure;
+      },
+    });
+
+    expect(outcome).toEqual({
+      archivedThreadKeys: new Set(["one", "two", "three"]),
+      archiveFailure: null,
+      followupFailure: failure,
     });
   });
 });

@@ -961,6 +961,39 @@ export async function deleteSelectedThreadEntries<
   return { deletedThreadKeys, firstFailure };
 }
 
+/**
+ * Archives one thread at a time and stops at the first that cannot be archived. A thread that was
+ * archived but could not finish its follow-up, such as opening the next thread, counts as archived.
+ */
+export async function archiveSelectedThreadEntries<
+  TEntry extends { readonly threadKey: string },
+>(input: {
+  entries: readonly TEntry[];
+  archive: (
+    entry: TEntry,
+    onArchived: () => void,
+  ) => Promise<AtomCommandResult<unknown, unknown> | null>;
+}) {
+  const archivedThreadKeys = new Set<string>();
+  let archiveFailure: AsyncResult.Failure<unknown, unknown> | null = null;
+  let followupFailure: AsyncResult.Failure<unknown, unknown> | null = null;
+
+  for (const entry of input.entries) {
+    const result = await input.archive(entry, () => archivedThreadKeys.add(entry.threadKey));
+    if (result === null) continue;
+    if (result._tag === "Success") {
+      archivedThreadKeys.add(entry.threadKey);
+    } else if (archivedThreadKeys.has(entry.threadKey)) {
+      followupFailure ??= result;
+    } else {
+      archiveFailure = result;
+      break;
+    }
+  }
+
+  return { archivedThreadKeys, archiveFailure, followupFailure };
+}
+
 export function buildBulkTitleRegenerationContextMenuItem(
   input: {
     supportedCount: number;
