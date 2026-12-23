@@ -51,6 +51,7 @@ import {
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
+import { readEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -818,6 +819,7 @@ describe("sidebar multi-select menu", () => {
       new Set([activeProject.environmentId]),
     );
     vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+    vi.mocked(readEnvironmentScope).mockReturnValue(true);
     vi.mocked(useOrchestrationCommand).mockReturnValue(archive);
     vi.mocked(readThreadShell).mockImplementation(
       (ref) => allThreads.find((thread) => thread.id === ref.threadId) ?? null,
@@ -827,6 +829,7 @@ describe("sidebar multi-select menu", () => {
       vi.mocked(useQuietThreadShells).mockReset();
       vi.mocked(useServerConfigEnvironmentIds).mockReset();
       vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+      vi.mocked(readEnvironmentScope).mockReset();
       vi.mocked(useOrchestrationCommand).mockReset();
       vi.mocked(readThreadShell).mockReset();
     });
