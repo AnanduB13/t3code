@@ -97,7 +97,6 @@ export function startThreadNotifications(
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
   let stopped = false;
   let notificationSequence = 0;
-  // Only a project filter the user picked; a scope that follows navigation filters nothing.
   let scopedProjectKeys: ReadonlySet<string> | null = null;
   // Chats live outside projects, so a project filter never hides them.
   const inProjectScope = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) =>
@@ -564,32 +563,23 @@ export function startThreadNotifications(
   };
 
   const syncProjectScope = () => {
-    const { sidebarProjectScopeKeys: keys, sidebarProjectScopeFollowed } =
-      useUiStateStore.getState();
-    if (sidebarProjectScopeFollowed) {
-      scopedProjectKeys = null;
-    } else {
-      const settings = selectProjectGroupingSettings(getClientSettings());
-      const groups = buildSidebarProjectSnapshots(
-        {
-          projects: registry.get(environmentProjects.projectsAtom),
-          settings,
-          groupScratchProjects: true,
-          primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
-          resolveEnvironmentLabel: () => null,
-        },
-        mSource,
-      );
-      scopedProjectKeys = resolveSidebarProjectScope({ groups, keys, settings }).scopedProjectKeys;
-    }
+    const keys = useUiStateStore.getState().sidebarProjectScopeKeys;
+    const settings = selectProjectGroupingSettings(getClientSettings());
+    const groups = buildSidebarProjectSnapshots(
+      {
+        projects: registry.get(environmentProjects.projectsAtom),
+        settings,
+        groupScratchProjects: true,
+        primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
+        resolveEnvironmentLabel: () => null,
+      },
+      mSource,
+    );
+    scopedProjectKeys = resolveSidebarProjectScope({ groups, keys, settings }).scopedProjectKeys;
     closeHiddenPending();
   };
   const unsubscribeProjectScope = useUiStateStore.subscribe((state, previous) => {
-    if (
-      state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarProjectScopeFollowed !== previous.sidebarProjectScopeFollowed
-    )
-      syncProjectScope();
+    if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) syncProjectScope();
   });
   const unsubscribeProjects = [
     registry.subscribe(environmentProjects.projectsAtom, syncProjectScope),

@@ -231,9 +231,8 @@ function setup() {
   state.inApp = false;
   state.onlyWhenNeeded = false;
   state.settingsListeners.clear();
-  const noScope = { sidebarProjectScopeKeys: [], sidebarProjectScopeFollowed: false };
-  useUiStateStore.setState(noScope);
-  stack.defer(() => useUiStateStore.setState(noScope));
+  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
+  stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
   registry.set(environmentIdsAtom, ["one", "two"]);
   registry.set(noRequestsAtom, new Map());
   state.shells.set("one", shell());
@@ -548,23 +547,6 @@ it("lets needs-you alerts through the project filter", async () => {
   state.shells.set("one", shell({ hasPendingApprovals: true }));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Approval needed"]);
-});
-
-it("ignores a project scope that only follows navigation", async () => {
-  await using app = setup();
-  app.start();
-  useUiStateStore.setState({
-    sidebarProjectScopeKeys: ["one:/repo/other"],
-    sidebarProjectScopeFollowed: true,
-  });
-  state.shells.set(
-    "one",
-    shell({
-      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
-    }),
-  );
-  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
 });
 
 it("notifies like the sidebar when the filtered project has not loaded", async () => {

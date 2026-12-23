@@ -510,10 +510,8 @@ describe("sidebar render isolation", () => {
       );
     expect(requestedMenuProjectCwds().size).toBe(0);
 
-    // Opening a thread scopes the picker to its project; start the menu from all projects.
-    const picker = screen.getByRole("combobox", { name: "Projects: project-000", exact: true });
-    await expect.element(picker).toBeVisible();
-    await act(() => useUiStateStore.getState().setSidebarProjectScopeKeys([]));
+    // An open thread leaves the picker on all projects.
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([]);
 
     const rowRenders = () => vi.mocked(SortableThreadRow).mock.calls.length;
     const beforeOpen = rowRenders();

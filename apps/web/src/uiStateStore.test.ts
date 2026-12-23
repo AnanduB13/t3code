@@ -17,7 +17,6 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
-    sidebarProjectScopeFollowed: false,
     sidebarExcludedEnvironmentIds: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
@@ -92,7 +91,6 @@ describe("parsePersistedState", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
-      sidebarProjectScopeFollowed: false,
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
       pullRequestMergeMethod: "merge",
     });
@@ -118,6 +116,19 @@ function createLocalStorageStub(): Storage {
     },
   };
 }
+
+describe("saved project filter", () => {
+  it("keeps a filter the user picked and drops one that followed the open thread", () => {
+    const sidebarProjectScopeKeys = ["local:/repo/a"];
+    expect(parsePersistedState({ sidebarProjectScopeKeys }).sidebarProjectScopeKeys).toEqual(
+      sidebarProjectScopeKeys,
+    );
+    expect(
+      parsePersistedState({ sidebarProjectScopeKeys, sidebarProjectScopeFollowed: true })
+        .sidebarProjectScopeKeys,
+    ).toEqual([]);
+  });
+});
 
 describe("uiStateStore persistence", () => {
   let localStorageStub: Storage;
@@ -220,7 +231,6 @@ describe("uiStateStore persistence", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
-      sidebarProjectScopeFollowed: false,
       sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",
     });

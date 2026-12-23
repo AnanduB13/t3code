@@ -30,6 +30,7 @@ export interface PersistedUiState {
   defaultAdvertisedEndpointKey?: string | null;
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
+  /** Written by earlier versions, whose filter followed the open thread's project. */
   sidebarProjectScopeFollowed?: boolean;
   sidebarExcludedEnvironmentIds?: string[];
   pullRequestMergeMethod?: string;
@@ -39,8 +40,6 @@ export interface UiProjectState {
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
-  /** The scope was set by following the open thread's project, not picked by the user. */
-  sidebarProjectScopeFollowed: boolean;
   sidebarExcludedEnvironmentIds: EnvironmentId[];
 }
 
@@ -63,7 +62,6 @@ const initialState: UiState = {
   projectExpandedById: {},
   projectOrder: [],
   sidebarProjectScopeKeys: [],
-  sidebarProjectScopeFollowed: false,
   sidebarExcludedEnvironmentIds: [],
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
@@ -153,10 +151,11 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
-    sidebarProjectScopeKeys: sanitizeStringArray(
-      parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
-    ),
-    sidebarProjectScopeFollowed: parsed.sidebarProjectScopeFollowed === true,
+    // The user never picked a followed filter, so it does not outlive the following.
+    sidebarProjectScopeKeys:
+      parsed.sidebarProjectScopeFollowed === true
+        ? []
+        : sanitizeStringArray(parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey]),
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -212,7 +211,6 @@ export function persistState(state: UiState): boolean {
           state.sidebarProjectScopeKeys.length === 1
             ? (state.sidebarProjectScopeKeys[0] ?? null)
             : null,
-        sidebarProjectScopeFollowed: state.sidebarProjectScopeFollowed,
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
@@ -285,14 +283,9 @@ function setDefaultAdvertisedEndpointKey(state: UiState, key: string | null): Ui
   };
 }
 
-function setSidebarProjectScopeKeys(
-  state: UiState,
-  projectKeys: readonly string[],
-  followed: boolean,
-): UiState {
+function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string[]): UiState {
   const nextKeys = sanitizeStringArray(projectKeys);
   if (
-    followed === state.sidebarProjectScopeFollowed &&
     nextKeys.length === state.sidebarProjectScopeKeys.length &&
     nextKeys.every((key, index) => key === state.sidebarProjectScopeKeys[index])
   ) {
@@ -301,7 +294,6 @@ function setSidebarProjectScopeKeys(
   return {
     ...state,
     sidebarProjectScopeKeys: nextKeys,
-    sidebarProjectScopeFollowed: followed,
   };
 }
 
@@ -384,11 +376,7 @@ interface UiStateStore extends UiState {
   /** Mirrors the server's shared read marker; `undefined` clears this browser's copy. */
   applyServerThreadVisit: (threadId: string, visitedAt: string | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
-  /** `followed` marks a scope the sidebar set to follow navigation, which notifications ignore. */
-  setSidebarProjectScopeKeys: (
-    projectKeys: readonly string[],
-    options?: { readonly followed?: boolean },
-  ) => void;
+  setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
@@ -467,8 +455,8 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     }),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
-  setSidebarProjectScopeKeys: (projectKeys, options) =>
-    set((state) => setSidebarProjectScopeKeys(state, projectKeys, options?.followed === true)),
+  setSidebarProjectScopeKeys: (projectKeys) =>
+    set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
@@ -490,9 +478,6 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
-  }
-  if (state.sidebarProjectScopeFollowed !== previous.sidebarProjectScopeFollowed) {
-    pendingPreferences.sidebarProjectScopeFollowed = state.sidebarProjectScopeFollowed;
   }
   if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
     pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;

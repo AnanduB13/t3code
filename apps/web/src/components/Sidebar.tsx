@@ -1371,9 +1371,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopedProjectKeys: chosenScopeProjectKeys,
     delegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
+    // Chats live outside projects, so opening one keeps the project filter.
     findThread: (key) =>
       key === routeRowThreadKey
-        ? threads.find((candidate) => threadShellKey(candidate) === key)
+        ? threads.find(
+            (candidate) =>
+              candidate.projectId !== GENERAL_CHATS_PROJECT_ID && threadShellKey(candidate) === key,
+          )
         : undefined,
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
@@ -1653,9 +1657,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectGroups,
   });
   const activeProjectId = activeProjectRef?.projectId ?? null;
-  // External navigation (notifications, deep links, command palette) bypasses
-  // the sidebar's local project selector. Follow each destination thread so
-  // its row and project context replace the previously selected project.
+  // Notifications, deep links and the command palette can open a chat while the
+  // sidebar lists projects, or the reverse, so each navigation picks the matching
+  // list. It never picks a project: only the user sets the project filter.
   const navigationKey = [routeThreadKey, activeProjectId, activeProjectScopeKey].join("\0");
   const [followedNavigationKey, setFollowedNavigationKey] = useState<string | null>(null);
   if (followedNavigationKey !== navigationKey) {
@@ -1663,24 +1667,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (activeProjectId === GENERAL_CHATS_PROJECT_ID) setSidebarMode("chats");
     else if (activeProjectScopeKey !== null) setSidebarMode("projects");
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- route changes from notifications, links and the palette bypass the scope picker, so each navigation writes its project back to the persisted scope
-  useEffect(() => {
-    const uiState = useUiStateStore.getState();
-    const currentKeys = uiState.sidebarProjectScopeKeys;
-    const nextKeys =
-      activeProjectId === GENERAL_CHATS_PROJECT_ID
-        ? currentKeys.length === 0
-          ? null
-          : []
-        : activeProjectScopeKey === null || currentKeys.includes(activeProjectScopeKey)
-          ? null
-          : [activeProjectScopeKey];
-    if (nextKeys === null) return;
-    clearSelection();
-    // A followed scope is not the user's filter, so notifications still cover every project.
-    uiState.setSidebarProjectScopeKeys(nextKeys, { followed: true });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each navigation follows again, even back into a project after a manual scope change.
-  }, [activeProjectId, activeProjectScopeKey, clearSelection, routeThreadKey]);
 
   const createGeneralChat = () => {
     if (creatingGeneralChatRef.current) return;
