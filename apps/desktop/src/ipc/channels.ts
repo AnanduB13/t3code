@@ -6,6 +6,7 @@ export const TO_LOCAL_BACKEND_PATH_CHANNEL = "desktop:to-local-backend-path";
 export const SET_NOTIFICATION_BADGE_CHANNEL = "desktop:set-notification-badge";
 export const SET_TASK_ACTIVITY_CHANNEL = "desktop:set-task-activity";
 export const TASK_ACTIVITY_OPEN_CHANNEL = "desktop:task-activity-open";
+export const TASK_ACTIVITY_MOVED_CHANNEL = "desktop:task-activity-moved";
 export const TASK_ACTIVITY_PANEL_CHANNEL = "desktop:task-activity-panel";
 export const PICK_PROJECT_FAVICON_CHANNEL = "desktop:pick-project-favicon";
 export const PICK_THEME_FILES_CHANNEL = "desktop:pick-theme-files";

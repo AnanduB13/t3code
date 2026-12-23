@@ -206,6 +206,14 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettings({ ...saved, ...reset }).macTaskActivityDisplayId).toBeNull();
   });
 
+  it("persists the dragged notch position per display", () => {
+    expect(decodeClientSettings({}).macTaskActivityOffsets).toEqual({});
+    const saved = decodeClientSettings({ macTaskActivityOffsets: { "42": -180 } });
+    expect(decodeClientSettings(encodeClientSettings(saved)).macTaskActivityOffsets).toEqual({
+      "42": -180,
+    });
+  });
+
   it("enables macOS task activity by default and preserves an explicit opt-out", () => {
     expect(decodeClientSettings({}).macTaskActivityEnabled).toBe(true);
     const settings = decodeClientSettings({ macTaskActivityEnabled: false });

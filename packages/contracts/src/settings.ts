@@ -441,6 +441,10 @@ export const ClientSettingsSchema = Schema.Struct({
   macTaskActivityDisplayId: Schema.NullOr(Schema.Int).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** How far the notch was dragged from its home on each display, in points, by display id. */
+  macTaskActivityOffsets: Schema.Record(Schema.String, Schema.Int).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   hostRequestNotificationsEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),

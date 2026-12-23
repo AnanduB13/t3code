@@ -12,6 +12,9 @@ export function MacTaskActivityDisplaySetting() {
   const gt = useGT();
   const setting = useSearchableSetting();
   const displayId = useClientSettings((settings) => settings.macTaskActivityDisplayId);
+  const moved = useClientSettings(
+    (settings) => Object.keys(settings.macTaskActivityOffsets).length > 0,
+  );
   const updateSettings = updateClientSettings;
   const bridge = window.desktopBridge;
   const [displays, setDisplays] = useState<readonly DesktopTaskActivityDisplay[] | null>(null);
@@ -55,13 +58,15 @@ export function MacTaskActivityDisplaySetting() {
           ? gt`Connected displays couldn't be loaded. Reopen Settings to try again.`
           : disconnected
             ? gt`This display is disconnected. Activity follows T3 Code until it reconnects.`
-            : gt`Choose where task activity appears. Your choice is remembered when a display reconnects.`
+            : gt`Choose where task activity appears. Drag the notch left or right to move it, or back to the center to snap it into place. Each display remembers its position.`
       }
       resetAction={
-        displayId !== null ? (
+        displayId !== null || moved ? (
           <SettingResetButton
             ariaLabel={gt`Reset notch display to default`}
-            onClick={() => updateSettings({ macTaskActivityDisplayId: null })}
+            onClick={() =>
+              updateSettings({ macTaskActivityDisplayId: null, macTaskActivityOffsets: {} })
+            }
           />
         ) : null
       }

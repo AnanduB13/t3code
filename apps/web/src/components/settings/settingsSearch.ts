@@ -949,7 +949,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     desktopOnly: true,
     macOnly: true,
-    searchTerms: [msg("notch monitor display screen MacBook external primary activity")],
+    searchTerms: [
+      msg("notch monitor display screen MacBook external primary activity drag move position"),
+    ],
   },
   {
     id: "usage-limits-show-used",

@@ -9,11 +9,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   TASK_ACTIVITY_DISPLAYS_CHANNEL,
+  TASK_ACTIVITY_MOVED_CHANNEL,
   TASK_ACTIVITY_OPEN_CHANNEL,
   TASK_ACTIVITY_PANEL_CHANNEL,
   TASK_ACTIVITY_RESPOND_CHANNEL,
 } from "../ipc/channels.ts";
-import { MacTaskActivity, taskPanelLayout } from "./MacTaskActivity.ts";
+import { MacTaskActivity, snapTaskPanelOffset, taskPanelLayout } from "./MacTaskActivity.ts";
 import { readMacScreenNotches, type MacScreenNotch } from "./MacScreenNotch.ts";
 
 type TestDisplay = Pick<Electron.Display, "id" | "label" | "internal" | "bounds" | "workArea">;
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
     workArea: { x: 0, y: 38, width: 1512, height: 944 },
   },
   extraDisplays: [] as TestDisplay[],
+  cursorX: 0,
 }));
 vi.mock("./MacScreenNotch.ts", () => ({ readMacScreenNotches: vi.fn(async () => []) }));
 vi.mock("electron", async () => {
@@ -91,6 +93,7 @@ vi.mock("electron", async () => {
       getDisplayMatching: () => state.display,
       getAllDisplays: () => [state.display, ...state.extraDisplays],
       getPrimaryDisplay: () => state.display,
+      getCursorScreenPoint: () => ({ x: state.cursorX, y: 10 }),
     }),
     powerMonitor: new EventEmitter(),
     ipcMain: new EventEmitter(),
@@ -310,7 +313,14 @@ describe("macOS task panel", () => {
       expanded: false,
       collapsing: false,
       revision: 0,
-      layout: { headerHeight: 40, notchWidth: 216, compactWidth: 456, width: 456, height: 120 },
+      layout: {
+        headerHeight: 40,
+        notchWidth: 216,
+        compactWidth: 456,
+        width: 456,
+        height: 120,
+        anchor: 0.5,
+      },
     });
     message("expand");
     expect(panel.setBounds).toHaveBeenLastCalledWith(
@@ -335,7 +345,14 @@ describe("macOS task panel", () => {
       expanded: false,
       collapsing: false,
       revision: 2,
-      layout: { headerHeight: 40, notchWidth: 0, compactWidth: 240, width: 400, height: 120 },
+      layout: {
+        headerHeight: 40,
+        notchWidth: 0,
+        compactWidth: 240,
+        width: 400,
+        height: 120,
+        anchor: 0.5,
+      },
     });
   });
 
@@ -462,6 +479,94 @@ describe("macOS task panel", () => {
   });
 });
 
+describe("dragging the notch", () => {
+  const drag = (...cursor: number[]) => {
+    state.cursorX = cursor[0]!;
+    message("drag-start");
+    for (const x of cursor.slice(1)) {
+      state.cursorX = x;
+      message("drag-move");
+    }
+    message("drag-end");
+  };
+  const moves = () =>
+    windows()[0]!
+      .webContents.send.mock.calls.filter(([channel]) => channel === TASK_ACTIVITY_MOVED_CHANNEL)
+      .map(([, move]) => move);
+
+  it("follows the cursor, stays where it was dropped and snaps back near the center", () => {
+    controller.update({ ...activity, offsets: {} }, owner);
+    const panel = ready();
+    drag(700, 900, 1000);
+    expect(panel.setBounds).toHaveBeenLastCalledWith(
+      { x: 936, y: 0, width: 240, height: 40 },
+      false,
+    );
+    expect(moves()).toEqual([{ displayId: 1, offset: 300 }]);
+
+    // A task update sent before the new position was saved must not pull it back.
+    controller.update(
+      { ...activity, tasks: [{ ...task, detail: "Next step" }], offsets: {} },
+      owner,
+    );
+    expect(panel.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ x: 936 }), false);
+
+    drag(1000, 715);
+    expect(panel.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ x: 636 }), false);
+    expect(moves().at(-1)).toEqual({ displayId: 1, offset: 0 });
+  });
+
+  it("restores the saved position of each display and follows a reset", () => {
+    controller.update({ ...activity, offsets: { "1": -200, "2": 90 } }, owner);
+    const panel = ready();
+    expect(panel.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ x: 436 }), false);
+    controller.update({ ...activity, offsets: {} }, owner);
+    expect(panel.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ x: 636 }), false);
+  });
+
+  it("stops at the screen edge without storing the overshoot", () => {
+    controller.update(activity, owner);
+    const panel = ready();
+    message("expand");
+    drag(700, 5_000);
+    expect(panel.setBounds).toHaveBeenLastCalledWith(
+      { x: 1112, y: 0, width: 400, height: 120 },
+      false,
+    );
+    // The pill is the right end of the expanded panel here, so it stays put when that opens.
+    expect(panel.webContents.send).toHaveBeenLastCalledWith(TASK_ACTIVITY_PANEL_CHANNEL, {
+      action: "layout",
+      layout: expect.objectContaining({ anchor: 1 }),
+    });
+    expect(moves()).toEqual([{ displayId: 1, offset: 636 }]);
+  });
+
+  it("ignores a drag interrupted by the app coming to the front", () => {
+    controller.update(activity, owner);
+    const panel = ready();
+    state.cursorX = 700;
+    message("drag-start");
+    state.focused = owner;
+    Electron.app.emit("browser-window-focus", {}, owner);
+    state.cursorX = 1_000;
+    const calls = panel.setBounds.mock.calls.length;
+    message("drag-move");
+    message("drag-end");
+    expect(panel.setBounds).toHaveBeenCalledTimes(calls);
+    expect(moves()).toEqual([]);
+  });
+
+  it("never rests behind a camera cutout, and drops the camera gap beside it", () => {
+    const notch: MacScreenNotch = { displayId: 1, x: 656, width: 200, height: 38 };
+    expect(snapTaskPanelOffset(-114, notch)).toBe(0);
+    expect(snapTaskPanelOffset(-115, notch)).toBe(-228);
+    expect(snapTaskPanelOffset(300, notch)).toBe(300);
+    const layout = taskPanelLayout(state.display, false, 1, notch, false, -228);
+    expect(layout).toMatchObject({ notchWidth: 0, compactWidth: 240 });
+    expect(layout.bounds.x + layout.bounds.width).toBeLessThanOrEqual(notch.x);
+  });
+});
+
 it("keeps the expanded task list inside short, narrow displays", () => {
   expect(
     taskPanelLayout(
@@ -489,6 +594,8 @@ it("uses notch geometry on scaled displays above and to the left of the primary 
     compactWidth: 496,
     expandedWidth: 496,
     expandedHeight: 128,
+    anchor: 0.5,
+    offset: 0,
   });
 });
 

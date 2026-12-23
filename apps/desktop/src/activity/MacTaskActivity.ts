@@ -5,6 +5,7 @@ import {
   type DesktopTaskResponseResult,
   type DesktopTaskActivity,
   type DesktopTaskActivityDisplay,
+  type DesktopTaskActivityMove,
 } from "@t3tools/contracts";
 import {
   taskRequestKey,
@@ -17,6 +18,7 @@ import * as Schema from "effect/Schema";
 
 import {
   TASK_ACTIVITY_DISPLAYS_CHANNEL,
+  TASK_ACTIVITY_MOVED_CHANNEL,
   TASK_ACTIVITY_OPEN_CHANNEL,
   TASK_ACTIVITY_PANEL_CHANNEL,
   TASK_ACTIVITY_RESPOND_CHANNEL,
@@ -28,6 +30,7 @@ import {
   TASK_PANEL_MAX_ROWS,
   TASK_PANEL_ROW_HEIGHT,
   TASK_PANEL_ROW_GAP,
+  type TaskPanelMetrics,
 } from "./taskPanelHtml.ts";
 
 const decodeTaskTarget = Schema.decodeUnknownOption(DesktopTaskTarget);
@@ -44,18 +47,39 @@ const decodeCollapsed = Schema.decodeUnknownOption(
   }),
 );
 
-/** Anchor to the display edge, with equal content wings around the camera cutout. */
+const PILL_WIDTH = 240;
+/** Dropping the notch this close to its home returns it there. */
+const HOME_SNAP_DISTANCE = 24;
+
+const cameraGap = (notch?: MacScreenNotch) => (notch ? Math.ceil(notch.width) + 16 : 0);
+
+/**
+ * Turn a dragged distance into a resting offset from home. Nothing can rest behind a camera
+ * cutout, so on those displays the pill is either home around the camera or fully beside it.
+ */
+export function snapTaskPanelOffset(dragged: number, notch?: MacScreenNotch) {
+  const clearance = notch ? (PILL_WIDTH + cameraGap(notch)) / 2 : 0;
+  const distance = Math.abs(dragged);
+  if (distance <= Math.max(HOME_SNAP_DISTANCE, clearance / 2)) return 0;
+  return Math.sign(dragged) * Math.round(Math.max(distance, clearance));
+}
+
+/**
+ * Anchor to the display edge, with equal content wings around the camera cutout. `offset` moves
+ * the panel sideways from that home; away from it there is no camera to leave room for.
+ */
 export function taskPanelLayout(
   display: Pick<Electron.Display, "bounds">,
   expanded: boolean,
   taskCount: number,
   notch?: MacScreenNotch,
   interactive = false,
+  offset = 0,
 ) {
-  const notchWidth = notch ? Math.ceil(notch.width) + 16 : 0;
+  const notchWidth = offset === 0 ? cameraGap(notch) : 0;
   const headerHeight = Math.max(TASK_PANEL_HEADER_HEIGHT, Math.ceil(notch?.height ?? 0));
   // Keep the header and camera gap stationary throughout a hover reveal.
-  const compactWidth = Math.min(240 + notchWidth, display.bounds.width);
+  const compactWidth = Math.min(PILL_WIDTH + notchWidth, display.bounds.width);
   const expandedWidth = Math.min(
     Math.max(interactive ? 440 : 400, compactWidth),
     display.bounds.width,
@@ -72,12 +96,19 @@ export function taskPanelLayout(
     display.bounds.height,
   );
   const height = expanded ? expandedHeight : Math.min(headerHeight, display.bounds.height);
-  const center = notch ? notch.x + notch.width / 2 : display.bounds.width / 2;
+  const home = notch ? notch.x + notch.width / 2 : display.bounds.width / 2;
+  const center =
+    offset === 0
+      ? home
+      : Math.max(
+          compactWidth / 2,
+          Math.min(home + offset, display.bounds.width - compactWidth / 2),
+        );
+  const left = (panelWidth: number) =>
+    Math.round(Math.max(0, Math.min(center - panelWidth / 2, display.bounds.width - panelWidth)));
   return {
     bounds: {
-      x:
-        display.bounds.x +
-        Math.round(Math.max(0, Math.min(center - width / 2, display.bounds.width - width))),
+      x: display.bounds.x + left(width),
       y: display.bounds.y,
       width,
       height,
@@ -87,8 +118,23 @@ export function taskPanelLayout(
     compactWidth,
     expandedWidth,
     expandedHeight,
+    // Near a screen edge the pill is off-center in the expanded panel: 0 is its left end, 1 its right.
+    anchor:
+      expandedWidth > compactWidth
+        ? (left(compactWidth) - left(expandedWidth)) / (expandedWidth - compactWidth)
+        : 0.5,
+    offset: Math.round(center - home),
   };
 }
+
+const panelMetrics = (layout: ReturnType<typeof taskPanelLayout>): TaskPanelMetrics => ({
+  headerHeight: layout.headerHeight,
+  notchWidth: layout.notchWidth,
+  compactWidth: layout.compactWidth,
+  width: layout.expandedWidth,
+  height: layout.expandedHeight,
+  anchor: layout.anchor,
+});
 
 /** Background panel; keyboard focus is enabled only while answering a live request. */
 export class MacTaskActivity {
@@ -103,6 +149,8 @@ export class MacTaskActivity {
   private disposed = false;
   private notches: readonly MacScreenNotch[] | undefined;
   private displayGeneration = 0;
+  private offsets: Readonly<Record<string, number>> = {};
+  private drag: { displayId: number; cursorX: number; from: number; offset: number } | null = null;
   private unbindOwner = () => {};
   private activeRequest: DesktopTaskRequestTarget | null = null;
   private closingRequest: DesktopTaskRequestTarget | null = null;
@@ -135,6 +183,7 @@ export class MacTaskActivity {
     this.panel?.hide();
     this.expanded = false;
     this.collapsing = false;
+    this.drag = null;
     if (this.owner && !this.owner.isDestroyed()) {
       this.owner.webContents.send(TASK_ACTIVITY_DISPLAYS_CHANNEL);
     }
@@ -181,6 +230,10 @@ export class MacTaskActivity {
         owner.webContents.removeListener("render-process-gone", this.clear);
       };
     }
+    // Adopt a changed setting only: an update already in flight when the notch is dropped still
+    // carries the old position and must not pull it back.
+    if (JSON.stringify(activity.offsets) !== JSON.stringify(this.activity.offsets))
+      this.offsets = activity.offsets ?? {};
     this.activity = activity;
     const requests = taskRequests(activity.tasks);
     const keys = new Set(requests.map(({ target }) => taskRequestKey(target)));
@@ -224,6 +277,7 @@ export class MacTaskActivity {
     this.ready = false;
     this.expanded = false;
     this.collapsing = false;
+    this.drag = null;
     this.activeRequest = null;
     this.closingRequest = null;
     this.seenRequests.clear();
@@ -248,6 +302,7 @@ export class MacTaskActivity {
     ) {
       this.expanded = false;
       this.collapsing = false;
+      this.drag = null;
       this.panel?.hide();
       this.panel?.setFocusable(false);
       return;
@@ -257,18 +312,12 @@ export class MacTaskActivity {
     if (!panel || !this.ready) return;
     if (this.activeRequest) this.expanded = true;
     panel.setFocusable(this.expanded && this.activeRequest !== null);
-    const display =
-      Electron.screen
-        .getAllDisplays()
-        .find((candidate) => candidate.id === this.activity.displayId) ??
-      Electron.screen.getDisplayMatching(owner.getBounds());
-    const layout = taskPanelLayout(
-      display,
-      this.expanded || this.collapsing,
-      this.activity.tasks.length,
-      this.notches.find((notch) => notch.displayId === display.id),
-      this.activeRequest !== null || this.closingRequest !== null,
-    );
+    const { display, notch } = this.placement(owner);
+    const offset =
+      this.drag?.displayId === display.id
+        ? this.drag.offset
+        : snapTaskPanelOffset(this.offsets[display.id] ?? 0, notch);
+    const layout = this.layout(display, notch, offset);
     panel.setBounds(layout.bounds, false);
     panel.webContents.send(TASK_ACTIVITY_PANEL_CHANNEL, {
       tasks: this.activity.tasks,
@@ -279,16 +328,64 @@ export class MacTaskActivity {
       ...(this.activeRequest || this.closingRequest
         ? { activeRequest: this.activeRequest ?? this.closingRequest }
         : {}),
-      layout: {
-        headerHeight: layout.headerHeight,
-        notchWidth: layout.notchWidth,
-        compactWidth: layout.compactWidth,
-        width: layout.expandedWidth,
-        height: layout.expandedHeight,
-      },
+      layout: panelMetrics(layout),
     });
     if (!panel.isVisible()) panel.showInactive();
   };
+
+  private placement(owner: Electron.BrowserWindow) {
+    const display =
+      Electron.screen
+        .getAllDisplays()
+        .find((candidate) => candidate.id === this.activity.displayId) ??
+      Electron.screen.getDisplayMatching(owner.getBounds());
+    return { display, notch: this.notches?.find((notch) => notch.displayId === display.id) };
+  }
+
+  private layout(display: Electron.Display, notch: MacScreenNotch | undefined, offset: number) {
+    return taskPanelLayout(
+      display,
+      this.expanded || this.collapsing,
+      this.activity.tasks.length,
+      notch,
+      this.activeRequest !== null || this.closingRequest !== null,
+      offset,
+    );
+  }
+
+  /** The panel reports only the gesture; the native cursor stays exact while the window moves under it. */
+  private onDrag(panel: Electron.BrowserWindow, action: "drag-start" | "drag-move" | "drag-end") {
+    const owner = this.owner;
+    if (!owner || owner.isDestroyed() || !panel.isVisible()) return;
+    const { display, notch } = this.placement(owner);
+    const cursorX = Electron.screen.getCursorScreenPoint().x;
+    if (action === "drag-start") {
+      const saved = snapTaskPanelOffset(this.offsets[display.id] ?? 0, notch);
+      const from = this.layout(display, notch, saved).offset;
+      this.drag = { displayId: display.id, cursorX, from, offset: from };
+      return;
+    }
+    const drag = this.drag;
+    if (!drag || drag.displayId !== display.id) return;
+    const layout = this.layout(
+      display,
+      notch,
+      snapTaskPanelOffset(drag.from + cursorX - drag.cursorX, notch),
+    );
+    drag.offset = layout.offset;
+    panel.setBounds(layout.bounds, false);
+    // Moving sends geometry alone, never the task list and its icons.
+    panel.webContents.send(TASK_ACTIVITY_PANEL_CHANNEL, {
+      action: "layout",
+      layout: panelMetrics(layout),
+    });
+    if (action !== "drag-end") return;
+    this.drag = null;
+    if (drag.offset === drag.from) return;
+    this.offsets = { ...this.offsets, [display.id]: drag.offset };
+    const move: DesktopTaskActivityMove = { displayId: display.id, offset: drag.offset };
+    owner.webContents.send(TASK_ACTIVITY_MOVED_CHANNEL, move);
+  }
 
   private createPanel() {
     const panel = new Electron.BrowserWindow({
@@ -347,6 +444,10 @@ export class MacTaskActivity {
       event.senderFrame !== panel.webContents.mainFrame
     )
       return;
+    if (action === "drag-start" || action === "drag-move" || action === "drag-end") {
+      this.onDrag(panel, action);
+      return;
+    }
     if (action === "ready") this.ready = true;
     else if (action === "expand") {
       if (this.expanded) return;

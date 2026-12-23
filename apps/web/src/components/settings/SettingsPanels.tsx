@@ -543,7 +543,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
-    ...(settings.macTaskActivityDisplayId !== DEFAULT_UNIFIED_SETTINGS.macTaskActivityDisplayId
+    ...(settings.macTaskActivityDisplayId !== DEFAULT_UNIFIED_SETTINGS.macTaskActivityDisplayId ||
+    Object.keys(settings.macTaskActivityOffsets).length > 0
       ? [gt`Notch display`]
       : []),
     ...(settings.macTaskActivityEnabled !== DEFAULT_UNIFIED_SETTINGS.macTaskActivityEnabled
@@ -749,6 +750,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       macTaskActivityEnabled: DEFAULT_UNIFIED_SETTINGS.macTaskActivityEnabled,
       macTaskActivityDisplayId: DEFAULT_UNIFIED_SETTINGS.macTaskActivityDisplayId,
+      macTaskActivityOffsets: DEFAULT_UNIFIED_SETTINGS.macTaskActivityOffsets,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,

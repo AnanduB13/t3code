@@ -61,7 +61,14 @@ const publish = (
     collapsing: false,
     revision: 0,
     activeRequest,
-    layout: { headerHeight: 40, notchWidth: 0, compactWidth: 240, width: 400, height: 190 },
+    layout: {
+      headerHeight: 40,
+      notchWidth: 0,
+      compactWidth: 240,
+      width: 400,
+      height: 190,
+      anchor: 0.5,
+    },
   });
 };
 const header = () => document.querySelector("#identity > :last-child .summary-title")?.textContent;
@@ -545,5 +552,59 @@ describe("live task panel", () => {
     await vi.advanceTimersByTimeAsync(4_000);
     expect(animate).toHaveBeenCalledTimes(4);
     expect(header()).toBe("Landing page");
+  });
+});
+
+describe("dragging the notch header", () => {
+  const sent = () => vi.mocked(ipcRenderer.send).mock.calls.map(([, action]) => action);
+  const pointer = (type: string, x: number, y = 10) =>
+    document
+      .getElementById("summary")!
+      .dispatchEvent(
+        new PointerEvent(type, { bubbles: true, button: 0, screenX: x, clientX: x, clientY: y }),
+      );
+  const releaseClick = () => document.getElementById("summary")!.click();
+  beforeEach(() => {
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    publish(tasks, true);
+    vi.mocked(ipcRenderer.send).mockClear();
+  });
+
+  it("moves without toggling the list, and still toggles on the next plain click", () => {
+    pointer("pointerdown", 100);
+    pointer("pointermove", 102);
+    expect(sent()).toEqual([]);
+    pointer("pointermove", 110);
+    pointer("pointermove", 140);
+    pointer("pointerup", 140);
+    releaseClick();
+    expect(sent()).toEqual(["drag-start", "drag-move", "drag-end"]);
+
+    pointer("pointerdown", 140);
+    pointer("pointerup", 141);
+    releaseClick();
+    expect(sent().at(-1)).toBe("collapse");
+  });
+
+  it("keeps the list open when the cursor slips off the panel mid-drag", () => {
+    // Panels from earlier tests still listen on this document, so count only the change.
+    const collapses = () => {
+      vi.mocked(ipcRenderer.send).mockClear();
+      document.documentElement.dispatchEvent(new Event("mouseleave"));
+      return sent().length;
+    };
+    const resting = collapses();
+    pointer("pointerdown", 100);
+    pointer("pointermove", 140);
+    expect(collapses()).toBe(resting - 1);
+    pointer("pointerup", 140);
+    expect(collapses()).toBe(resting);
+  });
+
+  it("closes the list when dropped with the cursor off the panel", () => {
+    pointer("pointerdown", 100);
+    pointer("pointermove", 140);
+    pointer("pointerup", 140, -5);
+    expect(sent()).toEqual(["drag-start", "drag-end", "collapse"]);
   });
 });

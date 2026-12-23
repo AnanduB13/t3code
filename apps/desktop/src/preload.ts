@@ -152,6 +152,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.on(IpcChannels.TASK_ACTIVITY_DISPLAYS_CHANNEL, handler);
     return () => ipcRenderer.removeListener(IpcChannels.TASK_ACTIVITY_DISPLAYS_CHANNEL, handler);
   },
+  onTaskActivityMoved: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, move: Parameters<typeof listener>[0]) =>
+      listener(move);
+    ipcRenderer.on(IpcChannels.TASK_ACTIVITY_MOVED_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.TASK_ACTIVITY_MOVED_CHANNEL, handler);
+  },
   onTaskActivityOpen: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, target: Parameters<typeof listener>[0]) =>
       listener(target);

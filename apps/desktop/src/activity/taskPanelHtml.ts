@@ -9,6 +9,8 @@ export interface TaskPanelMetrics {
   compactWidth: number;
   width: number;
   height: number;
+  /** Where the compact pill sits along the expanded panel, from 0 (left end) to 1 (right end). */
+  anchor: number;
 }
 
 export const taskPanelHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -18,11 +20,14 @@ export const taskPanelHtml = `<!doctype html><html lang="en"><head><meta charset
 html, body { margin: 0; background: transparent; overflow: hidden; }
 body { color: #f5f5f7; font: 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; user-select: none; }
 button { color: inherit; font: inherit; cursor: pointer; border: 0; }
-#panel { position: relative; left: 50%; transform: translateX(-50%); width: var(--panel-width, 400px); display: flex; flex-direction: column; height: var(--panel-height, ${TASK_PANEL_HEADER_HEIGHT}px); background: #000; border-radius: 0 0 22px 22px; overflow: hidden; clip-path: inset(0 calc((var(--panel-width, 400px) - var(--compact-width, 240px)) / 2) calc(var(--panel-height, ${TASK_PANEL_HEADER_HEIGHT}px) - var(--header-height, ${TASK_PANEL_HEADER_HEIGHT}px)) round 0 0 18px 18px); }
+#panel { position: relative; left: calc((100% - var(--panel-width, 400px)) * var(--anchor, 0.5)); width: var(--panel-width, 400px); display: flex; flex-direction: column; height: var(--panel-height, ${TASK_PANEL_HEADER_HEIGHT}px); background: #000; border-radius: 0 0 22px 22px; overflow: hidden; clip-path: inset(0 calc((var(--panel-width, 400px) - var(--compact-width, 240px)) * (1 - var(--anchor, 0.5))) calc(var(--panel-height, ${TASK_PANEL_HEADER_HEIGHT}px) - var(--header-height, ${TASK_PANEL_HEADER_HEIGHT}px)) calc((var(--panel-width, 400px) - var(--compact-width, 240px)) * var(--anchor, 0.5)) round 0 0 18px 18px); }
 #panel[data-motion-ready] { transition: clip-path 180ms cubic-bezier(0.22, 1, 0.36, 1); }
 #panel[data-expanded] { clip-path: inset(0 0 0 0 round 0 0 22px 22px); transition-duration: 260ms; }
-#summary { align-self: center; width: var(--compact-width, 240px); height: var(--header-height, ${TASK_PANEL_HEADER_HEIGHT}px); flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--notch-width, 0px) minmax(0, 1fr); align-items: center; padding: 0 12px; background: transparent; text-align: left; }
-#panel[data-expanded] #summary { width: 100%; padding: 0 20px; }
+#panel[data-dragging] { transition: none; }
+#summary { align-self: flex-start; margin-left: calc((var(--panel-width, 400px) - var(--compact-width, 240px)) * var(--anchor, 0.5)); cursor: grab; width: var(--compact-width, 240px); height: var(--header-height, ${TASK_PANEL_HEADER_HEIGHT}px); flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--notch-width, 0px) minmax(0, 1fr); align-items: center; padding: 0 12px; background: transparent; text-align: left; }
+#panel[data-dragging] #summary { cursor: grabbing; }
+#summary img { -webkit-user-drag: none; }
+#panel[data-expanded] #summary { width: 100%; margin-left: 0; padding: 0 20px; }
 #identity, #metadata { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .summary-identity, .summary-metadata { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .summary-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 560; white-space: nowrap; }

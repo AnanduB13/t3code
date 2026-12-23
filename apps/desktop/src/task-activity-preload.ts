@@ -16,6 +16,9 @@ import {
   TASK_PANEL_ROTATION_MS,
 } from "./activity/taskPanelState.ts";
 
+/** A press that stays within this distance is still a click. */
+const DRAG_THRESHOLD_PX = 4;
+
 // A dedicated sandboxed preload: the panel cannot access the general desktop bridge.
 window.addEventListener(
   "DOMContentLoaded",
@@ -35,6 +38,9 @@ window.addEventListener(
     let expanded = false;
     let activeRequest: DesktopTaskRequestTarget | null = null;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let pressedAt: number | null = null;
+    let dragging = false;
+    let suppressClick = false;
     const clocks = new Map<string, HTMLElement>();
     const send = (action: string) => ipcRenderer.send(TASK_ACTIVITY_PANEL_CHANNEL, action);
     const openTask = (task: DesktopTask) =>
@@ -56,9 +62,48 @@ window.addEventListener(
     });
     panel.addEventListener("mouseenter", () => send("expand"));
     document.documentElement.addEventListener("mouseleave", () => {
-      if (!activeRequest) send("collapse");
+      if (!activeRequest && !dragging) send("collapse");
     });
+    // The header drags the panel sideways; the main process follows the cursor and snaps it home.
+    summary.addEventListener("pointerdown", (event) => {
+      resetDrag();
+      suppressClick = false;
+      if (event.button !== 0) return;
+      pressedAt = event.screenX;
+      summary.setPointerCapture(event.pointerId);
+    });
+    summary.addEventListener("pointermove", (event) => {
+      if (pressedAt === null) return;
+      if (dragging) {
+        send("drag-move");
+        return;
+      }
+      if (Math.abs(event.screenX - pressedAt) < DRAG_THRESHOLD_PX) return;
+      dragging = true;
+      panel.setAttribute("data-dragging", "");
+      send("drag-start");
+    });
+    const endDrag = (event: PointerEvent) => {
+      const dropped = dragging;
+      resetDrag();
+      if (!dropped) return;
+      suppressClick = event.type === "pointerup";
+      send("drag-end");
+      const inside =
+        event.clientX >= 0 &&
+        event.clientX < window.innerWidth &&
+        event.clientY >= 0 &&
+        event.clientY < window.innerHeight;
+      // Leaving was ignored while dragging, so catch up once the notch is dropped.
+      if (!inside && !activeRequest) send("collapse");
+    };
+    summary.addEventListener("pointerup", endDrag);
+    summary.addEventListener("pointercancel", endDrag);
     summary.addEventListener("click", () => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
       requests.dispose();
       send(expanded ? "collapse" : "expand");
     });
@@ -70,6 +115,21 @@ window.addEventListener(
       if (event.key === "Escape") send("collapse");
     };
     document.addEventListener("keydown", onKeyDown);
+
+    function resetDrag() {
+      pressedAt = null;
+      dragging = false;
+      panel.removeAttribute("data-dragging");
+    }
+
+    function applyLayout(layout: TaskPanelMetrics) {
+      panel.style.setProperty("--header-height", `${layout.headerHeight}px`);
+      panel.style.setProperty("--notch-width", `${layout.notchWidth}px`);
+      panel.style.setProperty("--compact-width", `${layout.compactWidth}px`);
+      panel.style.setProperty("--panel-width", `${layout.width}px`);
+      panel.style.setProperty("--panel-height", `${layout.height}px`);
+      panel.style.setProperty("--anchor", String(layout.anchor));
+    }
 
     function projectIcon(task: DesktopTask) {
       const icon = document.createElement("span");
@@ -243,7 +303,10 @@ window.addEventListener(
         timer = setInterval(tick, TASK_PANEL_ROTATION_MS);
     }
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") requests.dispose();
+      if (document.visibilityState === "hidden") {
+        requests.dispose();
+        resetDrag();
+      }
       renderSummary(false);
       if (expanded) updateClocks();
       syncTimer();
@@ -266,6 +329,7 @@ window.addEventListener(
         _event,
         state:
           | { action: "response-result"; result: DesktopTaskResponseResult }
+          | { action: "layout"; layout: TaskPanelMetrics }
           | {
               tasks: readonly DesktopTask[];
               expanded: boolean;
@@ -277,7 +341,8 @@ window.addEventListener(
             },
       ) => {
         if ("action" in state) {
-          requests.result(state.result);
+          if (state.action === "layout") applyLayout(state.layout);
+          else requests.result(state.result);
           return;
         }
         const currentUpdate = ++updateId;
@@ -287,11 +352,7 @@ window.addEventListener(
         activeRequest = state.activeRequest ?? null;
         tasks = state.tasks;
         branding = state.branding ?? branding;
-        panel.style.setProperty("--header-height", `${layout.headerHeight}px`);
-        panel.style.setProperty("--notch-width", `${layout.notchWidth}px`);
-        panel.style.setProperty("--compact-width", `${layout.compactWidth}px`);
-        panel.style.setProperty("--panel-width", `${layout.width}px`);
-        panel.style.setProperty("--panel-height", `${layout.height}px`);
+        applyLayout(layout);
         panel.toggleAttribute("data-expanded", expanded);
         list.inert = !expanded;
         list.setAttribute("aria-hidden", String(!expanded));

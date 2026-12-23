@@ -1257,9 +1257,16 @@ export const DesktopTaskActivity = Schema.Struct({
   enabled: Schema.Boolean,
   tasks: Schema.Array(DesktopTask),
   displayId: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  offsets: Schema.optionalKey(Schema.Record(Schema.String, Schema.Int)),
   appName: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(120))),
 });
 export type DesktopTaskActivity = typeof DesktopTaskActivity.Type;
+
+/** Where the user dropped the notch. An offset of 0 is its home on that display. */
+export interface DesktopTaskActivityMove {
+  readonly displayId: number;
+  readonly offset: number;
+}
 
 export const DesktopTaskActivityDisplay = Schema.Struct({
   id: Schema.Int,
@@ -1291,6 +1298,7 @@ export interface DesktopBridge {
   onNotificationBadgeClear: (listener: () => void) => () => void;
   setTaskActivity?: (activity: DesktopTaskActivity) => Promise<void>;
   onTaskActivityOpen?: (listener: (target: DesktopTaskTarget) => void) => () => void;
+  onTaskActivityMoved?: (listener: (move: DesktopTaskActivityMove) => void) => () => void;
   onTaskActivityRespond?: (listener: (response: DesktopTaskResponse) => void) => () => void;
   setTaskActivityResponseResult?: (result: DesktopTaskResponseResult) => Promise<void>;
   getTaskActivityDisplays?: () => Promise<readonly DesktopTaskActivityDisplay[]>;

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { taskRequestKey, validTaskResponse } from "@t3tools/shared/desktopTaskRequests";
-import { DesktopTaskResponse } from "@t3tools/contracts";
+import { DesktopTaskResponse, type DesktopTaskActivityMove } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -18,7 +18,11 @@ import { desktopTaskProjectIconAtom } from "../desktopTaskProjectIcon";
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { serverEnvironment } from "../state/server";
-import { useClientSettings, useClientSettingsHydrated } from "../hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  useClientSettingsHydrated,
+} from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { environmentShell } from "../state/shell";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
@@ -90,6 +94,7 @@ const tasksAtom = Atom.family((enabled: boolean) =>
 export function DesktopTaskActivityCoordinator() {
   const enabled = useClientSettings((settings) => settings.macTaskActivityEnabled);
   const displayId = useClientSettings((settings) => settings.macTaskActivityDisplayId);
+  const offsets = useClientSettings((settings) => settings.macTaskActivityOffsets);
   const hydrated = useClientSettingsHydrated();
   const tasks = useAtomValue(tasksAtom(hydrated && enabled));
   const navigate = useNavigate();
@@ -173,6 +178,15 @@ export function DesktopTaskActivityCoordinator() {
     });
   }, [bridge, navigate]);
 
+  const rememberPosition = useStableCallback(({ displayId, offset }: DesktopTaskActivityMove) => {
+    const { [String(displayId)]: _previous, ...others } = offsets;
+    updateClientSettings({
+      macTaskActivityOffsets: offset === 0 ? others : { ...others, [displayId]: offset },
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribes to notch drags from the desktop bridge while mounted.
+  useEffect(() => bridge?.onTaskActivityMoved?.(rememberPosition), [bridge, rememberPosition]);
+
   // Equivalent shell updates (e.g. timestamps) must not wake the panel renderer.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Pushes the task list to the desktop notch panel over the bridge.
   useEffect(() => {
@@ -180,6 +194,7 @@ export function DesktopTaskActivityCoordinator() {
       enabled: hydrated && enabled,
       tasks: enabled ? tasks : [],
       displayId,
+      offsets,
       appName: APP_EDITION_LABEL || APP_BASE_NAME,
     };
     const serialized = JSON.stringify(activity);
@@ -189,7 +204,7 @@ export function DesktopTaskActivityCoordinator() {
       previous.current = "";
       console.warn("Could not update desktop task activity", error);
     });
-  }, [enabled, hydrated, tasks, displayId, bridge]);
+  }, [enabled, hydrated, tasks, displayId, offsets, bridge]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hides the desktop notch panel when this coordinator unmounts.
   useEffect(() => {
