@@ -68,7 +68,7 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
     search: screen.getByRole("combobox", { name: "Search threads" }),
     results: screen.getByRole("listbox", { name: "Thread search results" }),
     recent: screen.getByRole("listbox", { name: "Recent searches" }),
-    clearHistory: screen.getByRole("button", { name: "Clear search history" }),
+    clearHistory: screen.getByRole("option", { name: "Clear search history" }),
     clearSearch: screen.getByRole("button", { name: "Clear thread search" }),
   };
 }
@@ -96,6 +96,8 @@ it("reopens and clears recent searches", async () => {
   await search.click();
   const saved = recent.getByRole("option", { name: "search-", exact: true });
   await expect.element(saved).toBeVisible();
+  // The threads stay listed behind the popup.
+  await expect.element(page.getByRole("button", { name: new RegExp(first.title) })).toBeVisible();
   await userEvent.fill(search, "no matching thread");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
@@ -111,7 +113,8 @@ it("reopens and clears recent searches", async () => {
   await userEvent.keyboard("{Escape}{Escape}");
   await expect.element(recent).not.toBeInTheDocument();
   await search.click();
-  await clearHistory.click();
+  await expect.element(clearHistory).toBeVisible();
+  await userEvent.keyboard("{ArrowUp}{Enter}");
   await expect.element(search).toHaveFocus();
   await expect.element(search).toHaveValue("");
   await expect.element(recent).not.toBeInTheDocument();

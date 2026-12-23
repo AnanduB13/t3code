@@ -32,10 +32,13 @@ export interface SidebarThreadHeaderProps {
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
   onSearchFocus: () => void;
+  onSearchBlur: () => void;
   onSearchKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   isSearching: boolean;
   searchResultCount: number;
   activeSearchResultIndex: number;
+  /** The listbox the field controls: recent searches or thread results. */
+  resultsId: string;
   onClearSearch: () => void;
 }
 
@@ -55,10 +58,12 @@ export function SidebarThreadHeader({
   searchQuery,
   onSearchQueryChange,
   onSearchFocus,
+  onSearchBlur,
   onSearchKeyDown,
   isSearching,
   searchResultCount,
   activeSearchResultIndex,
+  resultsId,
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
@@ -82,13 +87,16 @@ export function SidebarThreadHeader({
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
           onFocus={onSearchFocus}
+          // Reopens recent searches dismissed while the field kept focus.
+          onClick={onSearchFocus}
+          onBlur={onSearchBlur}
           onKeyDown={onSearchKeyDown}
           placeholder={gt({ context: "search field placeholder" })`Search`}
           aria-label={gt`Search threads`}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={resultsVisible}
-          aria-controls={resultsVisible ? "sidebar-thread-search-results" : undefined}
+          aria-controls={resultsVisible ? resultsId : undefined}
           aria-activedescendant={
             activeResultExists
               ? `sidebar-thread-search-result-${activeSearchResultIndex}`
