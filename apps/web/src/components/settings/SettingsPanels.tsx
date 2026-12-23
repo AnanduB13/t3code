@@ -96,7 +96,7 @@ import {
 import { ensureLocalApi, readLocalApi } from "../../localApi";
 import { isMacPlatform } from "../../lib/utils";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
-import { useEnvironments } from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import {
   useComputerUseAllowedEnvironmentIds,
   useComputerUseHostEnabled,
@@ -577,6 +577,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
         ? ["Project Grouping"]
         : []),
+      ...(settings.sidebarCurrentEnvironmentOnly !==
+      DEFAULT_UNIFIED_SETTINGS.sidebarCurrentEnvironmentOnly
+        ? ["Only show this environment's threads"]
+        : []),
       ...(settings.sidebarAutoSettleAfterDays !==
       DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
         ? ["Auto-settle inactive threads"]
@@ -698,6 +702,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.sidebarAutoSettleAfterDays,
       settings.sidebarAutoSettleOnMerge,
       settings.sidebarProjectGroupingMode,
+      settings.sidebarCurrentEnvironmentOnly,
       settings.sidebarThreadPreviewCount,
       settings.showSkillsInSlashMenu,
       settings.timestampFormat,
@@ -799,6 +804,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
       sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
+      sidebarCurrentEnvironmentOnly: DEFAULT_UNIFIED_SETTINGS.sidebarCurrentEnvironmentOnly,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
@@ -2250,6 +2256,7 @@ export function GeneralSettingsPanel() {
           BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]
         }.`
       : BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile];
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const canResetBackgroundActivity = !Equal.equals(
     settings.backgroundActivity,
     DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
@@ -2343,6 +2350,36 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+
+        {primaryEnvironmentId !== null ? (
+          <SettingsRow
+            {...searchableSetting("sidebar-current-environment-only")}
+            description="Hide threads and projects from other connected environments in the sidebar."
+            resetAction={
+              settings.sidebarCurrentEnvironmentOnly !==
+              DEFAULT_UNIFIED_SETTINGS.sidebarCurrentEnvironmentOnly ? (
+                <SettingResetButton
+                  label="only show this environment's threads"
+                  onClick={() =>
+                    updateSettings({
+                      sidebarCurrentEnvironmentOnly:
+                        DEFAULT_UNIFIED_SETTINGS.sidebarCurrentEnvironmentOnly,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.sidebarCurrentEnvironmentOnly}
+                onCheckedChange={(checked) =>
+                  updateSettings({ sidebarCurrentEnvironmentOnly: Boolean(checked) })
+                }
+                aria-label="Only show this environment's threads"
+              />
+            }
+          />
+        ) : null}
 
         {supportsAutoSettlement ? (
           <>

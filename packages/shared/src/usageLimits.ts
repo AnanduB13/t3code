@@ -15,6 +15,7 @@ import {
   isProviderAvailable,
   type ServerProvider,
   type OrchestrationThreadActivity,
+  type ServerProviderUsageCredits,
   type ServerProviderUsageLimits,
   type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
@@ -293,6 +294,9 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         (creditSource ? creditSource.redeem : (winner.redeem ?? previous.redeem ?? next.redeem)),
       limits: {
         ...winner.limits,
+        ...(winner.limits.credits ?? previous.limits.credits ?? next.limits.credits
+          ? { credits: winner.limits.credits ?? previous.limits.credits ?? next.limits.credits }
+          : {}),
         ...(creditSource?.limits.resetCredits
           ? { resetCredits: creditSource.limits.resetCredits }
           : { resetCredits: undefined }),
@@ -858,4 +862,56 @@ function legacyWindowKind(
     return "weekly";
   if (window.windowDurationMins === 43_200) return "monthly";
   return "other";
+}
+
+const CREDIT_NUMBER_FORMAT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const PLAIN_NUMERIC_BALANCE = /^-?\d+(?:\.\d+)?$/;
+
+function formatNumericCredits(value: number): string {
+  const formatted = CREDIT_NUMBER_FORMAT.format(value);
+  return `${formatted} ${value === 1 ? "credit" : "credits"}`;
+}
+
+/** Human-readable remaining provider credits for limits cards and composer popovers. */
+export function formatUsageCredits(
+  credits: ServerProviderUsageCredits | null | undefined,
+): string | null {
+  if (!credits) return null;
+  if (credits.unlimited) return "Unlimited credits";
+  const balance = credits.balance?.trim();
+  if (balance) {
+    if (PLAIN_NUMERIC_BALANCE.test(balance)) {
+      const value = Number(balance);
+      if (Number.isFinite(value)) return formatNumericCredits(value);
+    }
+    return balance.startsWith("$") ? balance : `${balance} credits`;
+  }
+  return credits.hasCredits ? "Credits available" : null;
+}
+
+/** Combined credit summary for a provider pool section header. */
+export function formatPoolCredits(accounts: readonly LimitAccount[]): string | null {
+  const withCredits = accounts.flatMap((account) =>
+    account.limits.credits ? [account.limits.credits] : [],
+  );
+  if (withCredits.length === 0) return null;
+  if (withCredits.some((credits) => credits.unlimited)) return "Unlimited credits";
+  if (withCredits.length === 1) return formatUsageCredits(withCredits[0]);
+  let total = 0;
+  let allPlainNumeric = true;
+  for (const credits of withCredits) {
+    const balance = credits.balance?.trim();
+    if (!balance || !PLAIN_NUMERIC_BALANCE.test(balance)) {
+      allPlainNumeric = false;
+      break;
+    }
+    const value = Number(balance);
+    if (!Number.isFinite(value)) {
+      allPlainNumeric = false;
+      break;
+    }
+    total += value;
+  }
+  if (allPlainNumeric) return formatNumericCredits(total);
+  return withCredits.some((credits) => credits.hasCredits) ? "Credits available" : null;
 }

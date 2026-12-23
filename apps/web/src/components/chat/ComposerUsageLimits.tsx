@@ -1,5 +1,5 @@
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
-import { limitsNotice } from "@t3tools/shared/usageLimits";
+import { formatUsageCredits, limitsNotice } from "@t3tools/shared/usageLimits";
 import { GaugeIcon } from "lucide-react";
 
 import { ensureLocalApi } from "../../localApi";
@@ -87,6 +87,7 @@ function UsageLimitsBannerBody({
             account.resetCreditInput ??
             (account.instanceId ? { instanceId: account.instanceId } : undefined);
           const notice = limitsNotice(account.limits);
+          const creditsLabel = formatUsageCredits(account.limits.credits);
           const externalUsage = account.limits.externalUsage;
           return (
             <div key={account.id} className="flex min-w-0 flex-col gap-1">
@@ -105,6 +106,11 @@ function UsageLimitsBannerBody({
                   now={now}
                 />
               )}
+              {creditsLabel ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  Credits: <span className="font-medium text-foreground">{creditsLabel}</span>
+                </span>
+              ) : null}
               {externalUsage ? (
                 <Button
                   size="sm"

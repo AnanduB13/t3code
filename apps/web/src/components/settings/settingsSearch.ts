@@ -294,6 +294,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["combine matching repositories environments sidebar"],
   },
   {
+    id: "sidebar-current-environment-only",
+    title: "Only show this environment's threads",
+    to: "/settings/general",
+    searchTerms: ["sidebar filter environment machine local current threads hide remote"],
+  },
+  {
     id: "auto-settle-inactive-threads",
     title: "Auto-settle inactive threads",
     to: "/settings/general",

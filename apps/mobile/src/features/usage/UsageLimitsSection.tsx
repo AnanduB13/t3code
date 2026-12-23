@@ -12,6 +12,7 @@ import {
   elapsedShare,
   formatDuration,
   formatResetsIn,
+  formatUsageCredits,
   limitsNotice,
   paceOf,
   remainingPercent,
@@ -172,6 +173,11 @@ export function AccountLimits(props: {
           ))}
         </View>
       )}
+      {formatUsageCredits(limits.credits) ? (
+        <Text className="text-xs text-foreground-muted tabular-nums">
+          Credits: {formatUsageCredits(limits.credits)}
+        </Text>
+      ) : null}
       {externalUsage ? (
         <Pressable
           accessibilityRole="link"

@@ -168,9 +168,12 @@ import { buildThreadActionMenuItems } from "./threadActionMenu.logic";
 import {
   animateSidebarLayoutChanges,
   applySidebarThreadDrop,
+  archiveSelectedThreadEntries,
+  buildBulkArchiveContextMenuItem,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
+  filterItemsForSidebarEnvironment,
   filterSidebarProjectScopeItems,
   formatWorkingDurationLabel,
   firstValidTimestampMs,
@@ -2386,15 +2389,16 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
 });
 
 export default function Sidebar() {
-  const projects = useProjects();
+  const allProjects = useProjects();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const threadLastVisitedAtById = useUiStateStore((store) => store.threadLastVisitedAtById);
-  const threads = useThreadShells();
+  const allThreads = useThreadShells();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
+  const sidebarCurrentEnvironmentOnly = useClientSettings((s) => s.sidebarCurrentEnvironmentOnly);
   const sidebarProjectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -2480,6 +2484,24 @@ export default function Sidebar() {
   );
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const projects = useMemo(
+    () =>
+      filterItemsForSidebarEnvironment(
+        allProjects,
+        sidebarCurrentEnvironmentOnly,
+        primaryEnvironmentId,
+      ),
+    [allProjects, primaryEnvironmentId, sidebarCurrentEnvironmentOnly],
+  );
+  const threads = useMemo(
+    () =>
+      filterItemsForSidebarEnvironment(
+        allThreads,
+        sidebarCurrentEnvironmentOnly,
+        primaryEnvironmentId,
+      ),
+    [allThreads, primaryEnvironmentId, sidebarCurrentEnvironmentOnly],
+  );
   const [preferredChatStorageEnvironmentId, setPreferredChatStorageEnvironmentId] = useLocalStorage(
     "t3code:chat-storage-environment-id",
     null,
@@ -2917,7 +2939,7 @@ export default function Sidebar() {
   // hidden now, and bulk actions must never count or touch invisible rows.
   useEffect(() => {
     clearSelection();
-  }, [clearSelection, projectScopeKey, sidebarMode]);
+  }, [clearSelection, projectScopeKey, sidebarCurrentEnvironmentOnly, sidebarMode]);
 
   const openProjectSettings = useCallback(
     (projectGroup: SidebarProjectSnapshot) => {
@@ -3094,9 +3116,15 @@ export default function Sidebar() {
   const searchEnvironmentIds = useMemo(
     () =>
       environments
-        .filter((environment) => environment.connection.phase === "connected")
+        .filter(
+          (environment) =>
+            environment.connection.phase === "connected" &&
+            (!sidebarCurrentEnvironmentOnly ||
+              primaryEnvironmentId === null ||
+              environment.environmentId === primaryEnvironmentId),
+        )
         .map((environment) => environment.environmentId),
-    [environments],
+    [environments, primaryEnvironmentId, sidebarCurrentEnvironmentOnly],
   );
   // useThreadSearch owns the debounce and the two-character floor.
   const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery);
@@ -4279,6 +4307,10 @@ export default function Sidebar() {
       const unpinMenuItem = buildBulkUnpinContextMenuItem({
         pinnedCount: pinnedSelectedThreads.length,
       });
+      const hasRunningThread = selectedThreads.some(
+        (thread) => thread.session?.status === "running" && thread.session.activeTurnId != null,
+      );
+      const archiveMenuItem = buildBulkArchiveContextMenuItem({ count, hasRunningThread });
       const snoozePresets = resolveSnoozePresets(new Date(), timestampFormat);
       const clicked = await settlePromise(() =>
         api.contextMenu.show(
@@ -4302,6 +4334,7 @@ export default function Sidebar() {
               : []),
             ...(titleRegenerationMenuItem ? [titleRegenerationMenuItem] : []),
             { id: "mark-unread", label: `Mark unread (${count})` },
+            archiveMenuItem,
             { id: "delete", label: `Delete (${count})`, destructive: true },
           ],
           position,
@@ -4402,6 +4435,48 @@ export default function Sidebar() {
         clearSelection();
         return;
       }
+      if (clicked.value === "archive") {
+        if (confirmThreadArchive) {
+          const confirmed = await settlePromise(() =>
+            api.dialogs.confirm(`Archive ${count} thread${count === 1 ? "" : "s"}?`),
+          );
+          if (confirmed._tag === "Failure" || !confirmed.value) return;
+        }
+        const archiveOutcome = await archiveSelectedThreadEntries({
+          entries: selectedThreads.map((thread) => {
+            const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+            return { threadKey: scopedThreadKey(threadRef), threadRef };
+          }),
+          archive: ({ threadRef }, onArchived) => archiveThread(threadRef, { onArchived }),
+        });
+        for (const failure of archiveOutcome.followupFailures) {
+          if (isAtomCommandInterrupted(failure)) continue;
+          const error = squashAtomCommandFailure(failure);
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: "Thread archived, but navigation failed",
+              description: error instanceof Error ? error.message : "An error occurred.",
+            }),
+          );
+        }
+        if (archiveOutcome.mutationFailure) {
+          removeFromSelection(archiveOutcome.archivedThreadKeys);
+          if (!isAtomCommandInterrupted(archiveOutcome.mutationFailure)) {
+            const error = squashAtomCommandFailure(archiveOutcome.mutationFailure);
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: "Failed to archive threads",
+                description: error instanceof Error ? error.message : "An error occurred.",
+              }),
+            );
+          }
+          return;
+        }
+        removeFromSelection(selectedThreadKeys);
+        return;
+      }
       if (clicked.value !== "delete") return;
       if (confirmThreadDelete) {
         const confirmed = await settlePromise(() =>
@@ -4443,9 +4518,11 @@ export default function Sidebar() {
       );
     },
     [
+      archiveThread,
       attemptSettle,
       attemptUnpin,
       clearSelection,
+      confirmThreadArchive,
       confirmThreadDelete,
       deleteThread,
       markThreadUnread,

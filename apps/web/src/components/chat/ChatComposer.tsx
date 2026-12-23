@@ -297,7 +297,6 @@ import {
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
 } from "./ContextWindowMeter.logic";
-import { ProviderUsageMeter } from "./ProviderUsageMeter";
 import { WhisperVoiceInput } from "./WhisperVoiceInput";
 import { insertTranscriptAtCursor } from "../../lib/whisperAudio";
 import {
@@ -1252,10 +1251,6 @@ const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(
       ) : props.reserveContextWindowMeter ? (
         <ContextWindowMeterPlaceholder />
       ) : null}
-      <ProviderUsageMeter
-        environmentId={props.environmentId}
-        instanceId={props.providerInstanceId}
-      />
       <ComposerPrimaryActions
         compact={props.compact}
         pendingAction={props.pendingAction}

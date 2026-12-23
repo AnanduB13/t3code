@@ -6,7 +6,9 @@ import {
   collectLimitPools,
   cursorUsageWindowDetails,
   displayLimitWindows,
+  formatPoolCredits,
   formatResetsIn,
+  formatUsageCredits,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
@@ -160,6 +162,7 @@ function SegmentPopover({
       : account.sourceLabel;
   const credits =
     redeem && account.limits.resetCredits?.availableCount ? account.limits.resetCredits : null;
+  const usageCreditsLabel = formatUsageCredits(account.limits.credits);
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -196,6 +199,7 @@ function SegmentPopover({
         {reset && reset.restoresPercent > 0 ? (
           <Row label="Restores">+{reset.restoresPercent}% of pool</Row>
         ) : null}
+        {usageCreditsLabel ? <Row label="Credits">{usageCreditsLabel}</Row> : null}
       </div>
       {credits && redeem ? (
         <div className="border-t border-border/60 pt-2.5 text-muted-foreground">
@@ -532,6 +536,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
   const color = barColor(pool.driver);
   const label = getDriverOption(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
+  const poolCreditsLabel = formatPoolCredits(pool.accounts);
   return (
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -543,6 +548,11 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
           iconClassName="size-4 text-foreground/80"
         />
         {label}
+        {poolCreditsLabel ? (
+          <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+            {poolCreditsLabel}
+          </span>
+        ) : null}
       </h2>
       {windows.map((window) => {
         const details = pool.driver === "cursor" ? cursorUsageWindowDetails(window.id) : undefined;

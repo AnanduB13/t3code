@@ -9,7 +9,9 @@ import {
   cursorUsageWindowDetails,
   displayLimitWindows,
   formatDuration,
+  formatPoolCredits,
   formatResetsIn,
+  formatUsageCredits,
   remainingPercent,
   type LimitAccount,
   type LimitPoolWindow,
@@ -249,6 +251,11 @@ export function UsageLimitsSection({
                 <Text className="text-base font-t3-medium text-foreground">
                   {DRIVER_LABEL[pool.driver] ?? pool.driver}
                 </Text>
+                {formatPoolCredits(pool.accounts) ? (
+                  <Text className="ms-auto text-xs text-foreground-muted tabular-nums">
+                    {formatPoolCredits(pool.accounts)}
+                  </Text>
+                ) : null}
               </View>
               {windows.map((window) => {
                 const details =
@@ -400,6 +407,11 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               {reset && reset.restoresPercent > 0 ? (
                 <Text className="text-sm text-foreground-muted">
                   Restores {reset.restoresPercent}% of the pool
+                </Text>
+              ) : null}
+              {formatUsageCredits(account.limits.credits) ? (
+                <Text selectable className="text-sm text-foreground-muted tabular-nums">
+                  Credits: {formatUsageCredits(account.limits.credits)}
                 </Text>
               ) : null}
             </View>

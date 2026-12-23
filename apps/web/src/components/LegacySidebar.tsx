@@ -180,6 +180,7 @@ import {
   archiveSelectedThreadEntries,
   buildMultiSelectThreadContextMenuItems,
   deleteSelectedThreadEntries,
+  filterItemsForSidebarEnvironment,
   getSidebarThreadIdsToPrewarm,
   resolveAdjacentThreadId,
   isContextMenuPointerDown,
@@ -3147,14 +3148,15 @@ const SidebarProjectsContent = memo(function SidebarProjectsContent(
 });
 
 export default function LegacySidebar() {
-  const projects = useProjects();
-  const sidebarThreads = useThreadShells();
+  const allProjects = useProjects();
+  const allSidebarThreads = useThreadShells();
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const reorderProjects = useUiStateStore((store) => store.reorderProjects);
   const navigate = useNavigate();
   const sidebarThreadSortOrder = useClientSettings((s) => s.sidebarThreadSortOrder);
   const sidebarProjectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
+  const sidebarCurrentEnvironmentOnly = useClientSettings((s) => s.sidebarCurrentEnvironmentOnly);
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const sidebarThreadPreviewCount = useClientSettings((s) => s.sidebarThreadPreviewCount);
   const updateSettings = useUpdateClientSettings();
@@ -3199,6 +3201,24 @@ export default function LegacySidebar() {
   const terminalFocused = useTerminalFocus();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const projects = useMemo(
+    () =>
+      filterItemsForSidebarEnvironment(
+        allProjects,
+        sidebarCurrentEnvironmentOnly,
+        primaryEnvironmentId,
+      ),
+    [allProjects, primaryEnvironmentId, sidebarCurrentEnvironmentOnly],
+  );
+  const sidebarThreads = useMemo(
+    () =>
+      filterItemsForSidebarEnvironment(
+        allSidebarThreads,
+        sidebarCurrentEnvironmentOnly,
+        primaryEnvironmentId,
+      ),
+    [allSidebarThreads, primaryEnvironmentId, sidebarCurrentEnvironmentOnly],
+  );
   const environmentLabelById = useMemo(
     () =>
       new Map(

@@ -6,8 +6,10 @@ import {
   animateSidebarLayoutChanges,
   applySidebarThreadDrop,
   archiveSelectedThreadEntries,
+  buildBulkArchiveContextMenuItem,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
+  filterItemsForSidebarEnvironment,
   buildMultiSelectThreadContextMenuItems,
   createThreadJumpHintVisibilityController,
   deleteSelectedThreadEntries,
@@ -274,6 +276,44 @@ describe("archiveSelectedThreadEntries", () => {
       archivedThreadKeys: ["one", "two", "three"],
       mutationFailure: null,
       followupFailures: [failure],
+    });
+  });
+});
+
+describe("filterItemsForSidebarEnvironment", () => {
+  const localEnv = "env-local" as EnvironmentId;
+  const remoteEnv = "env-remote" as EnvironmentId;
+  const items = [
+    { id: "a", environmentId: localEnv },
+    { id: "b", environmentId: remoteEnv },
+  ] as const;
+
+  it("returns the original array untouched when disabled or without a primary environment", () => {
+    expect(filterItemsForSidebarEnvironment(items, false, localEnv)).toBe(items);
+    expect(filterItemsForSidebarEnvironment(items, true, null)).toBe(items);
+  });
+
+  it("keeps only items from the primary environment when enabled", () => {
+    expect(filterItemsForSidebarEnvironment(items, true, localEnv)).toEqual([
+      { id: "a", environmentId: localEnv },
+    ]);
+  });
+});
+
+describe("buildBulkArchiveContextMenuItem", () => {
+  it("builds an enabled archive item when no selected thread is running", () => {
+    expect(buildBulkArchiveContextMenuItem({ count: 3, hasRunningThread: false })).toEqual({
+      id: "archive",
+      label: "Archive (3)",
+      disabled: false,
+    });
+  });
+
+  it("disables bulk archive when any selected thread is running", () => {
+    expect(buildBulkArchiveContextMenuItem({ count: 2, hasRunningThread: true })).toEqual({
+      id: "archive",
+      label: "Archive (2)",
+      disabled: true,
     });
   });
 });

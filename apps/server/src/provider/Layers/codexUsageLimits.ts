@@ -9,6 +9,7 @@
 import type {
   ProviderUsageLimitsUpdate,
   ServerProviderResetCredits,
+  ServerProviderUsageCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
@@ -24,6 +25,12 @@ interface CodexRateLimitWindow {
   readonly windowDurationMins?: number | null;
 }
 
+interface CodexCreditsSnapshot {
+  readonly hasCredits: boolean;
+  readonly unlimited: boolean;
+  readonly balance?: string | null;
+}
+
 /** Structural view of the generated `RateLimitSnapshot`; both messages satisfy it. */
 export interface CodexRateLimitSnapshot {
   readonly limitId?: string | null;
@@ -31,6 +38,7 @@ export interface CodexRateLimitSnapshot {
   readonly rateLimitReachedType?: string | null;
   readonly primary?: CodexRateLimitWindow | null;
   readonly secondary?: CodexRateLimitWindow | null;
+  readonly credits?: CodexCreditsSnapshot | null;
 }
 
 /** Structural view of the read response's `rateLimitResetCredits`. */
@@ -97,6 +105,23 @@ function codexRateLimitsToWindows(
   return windows;
 }
 
+export function codexCreditsToContract(
+  credits: CodexCreditsSnapshot | null | undefined,
+): ServerProviderUsageCredits | undefined {
+  if (!credits) return undefined;
+  const balance = credits.balance?.trim() || undefined;
+  const numericBalance = balance !== undefined ? Number(balance.replace(/^\$/, "")) : Number.NaN;
+  const hasPositiveBalance = Number.isFinite(numericBalance) && numericBalance > 0;
+  if (!credits.unlimited && !credits.hasCredits && !hasPositiveBalance) {
+    return undefined;
+  }
+  return {
+    hasCredits: credits.hasCredits,
+    unlimited: credits.unlimited,
+    ...(balance ? { balance } : {}),
+  };
+}
+
 export function codexResetCreditsToContract(
   summary: CodexResetCreditsSummary | null | undefined,
 ): ServerProviderResetCredits | undefined {
@@ -124,12 +149,15 @@ export function codexRateLimitsToLimits(input: {
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
   // Select the main bucket explicitly; the legacy snapshot can name another limit.
-  const windows = codexRateLimitsToWindows(input.rateLimitsByLimitId?.codex ?? input.snapshot);
+  const mainSnapshot = input.rateLimitsByLimitId?.codex ?? input.snapshot;
+  const windows = codexRateLimitsToWindows(mainSnapshot);
+  const credits = codexCreditsToContract(mainSnapshot.credits ?? input.snapshot.credits);
   return {
     ...makeUsageLimits({
       checkedAt: input.checkedAt,
       windows,
     }),
+    ...(credits ? { credits } : {}),
     ...(resetCredits ? { resetCredits } : {}),
   };
 }
@@ -137,8 +165,12 @@ export function codexRateLimitsToLimits(input: {
 export function codexRateLimitsToUpdate(
   snapshot: CodexRateLimitSnapshot,
 ): ProviderUsageLimitsUpdate | undefined {
+  if (snapshot.limitId && snapshot.limitId !== "codex") return undefined;
   const windows = codexRateLimitsToWindows(snapshot);
-  return windows.length > 0 ? { windows } : undefined;
+  const credits = codexCreditsToContract(snapshot.credits);
+  return windows.length > 0 || credits !== undefined
+    ? { windows, ...(credits ? { credits } : {}) }
+    : undefined;
 }
 
 /**
@@ -182,6 +214,7 @@ export function mergeCodexRateLimits(
       : {}),
     ...(update.primary !== undefined ? { primary: update.primary } : {}),
     ...(update.secondary !== undefined ? { secondary: update.secondary } : {}),
+    ...(update.credits !== undefined ? { credits: update.credits } : {}),
   };
 }
 

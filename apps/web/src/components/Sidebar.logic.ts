@@ -575,17 +575,37 @@ export async function archiveSelectedThreadEntries<
   return { archivedThreadKeys, mutationFailure: null, followupFailures };
 }
 
+export function filterItemsForSidebarEnvironment<
+  T extends { readonly environmentId: EnvironmentId },
+>(
+  items: readonly T[],
+  currentEnvironmentOnly: boolean,
+  primaryEnvironmentId: EnvironmentId | null,
+): readonly T[] {
+  if (!currentEnvironmentOnly || primaryEnvironmentId === null) {
+    return items;
+  }
+  return items.filter((item) => item.environmentId === primaryEnvironmentId);
+}
+
+export function buildBulkArchiveContextMenuItem(input: {
+  count: number;
+  hasRunningThread: boolean;
+}): ContextMenuItem<"archive"> {
+  return {
+    id: "archive",
+    label: `Archive (${input.count})`,
+    disabled: input.hasRunningThread,
+  };
+}
+
 export function buildMultiSelectThreadContextMenuItems(input: {
   count: number;
   hasRunningThread: boolean;
 }): readonly ContextMenuItem<"mark-unread" | "archive" | "delete">[] {
   return [
     { id: "mark-unread", label: `Mark unread (${input.count})` },
-    {
-      id: "archive",
-      label: `Archive (${input.count})`,
-      disabled: input.hasRunningThread,
-    },
+    buildBulkArchiveContextMenuItem(input),
     { id: "delete", label: `Delete (${input.count})`, destructive: true },
   ];
 }

@@ -2,6 +2,7 @@ import * as CodexErrors from "effect-codex-app-server/errors";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  codexCreditsToContract,
   codexRateLimitsFailureMessage,
   codexRateLimitsToLimits,
   codexRateLimitsToUpdate,
@@ -295,5 +296,51 @@ describe("mergeCodexRateLimits", () => {
         primary: { usedPercent: 3, resetsAt: 1_800_000_000, windowDurationMins: 300 },
       }),
     ).toBe(main);
+  });
+});
+
+describe("codex credits", () => {
+  it("maps remaining credit balances and unlimited plans onto usage limits", () => {
+    expect(
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: {
+          planType: "plus",
+          primary: { usedPercent: 100, windowDurationMins: 300 },
+          credits: { hasCredits: true, unlimited: false, balance: "548.3" },
+        },
+      }),
+    ).toEqual({
+      checkedAt,
+      windows: [
+        {
+          id: "primary",
+          kind: "session",
+          label: "Session",
+          usedPercent: 100,
+          windowDurationMins: 300,
+        },
+      ],
+      credits: { hasCredits: true, unlimited: false, balance: "548.3" },
+    });
+
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: true, balance: null })).toEqual({
+      hasCredits: false,
+      unlimited: true,
+    });
+  });
+
+  it("omits empty zero credit snapshots and carries live credit updates", () => {
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: false, balance: null })).toBeUndefined();
+    expect(codexCreditsToContract({ hasCredits: false, unlimited: false, balance: "0" })).toBeUndefined();
+    expect(
+      codexRateLimitsToUpdate({
+        limitId: "codex",
+        credits: { hasCredits: true, unlimited: false, balance: "420.5" },
+      }),
+    ).toEqual({
+      windows: [],
+      credits: { hasCredits: true, unlimited: false, balance: "420.5" },
+    });
   });
 });
