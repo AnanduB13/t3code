@@ -9,7 +9,8 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
   { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
+  // After Dark shows Git actions and Machine load by default.
+  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
   { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "changes",
@@ -35,7 +36,7 @@ export const THREAD_DETAILS_ITEMS = [
   {
     id: "machineLoad",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
-    defaultVisible: false,
+    defaultVisible: true,
   },
 ] as const;
 

@@ -36,7 +36,7 @@ Update the server and every connected client before using these choices: an olde
 
 ## Show Git actions
 
-Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
+Web and desktop show **Git actions** by default. To hide the row, turn off **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
 
 Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
 

@@ -79,7 +79,7 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 ### Thread groups (beta)
 
-Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.
+Thread groups are on by default. Turn them off in **Settings → Labs → Thread groups**. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.
 
 **Add to group** and **Move to group** hide a group once all its threads are settled. Reopen a thread to list the group again. Typing a listed group's name joins it. Typing a settled group's name creates a separate group.
 
@@ -150,7 +150,7 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
 - **Notch task activity** (macOS desktop): While T3 Code is minimized or in the background, running threads and requests for input or approval appear at the top of the screen, beside the notch on MacBooks. Expand it to answer or approve in place, choose **Later**, or **Open chat**. Turn it off in **Settings → General → Notch task activity**; **Notch display** pins it to one monitor or follows T3 Code.
 - **Hermes and OpenClaw** (web/desktop): **Agents** discovers them on each computer connected through **Settings → Connections** that runs a T3 server. Open Hermes to chat and browse its conversations; OpenClaw shows gateway status and agent names.
-- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show or hide rows. [Git actions](./source-control.md#show-git-actions) is hidden by default on web and desktop.
+- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show or hide rows.
 
 ## Open a thread beside the one you are in
 
