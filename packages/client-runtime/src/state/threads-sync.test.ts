@@ -62,7 +62,6 @@ import { MAX_AUTO_CONTINUE_HISTORY_PAGES } from "./threadHistoryMerge.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
 import { makeEnvironmentThreadState, saveLatestThreadPage } from "./environmentThreads.ts";
-import { THREAD_SNAPSHOT_IDLE_TTL_MS } from "./threadRetention.ts";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
@@ -349,6 +348,9 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
               Layer.succeed(Persistence.EnvironmentCacheStore, cache),
               Layer.succeed(ThreadSnapshotLoader.ThreadSnapshotLoader, snapshotLoader),
               Layer.succeed(ThreadHistoryController.ThreadHistoryController, historyController),
+              ...(options?.historyHttpClient === undefined
+                ? []
+                : [Layer.succeed(HttpClient.HttpClient, options.historyHttpClient)]),
             ),
           ),
         ),
@@ -2227,7 +2229,7 @@ describe("EnvironmentThreads", () => {
     }),
   );
 
-  it.effect("saves a finished thread's latest page only while nothing holds the thread", () =>
+  it.effect("saves a finished thread's latest page only while nobody reads the thread", () =>
     Effect.gen(function* () {
       const latestPage: ThreadSnapshotLoadResult = {
         _tag: "present",
@@ -2240,22 +2242,29 @@ describe("EnvironmentThreads", () => {
         },
         history: { historyCursor: "opaque-cursor", hasMoreHistory: true },
       };
-      const harness = yield* makeHarness({ socketSnapshots: true, httpSnapshot: latestPage });
+      let saved = Option.none<OrchestrationV2ThreadDetailSnapshot>();
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        httpSnapshot: latestPage,
+        loadCached: Effect.sync(() => saved),
+      });
       yield* awaitSubscriptionCount(harness, 1);
       const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
       const threads = yield* harness.threads;
 
-      // Reading the thread leaves a resume snapshot that the next open paints from.
-      yield* threads.changes(ref).pipe(
+      const reading = yield* Deferred.make<void>();
+      const reader = yield* threads.changes(ref).pipe(
         Stream.filter((value) => value.status === "live"),
-        Stream.runHead,
+        Stream.runForEach(() => Deferred.succeed(reading, undefined)),
+        Effect.forkChild({ startImmediately: true }),
       );
-      const subscriptions = yield* SubscriptionRef.get(harness.subscriptionCount);
+      yield* Deferred.await(reading);
       const loads = yield* Ref.get(harness.loaderCalls);
       yield* threads.saveLatestPage(ref);
       expect(yield* Ref.get(harness.loaderCalls)).toBe(loads);
+      yield* Fiber.interrupt(reader);
 
-      yield* TestClock.adjust(THREAD_SNAPSHOT_IDLE_TTL_MS + 1);
+      const subscriptions = yield* SubscriptionRef.get(harness.subscriptionCount);
       yield* threads.saveLatestPage(ref);
       expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(subscriptions);
       expect(yield* Ref.get(harness.backgroundSaves)).toMatchObject([
@@ -2266,6 +2275,22 @@ describe("EnvironmentThreads", () => {
           projection: { thread: { title: "Latest page" } },
         },
       ]);
+
+      // The older copy the reader left in memory no longer seeds the next open.
+      saved = Option.some({
+        ...latestPage.snapshot,
+        projection: {
+          ...latestPage.snapshot.projection,
+          thread: { ...latestPage.snapshot.projection.thread, title: "Saved page" },
+        },
+      });
+      const reopened = yield* threads.changes(ref).pipe(
+        Stream.filter((value) => Option.isSome(value.data)),
+        Stream.runHead,
+      );
+      expect(Option.getOrThrow(Option.flatMap(reopened, (value) => value.data)).thread.title).toBe(
+        "Saved page",
+      );
 
       // A reader that opens while the page is on its way keeps the saved copy to itself.
       yield* harness.saveLatestThreadPage(() => false);
@@ -2286,6 +2311,52 @@ describe("EnvironmentThreads", () => {
       const unpagedLoads = yield* Ref.get(unpaged.loaderCalls);
       yield* unpaged.saveLatestThreadPage(() => true);
       expect(yield* Ref.get(unpaged.loaderCalls)).toBe(unpagedLoads);
+    }),
+  );
+
+  it.effect("keeps the earlier history a reader loaded over a finished thread's latest page", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        socketSnapshots: true,
+        cached: BASE_PROJECTION,
+        cachedHistory: { historyCursor: "earlier", hasMoreHistory: true },
+        httpSnapshot: {
+          _tag: "present",
+          snapshot: { snapshotSequence: 11, projection: BASE_PROJECTION },
+          history: { historyCursor: "earlier", hasMoreHistory: true },
+        },
+        historyHttpClient: HttpClient.make((request) =>
+          Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({
+                snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+                items: [],
+                nextCursor: null,
+                hasMoreHistory: false,
+              }),
+            ),
+          ),
+        ),
+      });
+      yield* awaitSubscriptionCount(harness, 1);
+      const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
+      const threads = yield* harness.threads;
+      const expanded = yield* Deferred.make<void>();
+      const reader = yield* threads.changes(ref).pipe(
+        Stream.filter((value) => value.history.expanded),
+        Stream.runForEach(() => Deferred.succeed(expanded, undefined)),
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* awaitSubscriptionCount(harness, 2);
+      yield* threads.loadEarlier(ref);
+      yield* Deferred.await(expanded);
+      yield* Fiber.interrupt(reader);
+
+      yield* threads.saveLatestPage(ref);
+      expect(yield* Ref.get(harness.backgroundSaves)).toEqual([]);
+      const reopened = yield* Stream.runHead(threads.changes(ref));
+      expect(Option.getOrThrow(reopened).history.expanded).toBe(true);
     }),
   );
 
