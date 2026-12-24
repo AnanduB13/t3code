@@ -143,6 +143,7 @@ import {
   deriveResumableRunId,
   formatModelSelectionEffort,
   deriveRunlessWorkStartedAt,
+  detailMissedRunEnd,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
   presentProviderStarting,
@@ -767,11 +768,13 @@ export default function ChatView(props: ChatViewProps) {
     : null;
   const threadStatus = useThreadStatus(routeThreadDetailRef);
   const threadSyncError = useThreadError(routeThreadDetailRef);
+  const missedRunEnd = detailMissedRunEnd(serverProjection, serverThreadShell);
   const threadSyncPhase = resolveThreadSyncPhase({
     detailExists: serverProjection !== null,
     shellExists: serverThread !== null,
     status: threadStatus,
     hasError: threadSyncError !== null,
+    missedRunEnd,
   });
   const syncingPrimaryThread =
     environmentId === primaryEnvironment?.environmentId &&
@@ -1156,7 +1159,8 @@ export default function ChatView(props: ChatViewProps) {
   const supportsProviderSwitchingViaHandoff = threadSupportsProviderHandoff(serverProjection);
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
-  const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);
+  const activeRuntime =
+    isServerThread && !missedRunEnd ? serverRuntime : (activeThread?.runtime ?? null);
   const hasHeldQueuedRuns =
     isServerThread &&
     serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
@@ -1973,7 +1977,9 @@ export default function ChatView(props: ChatViewProps) {
         : null;
   const activeRunPreparing = activeActivityRun?.status === "preparing";
   const sendQueuesBehindSetup =
-    isServerThread && (activeRunPreparing || activeActivityRun?.status === "starting");
+    isServerThread &&
+    !missedRunEnd &&
+    (activeRunPreparing || activeActivityRun?.status === "starting");
   const [setupQueueSendThreadKey, setSetupQueueSendThreadKey] = useState<string | null>(null);
   const downloadFileAttachment = async (attachment: ChatFileAttachment) => {
     const connection = readPreparedConnection(environmentId);

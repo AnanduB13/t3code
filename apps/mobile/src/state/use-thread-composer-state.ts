@@ -28,6 +28,7 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveThreadStructureRuntime,
+  detailMissedRunEnd,
   threadRuntimeHasInterruptibleRun,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -360,9 +361,14 @@ export function useThreadComposerState(input: {
     thread: selectedThreadShell,
     projection: selectedThreadProjection?.projection,
   });
-  const selectedThreadRuntime = selectedThreadProjection
-    ? deriveThreadStructureRuntime(selectedThreadProjection.projection)
-    : (selectedThreadShell?.runtime ?? null);
+  const missedRunEnd = detailMissedRunEnd(
+    selectedThreadProjection?.projection,
+    selectedThreadShell,
+  );
+  const selectedThreadRuntime =
+    selectedThreadProjection && !missedRunEnd
+      ? deriveThreadStructureRuntime(selectedThreadProjection.projection)
+      : (selectedThreadShell?.runtime ?? null);
   const selectedThreadActivityRun = selectedThreadProjection
     ? deriveThreadActivityRun(selectedThreadProjection.projection, serverConfig?.providers)
     : (selectedThreadShell?.latestRun ?? null);
@@ -1093,6 +1099,7 @@ export function useThreadComposerState(input: {
     selectedThreadActivityRun,
     selectedThreadAnnouncedRun,
     selectedThreadDetailBehindShell,
+    missedRunEnd,
     selectedThreadQueueCount,
     selectedThreadQueuedMessages,
     selectedThreadQueuedPrompts,

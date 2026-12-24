@@ -28,6 +28,7 @@ import {
   deriveResumableRunId,
   deriveThreadActivityRun,
   deriveThreadRuntime,
+  detailMissedRunEnd,
   formatSelectedEffort,
   isBackgroundWorkStopPending,
   presentRunStop,
@@ -73,6 +74,51 @@ function run(id: string, ordinal: number, status: OrchestrationV2RunStatus) {
     contextHandoffId: null,
   };
 }
+
+describe("detailMissedRunEnd", () => {
+  const detail = (...runs: ReturnType<typeof run>[]) => ({ ...v2Projection, runs });
+  const shell = (...runs: ReturnType<typeof run>[]) => ({
+    latestRun: deriveLatestThreadRun(detail(...runs)),
+    runtime: deriveThreadRuntime(detail(...runs)),
+  });
+  const sent = (value: ReturnType<typeof run>, requestedAt: string) => ({
+    ...value,
+    requestedAt: DateTime.makeUnsafe(requestedAt),
+  });
+  const next = (status: OrchestrationV2RunStatus) =>
+    sent(run("second", 2, status), "2026-07-28T10:05:00.000Z");
+
+  it("sees a saved copy still working on a run, or before a run, that the shell shows over", () => {
+    for (const status of ["queued", "preparing", "starting", "running", "waiting"] as const) {
+      const saved = detail(run("first", 1, status));
+      expect(detailMissedRunEnd(saved, shell(run("first", 1, "completed")))).toBe(true);
+      expect(detailMissedRunEnd(saved, shell(run("first", 1, "failed")))).toBe(true);
+      expect(
+        detailMissedRunEnd(saved, shell(run("first", 1, "completed"), next("completed"))),
+      ).toBe(true);
+    }
+  });
+
+  it("leaves a thread that is working, ahead of the shell or already caught up alone", () => {
+    const working = detail(run("first", 1, "running"));
+    expect(detailMissedRunEnd(working, shell(run("first", 1, "running")))).toBe(false);
+    expect(detailMissedRunEnd(working, shell(run("first", 1, "completed"), next("running")))).toBe(
+      false,
+    );
+    // The run just sent reached the open thread first; the shell still shows the one before.
+    expect(
+      detailMissedRunEnd(
+        detail(run("first", 1, "completed"), next("running")),
+        shell(run("first", 1, "completed")),
+      ),
+    ).toBe(false);
+    expect(
+      detailMissedRunEnd(detail(run("first", 1, "completed")), shell(run("first", 1, "completed"))),
+    ).toBe(false);
+    expect(detailMissedRunEnd(null, shell(run("first", 1, "completed")))).toBe(false);
+    expect(detailMissedRunEnd(working, null)).toBe(false);
+  });
+});
 
 describe("thread execution presentation", () => {
   it("derives the current root failure without inheriting errors from children or previous runs", () => {

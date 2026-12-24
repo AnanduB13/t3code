@@ -1522,13 +1522,13 @@ function ThreadRouteContent(
   const syncError = props.detailError !== null;
   // A thread this client is creating has nothing older to sync, and cached messages only sync on
   // a connected host. One that reads live can still be behind while its socket has not answered
-  // since the app came back.
+  // since the app came back, or when the thread list already shows its run over.
   const threadSyncLabel =
     creationState === null &&
     connectionStatusLabel === null &&
     (routeConnectionState === "connected" || contentPresentation.kind !== "ready" || syncError)
       ? threadSyncStatusLabel(
-          environmentUnconfirmed && props.detailStatus === "live"
+          (environmentUnconfirmed || composer.missedRunEnd) && props.detailStatus === "live"
             ? "synchronizing"
             : props.detailStatus,
           contentPresentation.kind,

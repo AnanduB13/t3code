@@ -27,6 +27,8 @@ export function resolveThreadSyncPhase(input: {
   readonly shellExists: boolean;
   readonly status: EnvironmentThreadStatus;
   readonly hasError: boolean;
+  /** See detailMissedRunEnd. A thread reopened from memory reads live before it catches up. */
+  readonly missedRunEnd?: boolean;
 }): ThreadSyncPhase | null {
   if (!input.shellExists) {
     return null;
@@ -38,8 +40,9 @@ export function resolveThreadSyncPhase(input: {
     case "synchronizing":
       if (!input.detailExists) return "loading";
       return input.hasError ? "failed" : "syncing";
-    case "deleted":
     case "live":
+      return input.missedRunEnd === true ? "syncing" : null;
+    case "deleted":
       return null;
   }
 }

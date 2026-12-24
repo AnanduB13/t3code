@@ -293,6 +293,29 @@ export function deriveThreadActivityRun(
 }
 
 /**
+ * Whether a saved copy of a thread still shows it working after its live shell, which the thread
+ * list reads, shows the run over. Until the copy syncs, a screen shows the shell's runtime instead.
+ */
+export function detailMissedRunEnd(
+  detail: ThreadStructure | null | undefined,
+  shell: Pick<EnvironmentThreadShell, "latestRun" | "runtime"> | null,
+): boolean {
+  const ended = shell?.latestRun ?? null;
+  if (detail == null || ended === null || threadRuntimeIsActive(shell?.runtime)) return false;
+  const isOpen = (status: ThreadRunSummary["status"]) =>
+    status === "queued" || ACTIVITY_RUN_STATUSES.has(status);
+  const run = deriveThreadActivityRun(detail);
+  if (run === null || !isOpen(run.status) || isOpen(ended.status)) return false;
+  // A run just sent can reach the detail before the shell, which then still shows the one before.
+  return (
+    run.runId === ended.runId ||
+    (run.requestedAt !== null &&
+      ended.requestedAt !== null &&
+      Date.parse(ended.requestedAt) > Date.parse(run.requestedAt))
+  );
+}
+
+/**
  * Provider-native subagent threads never get app runs: their work is a runless
  * root turn whose status follows the subagent.
  */

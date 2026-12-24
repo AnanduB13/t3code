@@ -680,6 +680,29 @@ it("the resting composer grows for a second line and for a line too long for its
   await vi.waitFor(() => expect(editorHeight()).toBeGreaterThan(restingHeight * 1.5));
 });
 
+it("a thread the sidebar shows done says it is syncing, not working, until its copy catches up", async () => {
+  const history = threadWithHistory("finished-elsewhere", 1);
+  const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [runningRun], shellRunStatus: "completed" as const };
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Syncing messages...")).toBeVisible();
+  await expect.element(page.getByText("Answer 0 for finished-elsewhere.")).toBeVisible();
+  expect(page.getByRole("button", { name: "Stop generation" }).elements()).toHaveLength(0);
+  expect(document.querySelector("[data-timeline-row-kind='working']")).toBeNull();
+});
+
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {
   const history = threadWithHistory("stopping", 1);
   const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };
