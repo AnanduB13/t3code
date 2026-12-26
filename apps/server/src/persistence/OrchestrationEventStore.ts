@@ -88,6 +88,7 @@ export class OrchestrationEventStore extends Context.Service<
       readonly skipUnknownEventTypes?: boolean;
     }) => Stream.Stream<OrchestrationV2StoredEvent, OrchestrationEventStoreError>;
 
+    /** Above maxEvents the count stops at maxEvents + 1 and no payload or creation stats are read. */
     readonly getAgentReplayStats: (input: {
       readonly threadId: ThreadId;
       readonly afterSequence: number;
@@ -775,18 +776,19 @@ const makeEventStore = Effect.gen(function* () {
     );
   };
 
-  const getAgentReplayStats: OrchestrationEventStore["Service"]["getAgentReplayStats"] = (input) =>
-    sql<{
+  const getAgentReplayStats: OrchestrationEventStore["Service"]["getAgentReplayStats"] = (
+    input,
+  ) => {
+    const maxEvents = Math.max(0, Math.floor(input.maxEvents));
+    // Count on the covering index first. Even checking for prompt references can pull every
+    // payload off disk for a long replay that will be replaced by a snapshot.
+    return sql<{
       readonly eventCount: number;
       readonly rawPayloadBytes: number;
       readonly hasCreateEvent: number;
     }>`
-      SELECT
-        COUNT(*) AS "eventCount",
-        COALESCE(SUM(payload_bytes), 0) AS "rawPayloadBytes",
-        COALESCE(MAX(event_type = 'thread.created'), 0) AS "hasCreateEvent"
-      FROM (
-        SELECT ${restoredPayloadBytes} AS payload_bytes, event_type
+      WITH candidates AS MATERIALIZED (
+        SELECT sequence
         FROM orchestration_events INDEXED BY idx_orchestration_events_agent_stream_sequence
         WHERE aggregate_kind = 'thread'
           AND stream_id = ${input.threadId}
@@ -794,8 +796,15 @@ const makeEventStore = Effect.gen(function* () {
           AND sequence > ${input.afterSequence}
           AND sequence <= ${input.throughSequence}
         ORDER BY sequence ASC
-        LIMIT ${Math.max(0, Math.floor(input.maxEvents)) + 1}
+        LIMIT ${maxEvents + 1}
       )
+      SELECT
+        (SELECT COUNT(*) FROM candidates) AS "eventCount",
+        COALESCE(SUM(${restoredPayloadBytes}), 0) AS "rawPayloadBytes",
+        COALESCE(MAX(event_type = 'thread.created'), 0) AS "hasCreateEvent"
+      FROM candidates
+      CROSS JOIN orchestration_events ON orchestration_events.sequence = candidates.sequence
+      WHERE (SELECT COUNT(*) FROM candidates) <= ${maxEvents}
     `.pipe(
       NodeSqliteClient.readOnly,
       Effect.mapError(toPersistenceSqlError("OrchestrationEventStore.getAgentReplayStats:query")),
@@ -805,6 +814,7 @@ const makeEventStore = Effect.gen(function* () {
         hasCreateEvent: (rows[0]?.hasCreateEvent ?? 0) !== 0,
       })),
     );
+  };
 
   const getReplayStats: OrchestrationEventStore["Service"]["getReplayStats"] = (input) =>
     sql<{ readonly eventCount: number; readonly rawPayloadBytes: number }>`

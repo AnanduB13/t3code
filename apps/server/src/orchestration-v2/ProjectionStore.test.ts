@@ -7349,6 +7349,27 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           )
           .run();
         assert.isAtMost(foldedSteps - stepsFor(retainedQuery!), 40 * Number(hidden.changes));
+
+        // A second reader of the same revision can fetch just the selected rows, including
+        // both items at ordinal 1000. A commit from another store must force a fresh plan.
+        const reopen = projectionStore
+          .getThreadSnapshotWindow(threadId, {
+            rowLimit: sqlPageLimit,
+            userTurnLimit,
+            deferWork: "turn",
+          })
+          .pipe(
+            Effect.provideService(Statement.CurrentTransformer, (statement) => {
+              turnFoldStatements.push(statement.compile());
+              return Effect.succeed(statement);
+            }),
+          );
+        turnFoldStatements.length = 0;
+        assert.deepEqual(yield* reopen, foldedWindow);
+        assert.isFalse(turnFoldStatements.some(([text]) => text.includes("candidate_runs AS")));
+        const refreshed = yield* committed(reopen);
+        assert.isAbove(refreshed.snapshotSequence, foldedWindow.snapshotSequence);
+        assert.isTrue(turnFoldStatements.some(([text]) => text.includes("candidate_runs AS")));
       }
       yield* sql`DELETE FROM orchestration_v2_projection_turn_items
         WHERE thread_id = ${threadId} AND turn_item_id LIKE '%:work'`;

@@ -3,7 +3,7 @@ import { recallableComposerPrompt } from "./chat/composerPromptHistory";
 import { prepareRevertedMessageAttachments } from "./ChatView.logic";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
 import {
-  deriveQueuedPrompts,
+  queuedPromptsFromWorkflow,
   type QueuedPrompt,
 } from "@t3tools/client-runtime/state/queued-prompts";
 import { producerIdFromComposerContextId } from "@t3tools/client-runtime/composer-editor/inline-context-references";
@@ -215,7 +215,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { formatAssistantCitationForComposer } from "../composer-logic";
@@ -531,6 +531,8 @@ const EMPTY_USAGE_LIMIT_SOURCES: UsageLimitSourceSnapshots = [];
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
+const NO_QUEUE_WORKFLOW = Atom.make(null);
+const NO_STEER_SEQUENCE = Atom.make(0);
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
@@ -704,7 +706,7 @@ export default function ChatView(props: ChatViewProps) {
   const steerQueuedMessage = useAtomCommand(threadEnvironment.steerQueuedMessage, {
     reportFailure: false,
   });
-  const removeQueuedMessage = useAtomCommand(threadEnvironment.removeQueuedMessage, {
+  const cancelQueuedRun = useAtomCommand(threadEnvironment.cancelQueuedRun, {
     reportFailure: false,
   });
   const reorderQueuedMessages = useAtomCommand(threadEnvironment.reorderQueuedMessages, {
@@ -737,7 +739,12 @@ export default function ChatView(props: ChatViewProps) {
   const serverThreadProjection = useQuietThreadProjection(routeThreadDetailRef);
   const serverProjection = serverThreadProjection?.projection ?? null;
   // After Dark's queue: server-held prompts shown as chips above the composer.
-  const queuedPrompts = deriveQueuedPrompts(serverProjection);
+  const queueWorkflow = useAtomValue(
+    routeThreadDetailRef === null
+      ? NO_QUEUE_WORKFLOW
+      : environmentThreadDetails.queueWorkflowAtom(routeThreadDetailRef),
+  );
+  const queuedPrompts = queuedPromptsFromWorkflow(queueWorkflow);
   // Only the shell-less fallback needs these; with a shell, the shell carries them.
   const fallbackDetailRef = serverThreadShell === null ? routeThreadDetailRef : null;
   const fallbackUpdatedAt = useThreadUpdatedAt(fallbackDetailRef);
@@ -953,6 +960,9 @@ export default function ChatView(props: ChatViewProps) {
     setHeldOptimisticUserMessages(optimisticState);
   }
   const optimisticUserMessages = optimisticState.messages;
+  const pendingQueueMessages = optimisticUserMessages.filter(
+    (message) => message.inputIntent === "queued_turn",
+  );
   const setOptimisticUserMessages = (action: SetStateAction<ChatMessage[]>) =>
     setHeldOptimisticUserMessages((state) =>
       applyOptimisticUserMessagesAction(state, threadId, action),
@@ -2032,7 +2042,12 @@ export default function ChatView(props: ChatViewProps) {
         ],
   );
   const timelineEntriesInput = {
-    optimisticMessages: optimisticUserMessages,
+    // Queued sends live in the chips. Passing them here invalidates both timeline
+    // projections on every append until the server acknowledges the prompt.
+    optimisticMessages:
+      pendingQueueMessages.length === 0
+        ? optimisticUserMessages
+        : optimisticUserMessages.filter((message) => message.inputIntent !== "queued_turn"),
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
     ...(serverProjection === null
@@ -3878,22 +3893,56 @@ export default function ChatView(props: ChatViewProps) {
     void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
   };
 
+  const [pendingSteer, setPendingSteer] = useState<{
+    readonly threadKey: string;
+    readonly messageIds: ReadonlyArray<MessageId>;
+    readonly sequence?: number;
+  } | null>(null);
+  const steering = pendingSteer?.threadKey === routeThreadKey ? pendingSteer : null;
+  const steeringMessageIds = steering?.messageIds ?? null;
+  // The receipt can overtake the queue update. Keep duplicate clicks blocked until
+  // this thread has applied the write, without subscribing to every token otherwise.
+  const steerApplied = useAtomValue(
+    steering?.sequence !== undefined && routeThreadDetailRef !== null
+      ? environmentThreadDetails.sequenceAtom(routeThreadDetailRef)
+      : NO_STEER_SEQUENCE,
+    (sequence) => sequence >= (steering?.sequence ?? 0),
+  );
+  if (
+    steering?.sequence !== undefined &&
+    (steerApplied ||
+      threadStatus !== "live" ||
+      !queuedPrompts.some((prompt) => steering.messageIds.includes(prompt.messageId)))
+  ) {
+    setPendingSteer(null);
+  }
   const onSteerQueuedMessage = async (
     messageId: MessageId,
     messageIds?: ReadonlyArray<MessageId>,
   ) => {
     if (
       !activeThread ||
+      steeringMessageIds !== null ||
       interruptInFlightRef.current ||
       activePendingApproval ||
       pendingUserInputs.length > 0 ||
       missingWorkspace !== null
     )
       return;
+    const request = { threadKey: routeThreadKey, messageIds: messageIds ?? [messageId] };
+    setPendingSteer(request);
     const result = await steerQueuedMessage({
       environmentId,
-      input: { threadId: activeThread.id, messageId, ...(messageIds ? { messageIds } : {}) },
+      input: {
+        threadId: activeThread.id,
+        messageId,
+        ...(messageIds ? { messageIds } : {}),
+        liveWorkflow: threadStatus === "live" && !missedRunEnd ? queueWorkflow : null,
+      },
     });
+    const committed =
+      result._tag === "Success" ? { ...request, sequence: result.value.sequence } : null;
+    setPendingSteer((current) => (current === request ? committed : current));
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       setThreadError(activeThread.id, thrownErrorMessage(error, messages) ?? gt`Failed to steer.`);
@@ -3910,10 +3959,7 @@ export default function ChatView(props: ChatViewProps) {
     if (!nextQueued) {
       // A just-queued message keeps the chord until the server lists it, so the chord cannot
       // fall through and send the composer draft.
-      const acknowledgedIds = new Set(serverProjection?.messages.map((message) => message.id));
-      return optimisticUserMessages.some(
-        (message) => message.inputIntent === "queued_turn" && !acknowledgedIds.has(message.id),
-      );
+      return pendingQueueMessages.length > 0;
     }
     if (missingWorkspace !== null || nextQueued.runId === queuedRunEdit.editingRunId) return true;
     if (!repeat) void onSteerQueuedMessage(nextQueued.messageId);
@@ -3932,6 +3978,7 @@ export default function ChatView(props: ChatViewProps) {
     const latest = queuedPrompts.at(-1);
     if (
       !latest ||
+      steeringMessageIds?.includes(latest.messageId) ||
       latest.context?.guest !== undefined ||
       queuedRunEdit.editingRunId !== null ||
       queuedEditBlockedReason !== null
@@ -3944,9 +3991,11 @@ export default function ChatView(props: ChatViewProps) {
 
   const onRemoveQueuedMessage = async (messageId: MessageId) => {
     if (!activeThread || interruptInFlightRef.current) return;
-    const result = await removeQueuedMessage({
+    const queued = queuedPrompts.find((prompt) => prompt.messageId === messageId);
+    if (!queued) return;
+    const result = await cancelQueuedRun({
       environmentId,
-      input: { threadId: activeThread.id, messageId },
+      input: { threadId: activeThread.id, runId: queued.runId },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -3988,13 +4037,21 @@ export default function ChatView(props: ChatViewProps) {
       const url = queuedImageUrls[index];
       if (url) urls.set(resource.attachmentId, url);
     });
-    const queuedIds = new Set(queuedPrompts.map((prompt) => prompt.messageId));
-    for (const message of optimisticUserMessages) {
-      if (!queuedIds.has(message.id)) continue;
+    for (const message of pendingQueueMessages) {
       for (const attachment of message.attachments ?? []) {
         if (isImageAttachment(attachment) && attachment.previewUrl) {
           urls.set(attachment.id, attachment.previewUrl);
         }
+      }
+    }
+    for (const prompt of queuedPrompts) {
+      const previews = optimisticState.handoff[prompt.messageId];
+      if (!previews) continue;
+      let index = 0;
+      for (const attachment of prompt.attachments) {
+        if (attachment.type !== "image") continue;
+        const url = previews[index++];
+        if (url && !urls.has(attachment.id)) urls.set(attachment.id, url);
       }
     }
     return urls;
@@ -4823,6 +4880,8 @@ export default function ChatView(props: ChatViewProps) {
                   {isServerThread && activeThread ? (
                     <QueuedMessageChips
                       queuedMessages={queuedPrompts}
+                      pendingMessages={pendingQueueMessages}
+                      steeringMessageIds={steeringMessageIds}
                       attachmentUrlById={queuedAttachmentUrlById}
                       steerDisabled={
                         activeEnvironmentUnavailable ||

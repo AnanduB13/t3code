@@ -2593,7 +2593,8 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
     // Settled history: each run leaves completed leaf nodes, tool output and a reply.
     for (const name of ["1", "2", "3", "active"]) {
       yield* dispatch(name);
-      const run = (yield* projections.getThreadProjection(threadId)).runs.at(-1)!;
+      const projection = yield* projections.getThreadProjection(threadId);
+      const run = projection.runs.at(-1)!;
       const active = name === "active";
       yield* projections.apply({
         id: EventId.make(`event:long-history-reads:${name}:run`),
@@ -2611,6 +2612,21 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
         },
       });
       if (active) continue;
+      // A deferred start leaves a running preparation command. Stop must visit any run
+      // with live work, even an old one, so settle it with the rest of the run.
+      for (const item of projection.turnItems) {
+        if (item.runId !== run.id || item.type !== "command_execution") continue;
+        yield* projections.apply({
+          id: EventId.make(`event:long-history-reads:${name}:prepared`),
+          type: "turn-item.updated",
+          threadId,
+          runId: run.id,
+          nodeId: run.rootNodeId!,
+          driver,
+          occurredAt: now,
+          payload: { ...item, status: "completed", completedAt: now, updatedAt: now },
+        });
+      }
       for (const kind of ["tool_call", "assistant_message"] as const) {
         const nodeId = NodeId.make(`node:long-history-reads:${name}:${kind}`);
         yield* projections.apply({
@@ -2708,7 +2724,6 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
       }
     }
     const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
-    const oldRun = runs[0]!;
     // Stop disposes the active run's open delegated cohort.
     const activeRun = {
       ...runs.at(-1)!,
@@ -2743,7 +2758,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
     });
 
     const statements: Array<ReturnType<Statement.Statement<unknown>["compile"]>> = [];
-    const stopReads: typeof statements = [];
+    const historyReads: typeof statements = [];
     const observe: Statement.Transformer = (statement) => {
       const compiled = statement.compile();
       // Row reads and the message-ordering pass; a MAX(ordinal) probe reads one index entry.
@@ -2755,10 +2770,23 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
           compiled[0],
         )
       ) {
-        stopReads.push(compiled);
+        historyReads.push(compiled);
       }
       return Effect.succeed(statement);
     };
+    const assertSkipsRun = Effect.fnUntraced(function* (
+      commandType: string,
+      oldRun: OrchestrationV2Run,
+    ) {
+      assert.isNotEmpty(historyReads, commandType);
+      for (const [query, params] of historyReads) {
+        const rows = yield* sql.unsafe<{ payload_json: string }>(query, params);
+        for (const row of rows) {
+          const payload = JSON.parse(row.payload_json);
+          assert.notInclude([oldRun.id, oldRun.userMessageId], payload.id, commandType);
+        }
+      }
+    });
     const historyWalks = Effect.fnUntraced(function* (commandType: string) {
       const walks: Array<string> = [];
       for (const [query, params] of statements.splice(0)) {
@@ -2803,6 +2831,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
       }),
     );
     walks.push(...(yield* historyWalks("queued-run.edit")));
+    historyReads.length = 0;
     yield* observed(
       orchestrator.dispatch({
         type: "queued-message.promote-to-steer",
@@ -2812,6 +2841,8 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
         targetRunId: activeRun.id,
       }),
     );
+    // Dispatch retains the first run and the most recently completed run as anchors.
+    yield* assertSkipsRun("queued-message.promote-to-steer", runs[1]!);
     walks.push(...(yield* historyWalks("queued-message.promote-to-steer")));
     yield* dispatch("cancelled");
     const cancelledRun = (yield* projections.getThreadProjection(threadId)).runs.at(-1)!;
@@ -2826,7 +2857,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
       }),
     );
     walks.push(...(yield* historyWalks("queued-run.cancel")));
-    stopReads.length = 0;
+    historyReads.length = 0;
     const commandId = CommandId.make(`${type}:long-history-reads`);
     const result = yield* observed(
       orchestrator.dispatch(
@@ -2841,13 +2872,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
           event.type === "turn-item.updated" && event.payload.type === "run_interrupt_request",
       ),
     );
-    for (const [query, params] of stopReads) {
-      const rows = yield* sql.unsafe<{ payload_json: string }>(query, params);
-      for (const row of rows) {
-        const payload = JSON.parse(row.payload_json);
-        assert.notInclude([oldRun.id, oldRun.userMessageId], payload.id, type);
-      }
-    }
+    yield* assertSkipsRun(type, runs[0]!);
     walks.push(...(yield* historyWalks(type)));
 
     const after = yield* projections.getThreadProjection(threadId);

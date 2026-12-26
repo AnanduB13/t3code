@@ -79,11 +79,10 @@ active connections stay manageable without extending the credential's lifetime.
   subscriber as a viewer and keeps that thread's provider session loaded for it, so a background
   load fetches the bounded snapshot over HTTP
   ([`saveLatestPage`](../../packages/client-runtime/src/state/environmentThreads.ts)).
-- A background load writes the saved copy and nothing else. It never installs its page in memory
-  and skips a thread that has a reader or a resume snapshot: that state, not the saved copy, seeds
-  the next open, and a reader saves it without a sequence check when it leaves, so a page the
-  store refused could be written over a newer copy. The store replaces only an absent or older
-  copy, checked at the write, because another tab can save in between.
+- A background page can refresh an existing resume entry only after storage accepts the write.
+  Another tab may have saved a newer copy, and a reader saves its resume state without a sequence
+  check when it leaves. Keep the cursor and page together, leave active readers and expanded
+  history alone, and treat the page as cached until its subscription catches up.
 - Attachment bytes travel on their own HTTP request, so a running upload must outlive a lost socket:
   on a link that drops often, an upload that starts over each time never finishes. Only its start
   needs the connection.

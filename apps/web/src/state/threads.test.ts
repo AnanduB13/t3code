@@ -34,6 +34,7 @@ import { resolveBackgroundThreadRequest } from "../components/backgroundThreadAn
 import { desktopLocalConnectionId } from "../connection/desktopLocal";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import {
+  composerRunAccepted,
   createLocalKeepAliveEnvironmentIdsAtom,
   createRunningThreadKeepAliveAtom,
   localKeepAliveEnvironmentIds,
@@ -266,6 +267,14 @@ function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>
     },
   };
 }
+
+it("unlocks a queued send before the reply only for its matching live run", () => {
+  const messageId = MessageId.make("message-a");
+  const queued = AsyncResult.getOrElse(detail("a", "queued"), () => EMPTY_ENVIRONMENT_THREAD_STATE);
+  expect(composerRunAccepted({ ...queued, status: "cached" }, messageId)).toBe(false);
+  expect(composerRunAccepted(queued, MessageId.make("message-b"))).toBe(false);
+  expect(composerRunAccepted(queued, messageId)).toBe(true);
+});
 
 describe("localKeepAliveEnvironmentIds", () => {
   it("selects only enabled desktop-local environments and excludes remote, relay, and ssh targets", () => {

@@ -11,7 +11,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type { ThreadStructure } from "./models.ts";
-import { deriveThreadQueueWorkflowState } from "./threadWorkflows.ts";
+import {
+  deriveThreadQueueWorkflowState,
+  type ThreadQueueWorkflowState,
+} from "./threadWorkflows.ts";
 
 /**
  * After Dark's view of one queued follow-up. The server owns the queue as V2
@@ -37,9 +40,14 @@ const EMPTY_QUEUED_PROMPTS: ReadonlyArray<QueuedPrompt> = [];
 export function deriveQueuedPrompts(
   projection: ThreadStructure | null | undefined,
 ): ReadonlyArray<QueuedPrompt> {
-  if (!projection) return EMPTY_QUEUED_PROMPTS;
-  const { queuedRuns } = deriveThreadQueueWorkflowState(projection);
-  if (queuedRuns.length === 0) return EMPTY_QUEUED_PROMPTS;
+  return queuedPromptsFromWorkflow(projection && deriveThreadQueueWorkflowState(projection));
+}
+
+export function queuedPromptsFromWorkflow(
+  workflow: ThreadQueueWorkflowState | null | undefined,
+): ReadonlyArray<QueuedPrompt> {
+  if (!workflow || workflow.queuedRuns.length === 0) return EMPTY_QUEUED_PROMPTS;
+  const { queuedRuns } = workflow;
   return queuedRuns.map(({ run, text, attachments, messageId, context, startsOwnTurn }) => ({
     messageId,
     runId: run.id,

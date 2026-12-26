@@ -40,6 +40,9 @@ it.effect("upgrades an existing database on a read-write worker connection", () 
 
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const cacheSize = sql`PRAGMA cache_size`.values;
+      assert.deepStrictEqual(yield* cacheSize, [[-8192]]);
+      assert.deepStrictEqual(yield* cacheSize.pipe(NodeSqliteClient.readOnly), [[-8192]]);
       const rows = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
       `;

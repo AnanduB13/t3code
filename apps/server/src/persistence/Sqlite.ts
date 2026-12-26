@@ -151,6 +151,9 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
         readerWorker: true,
         // A slow disk then delays writes instead of freezing every client.
         writerWorker: true,
+        // Keep active threads' projection and index pages warm across dispatches.
+        // Four readers and one writer can use about 40 MiB of page cache in total.
+        workerPageCacheKiB: 8 * 1024,
         spanAttributes: {
           "db.name": path.basename(dbPath),
           "service.name": "t3code-server",

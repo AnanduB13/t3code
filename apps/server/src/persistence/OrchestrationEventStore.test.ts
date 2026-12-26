@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import { PersistenceDecodeError } from "./Errors.ts";
 import { toShellApplicationEvent } from "../orchestration-v2/ShellStream.ts";
 import * as OrchestrationEventStore from "./OrchestrationEventStore.ts";
@@ -321,8 +322,14 @@ layer("OrchestrationEventStore", (it) => {
       });
       yield* insert({ id: "measured-legacy", payload: oversizedPayload, version: 1 });
       const head = yield* insert({ id: "measured-replay-02", payload: oversizedPayload });
-      const later = yield* insert({ id: "measured-replay-003", payload: "{}" });
-      const range = { threadId, afterSequence: baseline, throughSequence: head, maxEvents: 128 };
+      // Reading a turn item's prompt reference would fail on this malformed payload. The
+      // covering index alone must reject a range one over the event limit.
+      const later = yield* insert({
+        id: "measured-replay-003",
+        type: "turn-item.updated",
+        payload: "{",
+      });
+      const range = { threadId, afterSequence: baseline, throughSequence: head, maxEvents: 2 };
       assert.deepEqual(yield* store.getAgentReplayStats(range), {
         eventCount: 2,
         rawPayloadBytes: Buffer.byteLength(unicodePayload) + Buffer.byteLength(oversizedPayload),
@@ -333,6 +340,24 @@ layer("OrchestrationEventStore", (it) => {
         rawPayloadBytes: Buffer.byteLength(oversizedPayload),
         hasCreateEvent: false,
       });
+      const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+      const overflow = yield* store.getAgentReplayStats({ ...range, throughSequence: later }).pipe(
+        Effect.provideService(Statement.CurrentTransformer, (statement) => {
+          statements.push(statement.compile());
+          return Effect.succeed(statement);
+        }),
+      );
+      assert.deepEqual(overflow, { eventCount: 3, rawPayloadBytes: 0, hasCreateEvent: false });
+      assert.lengthOf(statements, 1);
+      const [query, params] = statements[0]!;
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${query}`,
+        params,
+      );
+      assert.include(
+        plan.map((row) => row.detail).join("\n"),
+        "USING COVERING INDEX idx_orchestration_events_agent_stream_sequence",
+      );
       assert.equal(
         (yield* store.getAgentReplayStats({ ...range, throughSequence: later, maxEvents: 1 }))
           .eventCount,

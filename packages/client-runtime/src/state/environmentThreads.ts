@@ -313,13 +313,13 @@ function hasMissingPendingQuestionCard(projection: OrchestrationV2ThreadProjecti
 const BACKGROUND_SAVE_SESSION_WAIT = "90 seconds";
 
 /**
- * Fetches the latest page of a thread nobody reads and saves it; returns whether it did. It never
+ * Returns the latest page only when the store accepted it. A background fetch never
  * subscribes: the server counts a subscriber as a viewer and keeps the provider session loaded.
- * `unheld` turns false once a reader takes the thread or its environment is removed.
+ * `unheld` also checks the incoming sequence against the in-memory copy at write time.
  */
 export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThreadPage")(function* (
   threadId: ThreadIdType,
-  unheld: () => boolean,
+  unheld: (sequence?: number) => boolean,
   services: {
     readonly cache: Persistence.EnvironmentCacheStore["Service"];
     readonly snapshotLoader: ThreadSnapshotLoader.ThreadSnapshotLoader["Service"];
@@ -335,23 +335,37 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     Effect.map((waited) => Option.flatten(Option.flatten(waited))),
   );
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
-  if (Option.isNone(session) || Option.isNone(prepared) || !unheld()) return false;
+  if (Option.isNone(session) || Option.isNone(prepared) || !unheld()) return;
   const config = yield* Effect.option(session.value.initialConfig);
   // A server that does not page snapshots would answer with the whole thread.
-  if (!Option.exists(config, (value) => value.threadSnapshotPagination === true)) return false;
+  if (!Option.exists(config, (value) => value.threadSnapshotPagination === true)) return;
   const result = yield* services.snapshotLoader.load(
     prepared.value,
     threadId,
     services.historyGap ? { historyGap: true } : undefined,
   );
-  if (result._tag !== "present" || result.history === undefined) return false;
+  if (result._tag !== "present" || result.history === undefined) return;
+  const { projection, snapshotSequence } = result.snapshot;
   const history = historyMetaFromSnapshot({ ...result.snapshot, ...result.history });
-  if (!shouldPersistThread(result.snapshot.projection, history)) return false;
-  return yield* services.cache.saveThreadIfNewer(
+  if (!shouldPersistThread(projection, history)) return;
+  const saved = yield* services.cache.saveThreadIfNewer(
     supervisor.target.environmentId,
-    snapshotToPersist(result.snapshot.snapshotSequence, result.snapshot.projection, history, true),
-    unheld,
+    snapshotToPersist(snapshotSequence, projection, history, true),
+    () => unheld(snapshotSequence),
   );
+  if (!saved) return;
+  return {
+    sequence: snapshotSequence,
+    persisted: true,
+    acceptsBoundedSnapshots: true,
+    state: {
+      data: Option.some(projection),
+      status: "cached",
+      error: Option.none(),
+      history,
+      sequence: snapshotSequence,
+    },
+  } satisfies ThreadResumeSnapshot;
 });
 
 export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make")(function* (
@@ -1724,9 +1738,11 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   // A subagent can settle on the server without an event a replay would carry, so a cached
   // live subagent opens with a snapshot rather than resuming from the saved cursor.
   const forceSnapshot = yield* Ref.make(
-    Option.exists(cachedThread, (thread) =>
-      thread.subagents.some((subagent) => isOrchestrationV2WorkActive(subagent.status)),
-    ),
+    initialState.status === "cached" &&
+      !initialState.history.expanded &&
+      Option.exists(initialState.data, (thread) =>
+        thread.subagents.some((subagent) => isOrchestrationV2WorkActive(subagent.status)),
+      ),
   );
   const deltaResyncs = yield* Ref.make(0);
   const pendingDeltaResyncDelay = yield* Ref.make<Duration.Duration | undefined>(undefined);
@@ -1968,9 +1984,8 @@ export class EnvironmentThreads extends Context.Service<
     readonly reconcilePendingWork: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /**
      * Saves the latest page of a thread nobody reads, so opening it paints from the saved copy.
-     * One left within the resume TTL drops its older resume snapshot, which would seed the next
-     * open instead, unless that holds earlier history the reader loaded. An open thread is
-     * skipped: its reader saves without a sequence check when it leaves. Failures are logged.
+     * A recent thread reuses the saved page in memory until its original expiry. An open thread
+     * or a reader's expanded history is left alone.
      */
     readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
   }
@@ -2095,10 +2110,16 @@ const make = Effect.gen(function* () {
     }),
     saveLatestPage: Effect.fn("EnvironmentThreads.saveLatestPage")(function* (ref) {
       const key = threadKey(ref);
-      const resume = () => activeResumes.get(ref.environmentId)?.get(key);
-      const unheld = () =>
+      const resume = activeResumes.get(ref.environmentId)?.get(key);
+      const owner = resume?.owner;
+      const unheld = (sequence?: number) =>
         !activeStateKeys.has(key) &&
-        resume()?.snapshot?.state.history.expanded !== true &&
+        activeResumes.get(ref.environmentId)?.get(key) === resume &&
+        resume?.owner === owner &&
+        resume?.snapshot?.state.history.expanded !== true &&
+        (sequence === undefined ||
+          resume?.snapshot === undefined ||
+          sequence >= resume.snapshot.sequence) &&
         SubscriptionRef.getUnsafe(registry.entries).has(ref.environmentId);
       // Without the history controller a client cannot page past a saved bounded window.
       if (Option.isNone(historyController) || !unheld()) return;
@@ -2109,8 +2130,7 @@ const make = Effect.gen(function* () {
         )
         .pipe(
           Effect.map((saved) => {
-            const left = resume();
-            if (saved && left !== undefined && unheld()) left.snapshot = undefined;
+            if (saved && resume && unheld(saved.sequence)) resume.snapshot = saved;
           }),
           Effect.catch((error) =>
             Effect.logWarning("Could not save the thread's latest page.").pipe(

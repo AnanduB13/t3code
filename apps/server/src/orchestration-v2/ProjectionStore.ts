@@ -1296,6 +1296,8 @@ type ProjectionWindow = Omit<
   Parameters<ProjectionStoreV2Shape["getThreadSnapshotWindow"]>[1],
   "anchorThreadId"
 > & {
+  /** Present only on the local, unanchored turn window of a committed snapshot. */
+  readonly latestTurnSequence?: number | undefined;
   readonly suppressLocal?: boolean | undefined;
   readonly forkRunIdsJson?: string | undefined;
   readonly historyAnchor?: { readonly threadId: ThreadId; readonly itemId: TurnItemId } | undefined;
@@ -3136,6 +3138,22 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       string,
       { readonly sequence: number; readonly index: TimelineIndex }
     >();
+    // Planning a folded page can inspect tens of thousands of rows. Keep just the visible
+    // IDs and expansion cursors, never the messages or the tools' output. A committed write
+    // changes the sequence even when another store wrote it. Apply also covers local replay.
+    const latestTurnWindows = new Map<
+      ThreadId,
+      {
+        readonly sequence: number;
+        readonly rowLimit: number;
+        readonly userTurnLimit: number | undefined;
+        readonly itemIds: string;
+        readonly deferred: ReadonlyMap<
+          string,
+          NonNullable<OrchestrationV2TurnItem["deferredWork"]>
+        >;
+      }
+    >();
 
     // A read must see every preceding event, including any writes still queued for this worker.
     const readProjectionRow = Effect.fnUntraced(function* (
@@ -3164,6 +3182,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.fnUntraced(
         function* (event, pending, ordinal, encoded) {
           const writes = pending ?? [];
+          latestTurnWindows.delete(event.threadId);
           for (const [key, cached] of timelineIndexes) {
             if (cached.index.threadIds.includes(event.threadId)) timelineIndexes.delete(key);
           }
@@ -5458,7 +5477,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           readonly work_last_ordinal?: number | null;
           readonly work_item_count?: number | null;
         };
+        const latest =
+          window?.latestTurnSequence === undefined ? undefined : latestTurnWindows.get(threadId);
+        const selection =
+          window !== undefined &&
+          latest !== undefined &&
+          latest.sequence === window.latestTurnSequence &&
+          latest.rowLimit === window.rowLimit &&
+          latest.userTurnLimit === window.userTurnLimit
+            ? latest
+            : undefined;
         const windowPlan =
+          selection !== undefined ||
           window === undefined ||
           (fields !== undefined && !fields.includes("turnItems")) ||
           promptRuns !== null
@@ -5509,7 +5539,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 }
                 ORDER BY ordinal ASC, turn_item_id ASC
               `
-              : yield* sql<PayloadRow>`
+              : selection !== undefined
+                ? yield* sql<PayloadRow>`
+                  SELECT item.payload_json
+                  FROM json_each(${selection.itemIds}) AS wanted
+                  CROSS JOIN orchestration_v2_projection_turn_items AS item
+                    ON item.turn_item_id = wanted.value AND +item.thread_id = ${threadId}
+                  ORDER BY wanted.key
+                `
+                : yield* sql<PayloadRow>`
                 ${windowPlan!.query}
                 -- CROSS JOIN keeps the sorted IDs as the outer loop, so SQLite
                 -- skips sorting again once the payloads are attached. Carry the
@@ -5536,7 +5574,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         )(boundedTurnItemRows);
         const storedTurnItems: ReadonlyArray<OrchestrationV2TurnItem> = decodedTurnItems.map(
           (item, index) => {
-            const turnDeferredWork = windowPlan?.turnDeferredWorkByAnchorId.get(String(item.id));
+            const turnDeferredWork = (
+              selection?.deferred ?? windowPlan?.turnDeferredWorkByAnchorId
+            )?.get(item.id);
             if (turnDeferredWork !== undefined) {
               return { ...item, deferredWork: turnDeferredWork };
             }
@@ -5561,6 +5601,31 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 };
           },
         );
+        if (
+          window?.latestTurnSequence !== undefined &&
+          // The newest item can sit outside the selection when it folded into an earlier one.
+          storedTurnItems.length <= THREAD_HISTORY_TURN_SNAPSHOT_ROW_LIMIT + 1 &&
+          storedTurnItems.some((item) => item.deferredWork !== undefined)
+        ) {
+          latestTurnWindows.delete(threadId);
+          latestTurnWindows.set(
+            threadId,
+            selection ?? {
+              sequence: window.latestTurnSequence,
+              rowLimit: window.rowLimit,
+              userTurnLimit: window.userTurnLimit,
+              itemIds: encodeIdList(storedTurnItems.map((item) => item.id)),
+              deferred: new Map(
+                storedTurnItems.flatMap((item) =>
+                  item.deferredWork ? [[item.id, item.deferredWork] as const] : [],
+                ),
+              ),
+            },
+          );
+          const oldest = latestTurnWindows.keys().next();
+          if (latestTurnWindows.size > TIMELINE_INDEX_CACHE_LIMIT && !oldest.done)
+            latestTurnWindows.delete(oldest.value);
+        }
         const cohortJson = (field: string) => {
           if (window === undefined) return "[]";
           const ids = new Set<string>();
@@ -12165,7 +12230,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       `).map((row) => ThreadId.make(row.thread_id))[0] ??
                       threadId,
                   };
+            const snapshotSequence = yield* latestThreadEventSequence(threadId, [threadId]);
             const projection = yield* readProjection(threadId, new Set(), {
+              latestTurnSequence:
+                snapshotSequence > 0 &&
+                options.deferWork === "turn" &&
+                historyAnchor === undefined &&
+                options.requiredRunId === undefined
+                  ? snapshotSequence
+                  : undefined,
               rowLimit: options.rowLimit,
               userTurnLimit: options.userTurnLimit,
               deferWork: options.deferWork,
@@ -12205,16 +12278,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                         left.ordinal - right.ordinal || left.id.localeCompare(right.id),
                     ),
                   };
-            const rows = yield* sql<{ readonly snapshot_sequence: number | null }>`
-              SELECT MAX(sequence) AS snapshot_sequence
-              FROM orchestration_events
-              WHERE application_event_version = 2
-                AND aggregate_kind = 'thread'
-                AND stream_id = ${threadId}
-            `;
             return {
               schemaVersion: ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-              snapshotSequence: rows[0]?.snapshot_sequence ?? 0,
+              snapshotSequence,
               projection: windowProjection,
               ...(detachedPrompt === undefined ? {} : { detachedPrompt }),
             };

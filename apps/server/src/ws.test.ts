@@ -3741,7 +3741,7 @@ it.effect.each(["thread", "shell"] as const)(
 // a snapshot. The shell cases are a client that just loaded the HTTP snapshot of a pruned
 // database: it gets the marker, and the project identities only when it does not name them.
 it.effect.each([
-  { scope: "thread", knowsIdentities: false, isRepository: true, kinds: [] },
+  { scope: "thread", knowsIdentities: false, isRepository: true, kinds: ["synchronized"] },
   {
     scope: "shell",
     knowsIdentities: false,
@@ -3800,7 +3800,20 @@ it.effect.each([
           return yield* subscribeOrchestrationV2Thread({
             threadId,
             afterSequence: last!.sequence,
-          }).pipe(Effect.as([]));
+            requestCompletionMarker: true,
+          }).pipe(
+            provideServiceOverride(OrchestrationEventStore.OrchestrationEventStore, {
+              prunedThroughSequence: Effect.die("An empty range cannot have been pruned"),
+              getAgentReplayStats: () => Effect.die("An empty range needs no replay budget"),
+              readAgentEvents: () => Stream.die("A cursor at the head has no events to replay"),
+            }),
+            Effect.flatMap((stream) =>
+              stream.pipe(
+                Stream.map((item) => item.kind),
+                Stream.runCollect,
+              ),
+            ),
+          );
         }
         const events = yield* OrchestrationEventStore.OrchestrationEventStore;
         const stream = yield* subscribeOrchestrationV2Shell({

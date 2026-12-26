@@ -19,7 +19,12 @@ import {
 import { isBranchPullRequestLinkedElsewhere } from "@t3tools/client-runtime/thread-pull-requests";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MessageId,
+  OrchestrationV2ThreadShell,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -63,25 +68,29 @@ export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );
 
-// The host can finish a message's run before its dispatch reply arrives. An ended run proves the
-// host took the message, so the send settles instead of holding the composer and the thread's queue.
+// A live queued run or an ended run proves the host took this message. A slower dispatch
+// reply must not keep the composer and the thread's serial command queue locked.
+export function composerRunAccepted(state: EnvironmentThreadState, messageId: MessageId) {
+  return Option.exists(state.data, (thread) =>
+    thread.runs.some(
+      (run) =>
+        run.userMessageId === messageId &&
+        (run.completedAt !== null || (state.status === "live" && run.status === "queued")),
+    ),
+  );
+}
+
 export const startComposerTurn: typeof threadEnvironment.startTurn = {
   label: threadEnvironment.startTurn.label,
   run: (registry, target) => {
     const dispatch = threadEnvironment.startTurn.run(registry, target);
     const { environmentId, input } = target;
     if (input.bootstrap) return dispatch;
-    const runEnded = AtomRegistry.toStream(
+    const accepted = AtomRegistry.toStream(
       registry,
       environmentThreadDetails.stateAtom({ environmentId, threadId: input.threadId }),
     ).pipe(
-      Stream.filter((state) =>
-        Option.exists(state.data, (thread) =>
-          thread.runs.some(
-            (run) => run.userMessageId === input.message.messageId && run.completedAt !== null,
-          ),
-        ),
-      ),
+      Stream.filter((state) => composerRunAccepted(state, input.message.messageId)),
       Stream.runHead,
       Effect.flatMap(
         Option.match({
@@ -90,7 +99,7 @@ export const startComposerTurn: typeof threadEnvironment.startTurn = {
         }),
       ),
     );
-    return Effect.raceFirst(dispatch, runEnded);
+    return Effect.raceFirst(dispatch, accepted);
   },
 };
 

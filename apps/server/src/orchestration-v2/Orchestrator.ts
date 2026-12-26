@@ -14095,23 +14095,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
-    const projection = yield* loadProjectionForCommand(
-      command,
-      [
-        "runs",
-        "nodes",
-        "attempts",
-        "messages",
-        "providerThreads",
-        "providerTurns",
-        "providerSessions",
-        "turnItems",
-        "runtimeRequests",
-        "subagents",
-      ],
-      // User messages measure a restart's model switch. Steering reads root and live nodes only.
-      { turnItemTypes: ["user_message"], messageRoles: ["user"], omitSettledLeafNodes: true },
-    );
+    const fields = [
+      "runs",
+      "nodes",
+      "attempts",
+      "messages",
+      "providerThreads",
+      "providerTurns",
+      "providerSessions",
+      "turnItems",
+      "runtimeRequests",
+      "subagents",
+    ] as const;
+    const filter = {
+      turnItemTypes: ["user_message"],
+      messageRoles: ["user"],
+      omitSettledLeafNodes: true,
+    } as const;
+    const projection = yield* loadProjectionForCommand(command, fields, {
+      ...filter,
+      recentCommandRuns: {
+        keepRunIds: [command.targetRunId, command.queuedRunId],
+        omitOlderCompletedRuns: "dispatch",
+      },
+      omitSettledSubagents: true,
+      omitSettledSubagentRecords: true,
+    });
     if (projection.thread.archivedAt !== null || projection.thread.deletedAt !== null) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -14387,11 +14396,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       },
     });
 
+    // A switch can restart on a different provider thread and hand off the full history.
+    const steerProjection =
+      target !== undefined &&
+      (target.providerInstanceId !== modelSelection.instanceId ||
+        !modelSelectionsEqual(target.modelSelection, modelSelection))
+        ? yield* loadProjectionForCommand(command, fields, filter)
+        : projection;
     yield* dispatchSteerIntoRun({
       command,
       events,
       effects,
-      projection,
+      projection: steerProjection,
       modelSelection,
       targetRunId: command.targetRunId,
       messageId: queuedMessage.id,

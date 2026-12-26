@@ -2242,11 +2242,20 @@ describe("EnvironmentThreads", () => {
         },
         history: { historyCursor: "opaque-cursor", hasMoreHistory: true },
       };
-      let saved = Option.none<OrchestrationV2ThreadDetailSnapshot>();
+      let diskReads = 0;
       const harness = yield* makeHarness({
         socketSnapshots: true,
-        httpSnapshot: latestPage,
-        loadCached: Effect.sync(() => saved),
+        httpSnapshots: [
+          latestPage,
+          { ...latestPage, snapshot: { snapshotSequence: 10, projection: BASE_PROJECTION } },
+        ],
+        loadCached: Effect.sync(() => {
+          diskReads++;
+          return Option.some({
+            snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+            projection: BASE_PROJECTION,
+          });
+        }),
       });
       yield* awaitSubscriptionCount(harness, 1);
       const ref = { environmentId: TARGET.environmentId, threadId: THREAD_ID };
@@ -2276,21 +2285,20 @@ describe("EnvironmentThreads", () => {
         },
       ]);
 
-      // The older copy the reader left in memory no longer seeds the next open.
-      saved = Option.some({
-        ...latestPage.snapshot,
-        projection: {
-          ...latestPage.snapshot.projection,
-          thread: { ...latestPage.snapshot.projection.thread, title: "Saved page" },
-        },
-      });
+      // A late older response cannot replace the page in memory or on disk.
+      yield* threads.saveLatestPage(ref);
+      expect(yield* Ref.get(harness.backgroundSaves)).toHaveLength(1);
+      const readsBeforeReopen = diskReads;
       const reopened = yield* threads.changes(ref).pipe(
         Stream.filter((value) => Option.isSome(value.data)),
         Stream.runHead,
       );
-      expect(Option.getOrThrow(Option.flatMap(reopened, (value) => value.data)).thread.title).toBe(
-        "Saved page",
-      );
+      expect(diskReads).toBe(readsBeforeReopen);
+      const first = Option.getOrThrow(reopened);
+      expect(Option.getOrThrow(first.data).thread.title).toBe("Latest page");
+      expect(first.sequence).toBe(11);
+      expect(first.history.historyCursor).toBe("opaque-cursor");
+      expect(first.status).not.toBe("live");
 
       // A reader that opens while the page is on its way keeps the saved copy to itself.
       yield* harness.saveLatestThreadPage(() => false);

@@ -11,6 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { detailMissedRunEnd } from "@t3tools/client-runtime/state/thread-execution";
 import type { ThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
@@ -54,7 +55,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAssetUrl } from "../../state/assets";
-import { useQuietThreadShell } from "../../state/entities";
+import { readThreadShell, useQuietThreadShell } from "../../state/entities";
 import { useModelMentions } from "../../state/model-mentions";
 import { useEnvironmentQuery } from "../../state/query";
 import {
@@ -125,7 +126,7 @@ export function useQueuedPrompts(props: {
   const editing = useQueuedRunEdit(threadKey);
   const isSavingEdit = useQueuedRunEditSaving(threadKey);
   const steer = useAtomCommand(threadEnvironment.steerQueuedMessage, { reportFailure: false });
-  const remove = useAtomCommand(threadEnvironment.removeQueuedMessage, { reportFailure: false });
+  const remove = useAtomCommand(threadEnvironment.cancelQueuedRun, { reportFailure: false });
   const reorder = useAtomCommand(threadEnvironment.reorderQueuedMessages, { reportFailure: false });
 
   const [selection, setSelection] = useState<ReadonlyArray<MessageId> | null>(null);
@@ -180,6 +181,26 @@ export function useQueuedPrompts(props: {
     setBusyMessageId(null);
     report(failureTitle, result);
     return result._tag === "Success";
+  };
+
+  const send = (messageId: MessageId, messageIds?: ReadonlyArray<MessageId>) => {
+    const live =
+      appAtomRegistry.get(environmentThreadDetails.statusAtom(target)) === "live" &&
+      !detailMissedRunEnd(
+        appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(target))?.projection,
+        readThreadShell(target),
+      );
+    return steer({
+      environmentId,
+      input: {
+        threadId,
+        messageId,
+        ...(messageIds ? { messageIds } : {}),
+        liveWorkflow: live
+          ? appAtomRegistry.get(environmentThreadDetails.queueWorkflowAtom(target))
+          : null,
+      },
+    });
   };
 
   const saveOrder = async (ids: ReadonlyArray<MessageId>) => {
@@ -290,15 +311,12 @@ export function useQueuedPrompts(props: {
     },
     remove: (entry: QueueEntry) =>
       runFor(entry.messageId, gt`Couldn’t remove prompt`, () =>
-        remove({ environmentId, input: { threadId, messageId: entry.messageId } }),
+        remove({ environmentId, input: { threadId, runId: entry.run.id } }),
       ),
     /** Asks which prompts to send when there are several. */
     requestSend: (entry: QueueEntry) => {
       if (entries.length > 1) setSelection([entry.messageId]);
-      else
-        void runFor(entry.messageId, gt`Couldn’t steer prompt`, () =>
-          steer({ environmentId, input: { threadId, messageId: entry.messageId } }),
-        );
+      else void runFor(entry.messageId, gt`Couldn’t steer prompt`, () => send(entry.messageId));
     },
     toggleSelected: (messageId: MessageId) =>
       setSelection((current) =>
@@ -314,7 +332,7 @@ export function useQueuedPrompts(props: {
       const messageId = messageIds.at(-1);
       if (messageId === undefined) return;
       const sent = await runFor(messageId, gt`Couldn’t steer prompt`, () =>
-        steer({ environmentId, input: { threadId, messageId, messageIds } }),
+        send(messageId, messageIds),
       );
       if (sent) setSelection(null);
     },

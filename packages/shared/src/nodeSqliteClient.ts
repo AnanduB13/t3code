@@ -37,6 +37,8 @@ export interface SqliteClientConfig {
   readonly readerWorker?: boolean | undefined;
   /** Runs the writer and WAL checkpoints off the event loop. Ignored for in-memory databases. */
   readonly writerWorker?: boolean | undefined;
+  /** Soft page cache budget per reader or writer worker. SQLite allocates pages on demand. */
+  readonly workerPageCacheKiB?: number | undefined;
 }
 
 // SqlClient masks transaction acquisition, so readOnly carries the caller's interruption policy.
@@ -218,6 +220,9 @@ try {
     allowExtension: workerData.allowExtension,
   });
   next.exec("PRAGMA busy_timeout = 5000;");
+  if (Number.isSafeInteger(workerData.pageCacheKiB) && workerData.pageCacheKiB > 0) {
+    next.exec("PRAGMA cache_size = -" + workerData.pageCacheKiB);
+  }
   // Reads the header, so a file that is not a database fails here rather than on first use.
   const mode = String(next.prepare("PRAGMA journal_mode").get().journal_mode).toLowerCase();
   // Without WAL a reader's shared lock blocks the writer's commits, so refuse.
@@ -461,7 +466,7 @@ const READER_RETRY_MAX_DELAY = Duration.minutes(1);
 
 // Bind transactions to one worker; fail after its exit instead of resuming outside the transaction on a replacement.
 const makeWorkerConnection = Effect.fnUntraced(function* (options: {
-  readonly filename: string;
+  readonly config: SqliteClientConfig;
   readonly role: "reader" | "writer";
   readonly readOnly: boolean;
   readonly onReply?: () => void;
@@ -485,7 +490,8 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
     const worker = new NodeWorkerThreads.Worker(workerSource, {
       eval: true,
       workerData: {
-        filename: options.filename,
+        filename: options.config.filename,
+        pageCacheKiB: options.config.workerPageCacheKiB,
         readOnly,
         requireWal: options.role === "reader",
         allowExtension: false,
@@ -768,8 +774,11 @@ const startFailure = (error: SqlError) => {
 
 // A reader that cannot start turns off the whole pool, so routing never picks a dead slot, until
 // one background retry starts it again.
-const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavailable: boolean }) {
-  const acquire = yield* makeWorkerConnection({ filename, role: "reader", readOnly: true });
+const makeReader = Effect.fnUntraced(function* (
+  config: SqliteClientConfig,
+  pool: { unavailable: boolean },
+) {
+  const acquire = yield* makeWorkerConnection({ config, role: "reader", readOnly: true });
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<never>();
 
@@ -1105,7 +1114,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
   let checkpointAfterWrite: (() => void) | undefined;
   const writerConnection: Effect.Effect<Connection, SqlError> = writerWorker
     ? yield* makeWorkerConnection({
-        filename: options.filename,
+        config: options,
         role: "writer",
         readOnly: options.readonly ?? false,
         onReply: () => checkpointAfterWrite?.(),
@@ -1129,7 +1138,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
     options.readerWorker && isFileDatabase
       ? yield* Effect.forEach(Array.from({ length: READER_POOL_SIZE }), () =>
           Effect.map(
-            Effect.all([makeReader(options.filename, readerPool), Semaphore.make(1)]),
+            Effect.all([makeReader(options, readerPool), Semaphore.make(1)]),
             ([acquire, lock]) => ({
               acquire,
               lock,

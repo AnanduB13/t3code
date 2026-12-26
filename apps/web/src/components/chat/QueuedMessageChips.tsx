@@ -38,13 +38,15 @@ import { Dialog, DialogPopup, DialogTitle, DialogDescription } from "../ui/dialo
 import { Button } from "../ui/button";
 import { cn } from "~/lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { isImageAttachment, type ChatImageAttachment } from "../../types";
+import { isImageAttachment, type ChatImageAttachment, type ChatMessage } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
 /** Queues longer than this collapse into a single summary row until expanded. */
 const QUEUE_COLLAPSE_THRESHOLD = 3;
 
-function queuedMessageLabel(message: QueuedPrompt): string {
+type PromptContent = Pick<QueuedPrompt, "text" | "attachments">;
+
+function queuedMessageLabel(message: PromptContent): string {
   return message.text.length > 0
     ? message.text
     : message.attachments.map((attachment) => attachment.name).join(", ");
@@ -58,6 +60,8 @@ function queuedMessageLabel(message: QueuedPrompt): string {
  */
 export const QueuedMessageChips = memo(function QueuedMessageChips({
   queuedMessages,
+  pendingMessages = [],
+  steeringMessageIds = null,
   attachmentUrlById,
   steerDisabled,
   isRunning = true,
@@ -74,6 +78,8 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
   onImageExpand,
 }: {
   readonly queuedMessages: ReadonlyArray<QueuedPrompt>;
+  readonly pendingMessages?: ReadonlyArray<Pick<ChatMessage, "id" | "text" | "attachments">>;
+  readonly steeringMessageIds?: ReadonlyArray<MessageId> | null;
   readonly attachmentUrlById?: ReadonlyMap<string, string>;
   readonly steerDisabled?: boolean;
   /** Idle threads send a picked prompt now instead of steering it into a turn. */
@@ -105,7 +111,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
 
   const queueIsEmpty = queuedMessages.length === 0;
   if (queueIsEmpty && userExpanded) setUserExpanded(false);
-  if (queueIsEmpty) {
+  if (queueIsEmpty && pendingMessages.length === 0) {
     return null;
   }
 
@@ -113,7 +119,8 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
   const collapsed = collapsible && !userExpanded && editingId === null;
   const nextMessage = queuedMessages[0]!;
   const held = queuedMessages.some((message) => message.holdUntilUserAction);
-  const sendBlocked = steerDisabled === true || workspaceMissing;
+  const steering = steeringMessageIds !== null;
+  const sendBlocked = steerDisabled === true || workspaceMissing || steering;
   const steerBlockedReason = workspaceMissing
     ? gt`Workspace folder missing`
     : steerDisabled
@@ -121,7 +128,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
       : null;
 
   const handleDragEnd = (event: DragEndEvent) => {
-    if (event.over === null || event.active.id === event.over.id) return;
+    if (steering || event.over === null || event.active.id === event.over.id) return;
     const overId = String(event.over.id);
     const messageIds = queuedMessages.map((message) => message.messageId);
     const fromIndex = messageIds.findIndex((messageId) => messageId === String(event.active.id));
@@ -129,6 +136,65 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
     if (fromIndex === -1 || toIndex === -1) return;
     onReorder(arrayMove([...messageIds], fromIndex, toIndex));
   };
+
+  const promptContent = (queuedMessage: PromptContent) => (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      {queuedMessage.attachments.length > 0 ? (
+        <span
+          className="flex shrink-0 items-center -space-x-1"
+          aria-label={gt`${plural(
+            { count: queuedMessage.attachments.length },
+            {
+              one: part`${{ count: queuedMessage.attachments.length }} queued attachment: ${{ names: attachmentNames(queuedMessage) }}`,
+              other: part`${{ count: queuedMessage.attachments.length }} queued attachments: ${{ names: attachmentNames(queuedMessage) }}`,
+            },
+          )}`}
+        >
+          {queuedMessage.attachments.slice(0, 3).map((attachment) => {
+            const attachmentUrl = attachmentUrlById?.get(attachment.id);
+            return attachment.type === "image" && attachmentUrl ? (
+              <button
+                key={attachment.id}
+                type="button"
+                aria-label={gt`Preview ${{ name: attachment.name }}`}
+                disabled={!onImageExpand}
+                className="size-6 overflow-hidden rounded-md border border-border/80 bg-muted enabled:cursor-zoom-in"
+                onClick={() => {
+                  const preview = buildExpandedImagePreview(
+                    queuedImages(queuedMessage, attachmentUrlById),
+                    attachment.id,
+                  );
+                  if (preview) onImageExpand?.(preview);
+                }}
+              >
+                <img src={attachmentUrl} alt={attachment.name} className="size-full object-cover" />
+              </button>
+            ) : (
+              <span
+                key={attachment.id}
+                aria-label={attachment.name}
+                className="flex size-6 items-center justify-center rounded-md border border-border/80 bg-muted text-muted-foreground"
+              >
+                {attachment.type === "pdf" ? (
+                  <FileTextIcon className="size-3.5" />
+                ) : (
+                  <ImageIcon className="size-3.5" />
+                )}
+              </span>
+            );
+          })}
+          {queuedMessage.attachments.length > 3 ? (
+            <span className="relative flex size-6 items-center justify-center rounded-md border border-border/80 bg-muted text-3xs text-muted-foreground">
+              +{queuedMessage.attachments.length - 3}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1 truncate text-sm text-foreground/90">
+        {queuedMessageLabel(queuedMessage)}
+      </span>
+    </div>
+  );
 
   return (
     <section
@@ -143,7 +209,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
           </span>
         </div>
       ) : null}
-      {collapsed ? (
+      {queueIsEmpty ? null : collapsed ? (
         <button
           type="button"
           aria-expanded={false}
@@ -158,6 +224,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
           <span className="min-w-0 flex-1 truncate text-sm text-foreground/90">
             {queuedMessageLabel(nextMessage)}
           </span>
+          {steering ? <SendingStatus /> : null}
           <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground group-hover:text-foreground">
             <T>
               <Var>{queuedMessages.length}</Var> queued
@@ -204,7 +271,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
                   <SortableQueuedMessageRow
                     key={queuedMessage.messageId}
                     id={queuedMessage.messageId}
-                    disabled={editingId !== null}
+                    disabled={editingId !== null || steering}
                   >
                     {({ attributes, listeners, setNodeRef, style, isDragging }) => (
                       <li
@@ -224,7 +291,7 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
                                 type="button"
                                 className="flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-accent/40 hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
                                 aria-label={gt`Reorder queued prompt ${{ position: index + 1 }}`}
-                                disabled={editingId !== null}
+                                disabled={editingId !== null || steering}
                                 {...attributes}
                                 {...listeners}
                               />
@@ -236,68 +303,11 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
                             {gt`Drag to reorder prompt ${{ position: index + 1 }}`}
                           </TooltipPopup>
                         </Tooltip>
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                          {queuedMessage.attachments.length > 0 ? (
-                            <span
-                              className="flex shrink-0 items-center -space-x-1"
-                              aria-label={gt`${plural(
-                                { count: queuedMessage.attachments.length },
-                                {
-                                  one: part`${{ count: queuedMessage.attachments.length }} queued attachment: ${{ names: attachmentNames(queuedMessage) }}`,
-                                  other: part`${{ count: queuedMessage.attachments.length }} queued attachments: ${{ names: attachmentNames(queuedMessage) }}`,
-                                },
-                              )}`}
-                            >
-                              {queuedMessage.attachments.slice(0, 3).map((attachment) => {
-                                const attachmentUrl = attachmentUrlById?.get(attachment.id);
-                                return attachment.type === "image" && attachmentUrl ? (
-                                  <button
-                                    key={attachment.id}
-                                    type="button"
-                                    aria-label={gt`Preview ${{ name: attachment.name }}`}
-                                    disabled={!onImageExpand}
-                                    className="size-6 overflow-hidden rounded-md border border-border/80 bg-muted enabled:cursor-zoom-in"
-                                    onClick={() => {
-                                      const preview = buildExpandedImagePreview(
-                                        queuedImages(queuedMessage, attachmentUrlById),
-                                        attachment.id,
-                                      );
-                                      if (preview) onImageExpand?.(preview);
-                                    }}
-                                  >
-                                    <img
-                                      src={attachmentUrl}
-                                      alt={attachment.name}
-                                      className="size-full object-cover"
-                                    />
-                                  </button>
-                                ) : (
-                                  <span
-                                    key={attachment.id}
-                                    aria-label={attachment.name}
-                                    className="flex size-6 items-center justify-center rounded-md border border-border/80 bg-muted text-muted-foreground"
-                                  >
-                                    {attachment.type === "pdf" ? (
-                                      <FileTextIcon className="size-3.5" />
-                                    ) : (
-                                      <ImageIcon className="size-3.5" />
-                                    )}
-                                  </span>
-                                );
-                              })}
-                              {queuedMessage.attachments.length > 3 ? (
-                                <span className="relative flex size-6 items-center justify-center rounded-md border border-border/80 bg-muted text-3xs text-muted-foreground">
-                                  +{queuedMessage.attachments.length - 3}
-                                </span>
-                              ) : null}
-                            </span>
-                          ) : null}
-                          <span className="min-w-0 flex-1 truncate text-sm text-foreground/90">
-                            {queuedMessageLabel(queuedMessage)}
-                          </span>
-                        </div>
+                        {promptContent(queuedMessage)}
                         <div className="flex shrink-0 items-center gap-1">
-                          {editingId === queuedMessage.messageId ? (
+                          {steeringMessageIds?.includes(queuedMessage.messageId) ? (
+                            <SendingStatus />
+                          ) : editingId === queuedMessage.messageId ? (
                             <>
                               <span className="text-2xs text-muted-foreground">
                                 <T>Editing in the composer</T>
@@ -409,6 +419,13 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
           </DndContext>
         </>
       )}
+      {pendingMessages.map((message) => (
+        <div key={message.id} className="flex min-w-0 items-center gap-2 px-3 py-2">
+          <ListEndIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {promptContent({ text: message.text, attachments: message.attachments ?? [] })}
+          <SendingStatus />
+        </div>
+      ))}
       <Dialog
         open={steerSelection !== null}
         onOpenChange={(open) => {
@@ -479,12 +496,20 @@ export const QueuedMessageChips = memo(function QueuedMessageChips({
   );
 });
 
-function attachmentNames(message: QueuedPrompt): string {
+function SendingStatus() {
+  return (
+    <span role="status" className="shrink-0 text-2xs text-muted-foreground">
+      <T>Sending…</T>
+    </span>
+  );
+}
+
+function attachmentNames(message: PromptContent): string {
   return message.attachments.map((attachment) => attachment.name).join(", ");
 }
 
 function queuedImages(
-  message: QueuedPrompt,
+  message: PromptContent,
   urlById: ReadonlyMap<string, string> | undefined,
 ): ReadonlyArray<ChatImageAttachment> {
   return message.attachments.filter(isImageAttachment).map((attachment) => {

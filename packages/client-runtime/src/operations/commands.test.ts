@@ -48,6 +48,7 @@ import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import { v2Now, v2Projection, v2ThreadId } from "../state/orchestrationV2TestFixtures.ts";
 import { isAtomCommandOutcomeUnknown } from "../state/runtime.ts";
+import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
 import {
   confirmSideChatTurn,
   forkSideChat,
@@ -1389,21 +1390,79 @@ const queuedProjection = {
 } as unknown as OrchestrationV2ThreadProjection;
 
 describe("After Dark queue commands", () => {
-  it.effect("steers selected queued prompts as one message", () =>
+  it.effect("sends a live queued run with one guarded write and no history read", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const projectionRequests: ThreadId[] = [];
+      const supervisor = yield* makeSupervisor({ commands, projects: [], projectionRequests });
+      const input = { threadId: v2ThreadId, messageId: MessageId.make("message-second") };
+      yield* steerQueuedMessage({
+        ...input,
+        liveWorkflow: deriveThreadQueueWorkflowState(queuedProjection),
+      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+      yield* steerQueuedMessage({
+        ...input,
+        messageIds: [input.messageId],
+        liveWorkflow: deriveThreadQueueWorkflowState({
+          ...queuedProjection,
+          runs: queuedProjection.runs.slice(1),
+        }),
+      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+
+      expect(projectionRequests).toEqual([]);
+      expect(commands).toMatchObject([
+        {
+          type: "queued-message.promote-to-steer",
+          queuedRunId: "second",
+          targetRunId: activeRunId,
+        },
+        { type: "queued-run.start", runId: "second" },
+      ]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("does not redispatch a stale prompt after its turn has started", () =>
     Effect.gen(function* () {
       const commands: OrchestrationV2Command[] = [];
       const supervisor = yield* makeSupervisor({
         commands,
         projects: [],
+        projection: v2Projection,
+      });
+      const result = yield* steerQueuedMessage({
+        threadId: v2ThreadId,
+        messageId: MessageId.make("message-first"),
+        liveWorkflow: null,
+      }).pipe(
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+        Effect.flip,
+      );
+      expect(result._tag).toBe("OrchestrationV2DispatchCommandError");
+      expect(commands).toEqual([]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("steers selected queued prompts as one message", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const projectionInputs: OrchestrationV2GetThreadProjectionInput[] = [];
+      const supervisor = yield* makeSupervisor({
+        commands,
+        projects: [],
         projection: queuedProjection,
+        projectionInputs,
       });
 
       yield* steerQueuedMessage({
         threadId: v2ThreadId,
+        liveWorkflow: deriveThreadQueueWorkflowState(queuedProjection),
         messageId: MessageId.make("message-second"),
         messageIds: [MessageId.make("message-second"), MessageId.make("message-first")],
       }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
+      expect(projectionInputs).toMatchObject([
+        { fields: ["runs", "messages", "providerSessions", "providerThreads", "providerTurns"] },
+      ]);
       expect(commands.map((command) => command.type)).toEqual([
         "queued-run.edit",
         "queued-run.cancel",

@@ -73,6 +73,46 @@ it("preselects only the clicked prompt, allows explicit additions, and cancels w
   expect(onSteer).toHaveBeenCalledTimes(2);
 });
 
+it("shows a pending prompt immediately and prevents duplicate Steer until the write settles", async () => {
+  const messageId = MessageId.make("queued");
+  const prompt: QueuedPrompt = {
+    messageId,
+    runId: RunId.make("run-queued"),
+    text: "Please check the output",
+    attachments: [],
+    queuedAt: "2026-09-13T00:00:00Z",
+    holdUntilUserAction: false,
+  };
+  const onSteer = vi.fn();
+  const queue = (phase: "sending" | "queued" | "steering") => (
+    <QueuedMessageChips
+      queuedMessages={phase === "sending" ? [] : [prompt]}
+      pendingMessages={phase === "sending" ? [{ id: messageId, text: prompt.text }] : []}
+      steeringMessageIds={phase === "steering" ? [messageId] : null}
+      onSteer={onSteer}
+      onRemove={vi.fn()}
+      onReorder={vi.fn()}
+    />
+  );
+  await using screen = await render(queue("sending"));
+  const { byLabel, click } = queueControls(screen.container);
+  const steer = () => byLabel("Steer queued prompt 1");
+  expect(screen.container.textContent).toContain(prompt.text);
+  expect(screen.container.textContent).toContain("Sending…");
+  expect(steer()).toBeUndefined();
+  await screen.rerender(queue("queued"));
+  await click(steer());
+  await screen.rerender(queue("steering"));
+  expect(screen.container.textContent).toContain("Sending…");
+  expect(steer()).toBeUndefined();
+  expect(byLabel("Remove queued message")).toBeUndefined();
+  // A rejection leaves the prompt available for a deliberate retry.
+  await screen.rerender(queue("queued"));
+  expect(screen.container.textContent).not.toContain("Sending…");
+  await click(steer());
+  expect(onSteer).toHaveBeenCalledTimes(2);
+});
+
 it("collapses long queues into a summary until the user expands them", async () => {
   const queued = (ids: string[]): QueuedPrompt[] =>
     ids.map((id) => ({

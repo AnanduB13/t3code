@@ -59,10 +59,14 @@ import {
   combineQueuedPrompts,
   deriveQueuedPrompts,
   planQueuedRunMoves,
+  queuedPromptsFromWorkflow,
   type QueuedPrompt,
 } from "../state/queuedPrompts.ts";
 import { findRevertCheckpoint } from "../state/threadCheckpoints.ts";
-import { deriveThreadQueueWorkflowState } from "../state/threadWorkflows.ts";
+import {
+  deriveThreadQueueWorkflowState,
+  type ThreadQueueWorkflowState,
+} from "../state/threadWorkflows.ts";
 
 interface CommandMetadata {
   readonly commandId?: CommandId;
@@ -347,6 +351,8 @@ export interface EditQueuedRunInput extends ThreadCommandInput {
 
 export interface SteerQueuedMessageInput extends ThreadCommandInput {
   readonly messageId: MessageId;
+  /** A live subscription can identify a single run without downloading the conversation. */
+  readonly liveWorkflow?: ThreadQueueWorkflowState | null;
   /** Steers several queued prompts as one message, in queue order. */
   readonly messageIds?: ReadonlyArray<MessageId>;
 }
@@ -1451,11 +1457,7 @@ const queueCommandError = Effect.fn("EnvironmentCommands.queueCommandError")(fun
 });
 
 const readQueue = Effect.fn("EnvironmentCommands.readQueue")(function* (threadId: ThreadId) {
-  const projection = yield* getProjection(threadId);
-  return {
-    prompts: deriveQueuedPrompts(projection),
-    workflow: deriveThreadQueueWorkflowState(projection),
-  };
+  return deriveQueuedPrompts(yield* getProjection(threadId, { fields: ["runs", "messages"] }));
 });
 
 function missingQueuedPrompt(messageId: MessageId): string {
@@ -1470,7 +1472,6 @@ function missingQueuedPrompt(messageId: MessageId): string {
 export const steerQueuedMessage = Effect.fn("EnvironmentCommands.steerQueuedMessage")(function* (
   input: SteerQueuedMessageInput,
 ) {
-  const { prompts, workflow } = yield* readQueue(input.threadId);
   const requestedIds = input.messageIds ?? [input.messageId];
   const requested = new Set(requestedIds);
   if (requested.size !== requestedIds.length || !requested.has(input.messageId)) {
@@ -1480,6 +1481,26 @@ export const steerQueuedMessage = Effect.fn("EnvironmentCommands.steerQueuedMess
       "Select existing queued prompts without duplicates, including the target prompt.",
     );
   }
+  // Only reuse live IDs for a single command the server validates atomically. A stale
+  // target must fail rather than replay into a different turn. Combining or reordering
+  // prompts needs fresh contents and order, including changes made on another device.
+  const live = input.liveWorkflow;
+  const queued =
+    requested.size === 1
+      ? live?.queuedRuns.find(({ messageId }) => messageId === input.messageId)
+      : undefined;
+  const workflow =
+    live &&
+    queued?.run.threadId === input.threadId &&
+    (live.canSendNow ||
+      (live.canPromoteToSteer && (!queued.startsOwnTurn || live.promoteSkipsCompaction)))
+      ? live
+      : deriveThreadQueueWorkflowState(
+          yield* getProjection(input.threadId, {
+            fields: ["runs", "messages", "providerSessions", "providerThreads", "providerTurns"],
+          }),
+        );
+  const prompts = queuedPromptsFromWorkflow(workflow);
   const selected = prompts.filter((prompt) => requested.has(prompt.messageId));
   const missing = requestedIds.find((id) => !selected.some((prompt) => prompt.messageId === id));
   if (missing !== undefined) {
@@ -1529,6 +1550,10 @@ export const steerQueuedMessage = Effect.fn("EnvironmentCommands.steerQueuedMess
     }
     return workflow.isHeld ? yield* resumeThreadQueue(input) : result;
   }
+  // Starting an existing run preserves its attachments, model, and position on failure.
+  if (rest.length === 0) {
+    return yield* resumeThreadQueue({ ...input, runId: first.runId });
+  }
   // No turn is running, so the queue is held: send the selection as a new turn.
   for (const prompt of selected) {
     yield* cancelQueuedRun({ threadId: input.threadId, runId: prompt.runId });
@@ -1554,7 +1579,7 @@ export const steerQueuedMessage = Effect.fn("EnvironmentCommands.steerQueuedMess
 export const removeQueuedMessage = Effect.fn("EnvironmentCommands.removeQueuedMessage")(function* (
   input: RemoveQueuedMessageInput,
 ) {
-  const { prompts } = yield* readQueue(input.threadId);
+  const prompts = yield* readQueue(input.threadId);
   const prompt = prompts.find((candidate) => candidate.messageId === input.messageId);
   if (prompt === undefined) {
     return yield* queueCommandError(
@@ -1576,7 +1601,7 @@ export const removeQueuedMessage = Effect.fn("EnvironmentCommands.removeQueuedMe
 export const updateQueuedMessage = Effect.fn("EnvironmentCommands.updateQueuedMessage")(function* (
   input: UpdateQueuedMessageInput,
 ) {
-  const { prompts } = yield* readQueue(input.threadId);
+  const prompts = yield* readQueue(input.threadId);
   const prompt = prompts.find((candidate) => candidate.messageId === input.messageId);
   if (prompt === undefined) {
     return yield* queueCommandError(input, "queued-run.edit", missingQueuedPrompt(input.messageId));
@@ -1589,7 +1614,7 @@ export const updateQueuedMessage = Effect.fn("EnvironmentCommands.updateQueuedMe
 
 export const reorderQueuedMessages = Effect.fn("EnvironmentCommands.reorderQueuedMessages")(
   function* (input: ReorderQueuedMessagesInput) {
-    const { prompts } = yield* readQueue(input.threadId);
+    const prompts = yield* readQueue(input.threadId);
     const runIdByMessageId = new Map(prompts.map((prompt) => [prompt.messageId, prompt.runId]));
     const desired = input.messageIds.flatMap((messageId) => {
       const runId = runIdByMessageId.get(messageId);
@@ -1629,7 +1654,7 @@ export const interruptThreadTurnAndRestoreQueue = Effect.fn(
   const { clearQueuedMessageIds, clearQueuedMessageExpectedText, ...interrupt } = input;
   const cleared: MessageId[] = [];
   if (clearQueuedMessageIds !== undefined && clearQueuedMessageIds.length > 0) {
-    const { prompts } = yield* readQueue(input.threadId);
+    const prompts = yield* readQueue(input.threadId);
     for (const messageId of clearQueuedMessageIds) {
       const prompt = prompts.find((candidate) => candidate.messageId === messageId);
       if (prompt === undefined) continue;
