@@ -47,8 +47,7 @@ count as product use.
 - Delivery ([`AnalyticsService.ts`](../../apps/server/src/telemetry/AnalyticsService.ts)) attaches a
   UUID per event, backs off on failure, and drops batches after bounded retries so a stuck batch
   cannot loop forever.
-- Dev-runner servers and servers on CI runners disable telemetry (and relay tracing) by default so
-  they do not inflate install counts. CI detection is `isCiEnvironment` in
-  [`otelEnvironment.ts`](../../packages/shared/src/otelEnvironment.ts). An explicit
-  `T3CODE_TELEMETRY_ENABLED=true` overrides both defaults; a managed policy that denies telemetry
-  overrides everything.
+- After Dark keeps telemetry (and relay tracing) off by default, unlike upstream, because events
+  would go to the upstream team. Keep this default when merging upstream. An explicit
+  `T3CODE_TELEMETRY_ENABLED=true` opts in; a managed policy that denies telemetry overrides
+  everything.

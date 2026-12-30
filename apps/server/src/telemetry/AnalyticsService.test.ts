@@ -188,6 +188,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           yield* analytics.record("test.opted-out");
           yield* analytics.flush;
           delete env.T3CODE_TELEMETRY_ENABLED;
+          yield* analytics.record("test.no-choice");
+          yield* analytics.flush;
+          env.T3CODE_TELEMETRY_ENABLED = "true";
           yield* analytics.record("test.allowed");
           yield* analytics.flush;
         }),
@@ -385,6 +388,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
         true,
       );
       assert.equal(JSON.stringify(batchRequests).includes("Acme-Client-Secret-Ubuntu"), false);
+    }),
+  );
+
+  it.effect("sends nothing until telemetry is opted into", () =>
+    Effect.gen(function* () {
+      const batches = yield* sendFor(1, respondWithStatus(204), undefined, undefined, {});
+      assert.deepEqual(batches, []);
     }),
   );
 
