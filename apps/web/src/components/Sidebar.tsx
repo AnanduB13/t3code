@@ -83,7 +83,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
-import { ChevronDownIcon, FolderIcon, MessageSquareIcon, PlusIcon, ServerIcon } from "lucide-react";
+import { ChevronDownIcon, FolderIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -153,6 +153,10 @@ import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAnd
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import { useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
+import {
+  readLastChatEnvironmentId,
+  useOpenGeneralChatsProject,
+} from "../hooks/useGeneralChatsProject";
 import { getLocalStorageItem, useLocalStorage } from "../hooks/useLocalStorage";
 import {
   useEnvironmentIdentities,
@@ -172,16 +176,11 @@ import {
 import { environmentPresentations } from "../state/presentation";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import {
-  environmentProjects,
-  projectEnvironment,
-  projectIconFallbacksByKeyAtom,
-} from "../state/projects";
+import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
-import { useAtomCommand } from "../state/use-atom-command";
 import { AgentsSidebarLink } from "./agents/AgentsSidebarLink";
 import {
   readEnvironmentScope,
@@ -253,10 +252,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
-import {
-  deriveProviderEntriesByEnvironment,
-  resolveDefaultProviderModelSelection,
-} from "../providerInstances";
+import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   resolveSidebarRouteReveal,
@@ -287,18 +283,9 @@ import { hasUnseenCompletionInProjectKind } from "./ThreadCompletionNotification
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
-import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { CLEAR_SEARCH_HISTORY_KEY, SidebarRecentSearches } from "./sidebar/SidebarRecentSearches";
-import {
-  Menu,
-  MenuTrigger,
-  MenuPopup,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-} from "./ui/menu";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -331,16 +318,11 @@ import {
 } from "./sidebar/SidebarListMarkers";
 
 import {
-  findGeneralChatsProject,
   GENERAL_CHAT_NEW_THREAD_OPTIONS,
   GENERAL_CHATS_PROJECT_ID,
   GENERAL_CHATS_PROJECT_TITLE,
-  GENERAL_CHATS_WORKSPACE_ROOT,
-  isGeneralChatsProjectAlreadyExistsError,
   resolveGeneralChatsStorageEnvironmentId,
 } from "../generalChats";
-
-const optionalChatStorageEnvironmentIdSchema = Schema.NullOr(EnvironmentId);
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -1125,9 +1107,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
-  const createProject = useAtomCommand(projectEnvironment.create, {
-    reportFailure: false,
-  });
   const unlinkPullRequest = useOrchestrationCommand(threadEnvironment.unlinkPullRequest, {
     reportFailure: false,
   });
@@ -1187,23 +1166,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { handleNewThread } = newThreadContext;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const threadLastVisitedAtById = useUiStateStore((store) => store.threadLastVisitedAtById);
-  const [preferredChatStorageEnvironmentId, setPreferredChatStorageEnvironmentId] = useLocalStorage(
-    "t3code:chat-storage-environment-id",
-    null,
-    optionalChatStorageEnvironmentIdSchema,
-  );
-  const chatStorageEnvironmentId = resolveGeneralChatsStorageEnvironmentId(
-    environments,
-    preferredChatStorageEnvironmentId,
-    primaryEnvironmentId,
-  );
-  const chatStorageEnvironment =
-    environments.find(({ environmentId }) => environmentId === chatStorageEnvironmentId) ?? null;
   const allConnectedEnvironmentIds = useConnectedEnvironmentIds();
-  const canCreateGeneralChat =
-    chatStorageEnvironmentId !== null &&
-    allConnectedEnvironmentIds.includes(chatStorageEnvironmentId);
-  const generalChatsProject = findGeneralChatsProject(projects, chatStorageEnvironmentId);
+  const canCreateGeneralChat = allConnectedEnvironmentIds.length > 0;
+  const openGeneralChatsProject = useOpenGeneralChatsProject();
   const [isCreatingGeneralChat, setIsCreatingGeneralChat] = useState(false);
   const creatingGeneralChatRef = useRef(false);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
@@ -1456,16 +1421,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : { environmentLabels: searchEnvironmentLabels }),
   });
   const projectModeProjects = projects.filter((project) => project.id !== GENERAL_CHATS_PROJECT_ID);
-  // Chats mode shows the standalone chats project instead of the project scope.
+  // Chats mode shows every machine's standalone chats project instead of the project scope.
   const visibleProjectKeys =
     sidebarMode === "chats"
       ? new Set(
           projects
-            .filter(
-              (project) =>
-                project.id === GENERAL_CHATS_PROJECT_ID &&
-                project.environmentId === chatStorageEnvironmentId,
-            )
+            .filter((project) => project.id === GENERAL_CHATS_PROJECT_ID)
             .map((project) => `${project.environmentId}:${project.id}`),
         )
       : (scopedProjectKeys ??
@@ -1671,19 +1632,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const createGeneralChat = () => {
     if (creatingGeneralChatRef.current) return;
-    if (chatStorageEnvironmentId === null) {
+    // Starts on the machine last used for a chat; the composer's machine picker moves it.
+    const environmentId = resolveGeneralChatsStorageEnvironmentId(
+      allConnectedEnvironmentIds.map((id) => ({ environmentId: id })),
+      readLastChatEnvironmentId(),
+      primaryEnvironmentId,
+    );
+    if (environmentId === null) {
       toastManager.add({
         type: "error",
         title: gt`Connect an environment before starting a chat.`,
-      });
-      return;
-    }
-    if (!canCreateGeneralChat) {
-      toastManager.add({
-        type: "error",
-        title: chatStorageEnvironment
-          ? gt`${{ environment: chatStorageEnvironment.label }} is offline.`
-          : gt`Chat storage environment is offline.`,
       });
       return;
     }
@@ -1691,33 +1649,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     creatingGeneralChatRef.current = true;
     setIsCreatingGeneralChat(true);
     const create = async () => {
-      const projectRef = scopeProjectRef(chatStorageEnvironmentId, GENERAL_CHATS_PROJECT_ID);
-      if (generalChatsProject === null) {
-        const providers =
-          appAtomRegistry
-            .get(environmentPresentations.providersByEnvironmentAtom)
-            .get(chatStorageEnvironmentId) ?? [];
-        const result = await createProject({
-          environmentId: chatStorageEnvironmentId,
-          input: {
-            projectId: GENERAL_CHATS_PROJECT_ID,
-            title: GENERAL_CHATS_PROJECT_TITLE,
-            workspaceRoot: GENERAL_CHATS_WORKSPACE_ROOT,
-            createWorkspaceRootIfMissing: true,
-            defaultModelSelection: resolveDefaultProviderModelSelection(providers, null),
-          },
-        });
-        if (result._tag === "Failure") {
-          if (isAtomCommandInterrupted(result)) return;
-          const error = squashAtomCommandFailure(result);
-          if (!isGeneralChatsProjectAlreadyExistsError(error)) throw error;
-        }
-      }
-
-      const result = await settlePromise(() =>
-        newThreadContext.handleNewThread(projectRef, GENERAL_CHAT_NEW_THREAD_OPTIONS),
+      const project = await openGeneralChatsProject(environmentId, gt`Could not create chat`);
+      if (project === null) return;
+      await newThreadContext.handleNewThread(
+        scopeProjectRef(environmentId, project.id),
+        GENERAL_CHAT_NEW_THREAD_OPTIONS,
       );
-      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       if (isMobile) setOpenMobile(false);
     };
     // Promise handlers, not try/finally: React Compiler skips a component that contains one.
@@ -4071,51 +4008,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SidebarThreadHeader
               headerRef={headerRef}
               hasProjects={projectGroups.length > 0 || excludedIds.length > 0}
-              showProjectScope={sidebarMode === "projects"}
-              chatStorage={
-                sidebarMode === "chats" && chatStorageEnvironment !== null ? (
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <SidebarHeaderIconButton
-                          label={gt`Store new chats on ${{ environment: chatStorageEnvironment.label }}`}
-                        />
-                      }
-                    >
-                      <ServerIcon />
-                    </MenuTrigger>
-                    <MenuPopup align="end">
-                      <MenuGroup>
-                        <MenuGroupLabel>
-                          <T>Store new chats on</T>
-                        </MenuGroupLabel>
-                        <MenuRadioGroup
-                          value={chatStorageEnvironment.environmentId}
-                          onValueChange={(value: string) =>
-                            setPreferredChatStorageEnvironmentId(EnvironmentId.make(value))
-                          }
-                        >
-                          {environments.map((environment) => (
-                            <MenuRadioItem
-                              key={environment.environmentId}
-                              value={environment.environmentId}
-                            >
-                              <span className="flex min-w-0 items-center gap-1.5">
-                                <span className="truncate">{environment.label}</span>
-                                {!connectedEnvironmentIds.includes(environment.environmentId) ? (
-                                  <span className="text-muted-foreground">
-                                    <T>Offline</T>
-                                  </span>
-                                ) : null}
-                              </span>
-                            </MenuRadioItem>
-                          ))}
-                        </MenuRadioGroup>
-                      </MenuGroup>
-                    </MenuPopup>
-                  </Menu>
-                ) : null
-              }
+              showProjectActions={sidebarMode === "projects"}
               projectScope={
                 <SidebarProjectScopeMenu
                   anchor={headerRef}

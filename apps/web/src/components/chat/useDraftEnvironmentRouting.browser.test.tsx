@@ -26,6 +26,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { GENERAL_CHATS_PROJECT_ID } from "../../generalChats";
 import { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
 import { appAtomRegistry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
@@ -46,6 +47,8 @@ const resources = vi.hoisted(() => ({
     >(),
   refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
   links: new Map<EnvironmentId, ReadonlyMap<EnvironmentId, string>>(),
+  openGeneralChatsProject: vi.fn<(id: EnvironmentId) => Promise<EnvironmentProject | null>>(),
+  rememberLastChatEnvironmentId: vi.fn<(id: EnvironmentId) => void>(),
 }));
 // The machines each environment links to, as the composer's send guard reads them.
 vi.mock(import("../../state/peerLinks"), async (original) => ({
@@ -92,6 +95,10 @@ vi.mock("../../state/entities", () => ({
     ) ?? null,
 }));
 vi.mock("../../hooks/useScratchProject", () => ({ useScratchProject: () => ({}) }));
+vi.mock("../../hooks/useGeneralChatsProject", () => ({
+  rememberLastChatEnvironmentId: resources.rememberLastChatEnvironmentId,
+  useOpenGeneralChatsProject: () => resources.openGeneralChatsProject,
+}));
 
 vi.mock(import("../../state/vcs"), async (original) => {
   const { vcsEnvironment } = await original();
@@ -168,6 +175,8 @@ function holdProjectFile() {
 
 function setup() {
   resources.refreshSelection.mockReset();
+  resources.openGeneralChatsProject.mockReset();
+  resources.rememberLastChatEnvironmentId.mockReset();
   resources.listRefs.mockReset();
   resources.getProjectFileQueryAtom.mockReset().mockReturnValue(projectFileAtom("{}"));
   resources.refs = [];
@@ -246,6 +255,7 @@ function setup() {
     composerHasAttachments: false,
     activeProjectKey: "project",
     activeProjectIsScratch: false,
+    activeProjectIsChats: false,
     projectGroupingSettings: DEFAULT_UNIFIED_SETTINGS,
     sendInFlightRef: { current: false },
   };
@@ -547,6 +557,72 @@ it.each([
     envMode: "worktree",
     branch: expected,
   });
+});
+
+// machine-b has no Chats project yet, so picking it creates one there.
+function chatSetup() {
+  const routing = setup();
+  const { a, draftId, input, store } = routing;
+  const chatsOn = (environmentId: EnvironmentId): EnvironmentProject => ({
+    environmentId,
+    id: GENERAL_CHATS_PROJECT_ID,
+    title: "Chats",
+    workspaceRoot: `/home/${environmentId}/.t3/chats`,
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-11-10T01:00:00.000Z",
+    updatedAt: "2026-11-10T01:00:00.000Z",
+  });
+  resources.projects = [chatsOn(a)];
+  store.setProjectDraftThreadId(scopeProjectRef(a, GENERAL_CHATS_PROJECT_ID), draftId, {
+    envMode: "local",
+    workspaceExplicit: true,
+    environmentSelection: "manual",
+    loadBalancedEnvironmentId: null,
+  });
+  const chatInput = {
+    ...input,
+    automaticEnvironment: false,
+    activeProjectIsChats: true,
+    draftThread: store.getDraftSession(draftId),
+    logicalProjectEnvironments: input.logicalProjectEnvironments.map((environment) => ({
+      ...environment,
+      projectId: environment.environmentId === a ? GENERAL_CHATS_PROJECT_ID : null,
+    })),
+  };
+  return { ...routing, input: chatInput, chatsOn };
+}
+
+it("moves an unsent chat to a machine without a Chats project and remembers it", async () => {
+  const { b, draftId, input, store, chatsOn } = chatSetup();
+  resources.openGeneralChatsProject.mockImplementation(async (environmentId) => {
+    const project = chatsOn(environmentId);
+    resources.projects = [...resources.projects, project];
+    return project;
+  });
+  await using screen = await render(<Harness input={input} />);
+  await screen.getByRole("button", { name: `Switch to ${b}` }).click();
+  await expect.element(screen.getByText(b, { exact: true })).toBeInTheDocument();
+  expect(store.getDraftSession(draftId)).toMatchObject({
+    environmentId: b,
+    projectId: GENERAL_CHATS_PROJECT_ID,
+    envMode: "local",
+    branch: null,
+    worktreePath: null,
+  });
+  expect(store.getComposerDraft(draftId)?.prompt).toBe("Keep this prompt");
+  expect(resources.rememberLastChatEnvironmentId).toHaveBeenCalledExactlyOnceWith(b);
+});
+
+it("keeps the chat where it is when the other machine cannot create Chats", async () => {
+  const { a, b, draftId, input, store } = chatSetup();
+  resources.openGeneralChatsProject.mockResolvedValue(null);
+  await using screen = await render(<Harness input={input} />);
+  await screen.getByRole("button", { name: `Switch to ${b}` }).click();
+  await vi.waitFor(() => expect(resources.openGeneralChatsProject).toHaveBeenCalled());
+  await expect.element(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  expect(store.getDraftSession(draftId)?.environmentId).toBe(a);
+  expect(resources.rememberLastChatEnvironmentId).not.toHaveBeenCalled();
 });
 
 it("keeps the selected models when the draft switches machine by hand", async () => {

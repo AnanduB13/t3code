@@ -87,6 +87,7 @@ import {
 } from "./chat/threadSubagentsPanel.logic";
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
+import { isGeneralChatsProject } from "@t3tools/client-runtime/general-chats";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -1627,12 +1628,14 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const activeProjectIsChats = activeProject !== null && isGeneralChatsProject(activeProject);
+  const activeProjectIsStandalone = activeProjectIsScratch || activeProjectIsChats;
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
-    activeProjectIsScratch && draftId !== null,
+    activeProjectIsStandalone && draftId !== null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
-  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
+  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsStandalone;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
@@ -2391,6 +2394,7 @@ export default function ChatView(props: ChatViewProps) {
     composerHasAttachments,
     activeProjectKey,
     activeProjectIsScratch,
+    activeProjectIsChats,
     projectGroupingSettings,
     sendInFlightRef,
   });

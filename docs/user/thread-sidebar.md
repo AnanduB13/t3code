@@ -5,7 +5,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 On web and desktop, use the project dropdown to filter threads. Choose **All projects** to clear
 the filter. Switching projects updates the list directly without fading rows in and out.
 
-If you have multiple environments, expand **All environments** at the bottom of the same dropdown and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again. **Chats** always shows every environment.
+If you have multiple environments, expand **All environments** at the bottom of the same dropdown and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again. **Chats** always shows every environment. A new chat starts on the environment you last picked for one; change it below the message box before you send.
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 

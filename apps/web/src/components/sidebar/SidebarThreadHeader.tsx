@@ -18,10 +18,8 @@ export interface SidebarThreadHeaderProps {
   headerRef?: RefObject<HTMLDivElement | null>;
   hasProjects: boolean;
   projectScope: ReactNode;
-  /** False in chats mode, where threads are not scoped by project. */
-  showProjectScope: boolean;
-  /** Chats mode's picker for the environment that stores new chats. */
-  chatStorage?: ReactNode;
+  /** False in chats mode, which has no projects to filter by or add. */
+  showProjectActions: boolean;
   onNewProject: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
@@ -46,8 +44,7 @@ export function SidebarThreadHeader({
   headerRef,
   hasProjects,
   projectScope,
-  showProjectScope,
-  chatStorage,
+  showProjectActions,
   onNewProject,
   onNewThread,
   newThreadDisabled,
@@ -121,10 +118,9 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        {chatStorage}
-        {hasProjects ? (
+        {hasProjects && showProjectActions ? (
           <>
-            {showProjectScope ? projectScope : null}
+            {projectScope}
             <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
               <FolderPlusIcon />
             </SidebarHeaderIconButton>

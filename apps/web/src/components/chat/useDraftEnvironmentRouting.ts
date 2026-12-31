@@ -4,6 +4,10 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironment";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
+import {
+  rememberLastChatEnvironmentId,
+  useOpenGeneralChatsProject,
+} from "../../hooks/useGeneralChatsProject";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
@@ -67,6 +71,7 @@ interface DraftEnvironmentRoutingInput {
   readonly composerHasAttachments: boolean;
   readonly activeProjectKey: string | null;
   readonly activeProjectIsScratch: boolean;
+  readonly activeProjectIsChats: boolean;
   readonly projectGroupingSettings: ReturnType<typeof selectProjectGroupingSettings>;
   readonly sendInFlightRef: { readonly current: boolean };
 }
@@ -103,8 +108,8 @@ function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) 
 
 /**
  * Which machine an unsent draft runs on: automatic load balancing across the
- * project's machines, or a manual switch, which may first open a scratch
- * project on the target machine. A triage draft takes its session along: the
+ * project's machines, or a manual switch, which may first open a scratch or
+ * Chats project on the target machine. A triage draft takes its session along: the
  * target machine prepares one, and the playbook link follows.
  */
 export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) {
@@ -125,6 +130,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     composerHasAttachments,
     activeProjectKey,
     activeProjectIsScratch,
+    activeProjectIsChats,
     projectGroupingSettings,
     sendInFlightRef,
   } = input;
@@ -139,6 +145,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const allProjects = useProjects();
   const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const { openScratchProject } = useScratchProject();
+  const openGeneralChatsProject = useOpenGeneralChatsProject();
   const balancedId = draftThread?.loadBalancedEnvironmentId;
   const needsLoadBalancing =
     automaticEnvironment &&
@@ -610,7 +617,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ? { branch: resolvedBase }
           : {};
       carryFanoutSelections(currentDraft, target.environmentId);
-      if (activeProjectIsScratch) {
+      if (activeProjectIsScratch || activeProjectIsChats) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
           projectRef,
@@ -631,6 +638,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           ...keptBase,
         });
       }
+      if (activeProjectIsChats) rememberLastChatEnvironmentId(target.environmentId);
       if (moved) seedDraftModelSelection(draftId, projectRef);
     };
     const finish = () => {
@@ -668,9 +676,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const switchMachine = async () => {
       const triagePrompt = followsTriage ? await prepareTriagePrompt() : undefined;
       if (triagePrompt === null) return;
+      const openProject = activeProjectIsChats ? openGeneralChatsProject : openScratchProject;
       const project =
         knownProject ??
-        (await openScratchProject(target.environmentId, m(msg("Could not switch machine"))));
+        (await openProject(target.environmentId, m(msg("Could not switch machine"))));
       if (project) await retarget(project, triagePrompt);
     };
     setBusyEnvironmentChange(request);

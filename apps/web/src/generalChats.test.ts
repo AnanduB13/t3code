@@ -4,12 +4,12 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Project } from "./types";
 import {
   excludeGeneralChatsProject,
-  findGeneralChatsProject,
   GENERAL_CHAT_NEW_THREAD_OPTIONS,
   GENERAL_CHATS_PROJECT_ID,
   getGeneralChatNewThreadOptions,
   isGeneralChatsProjectAlreadyExistsError,
   isGeneralChatsProject,
+  listChatMachines,
   resolveGeneralChatNewThreadOptions,
   resolveGeneralChatsStorageEnvironmentId,
 } from "./generalChats";
@@ -41,18 +41,24 @@ describe("general chats project", () => {
     expect(isGeneralChatsProject(makeProject({ id: ProjectId.make("regular") }))).toBe(false);
   });
 
-  it("finds chats only in the requested environment", () => {
-    const localChats = makeProject({ id: GENERAL_CHATS_PROJECT_ID });
-    const remoteChats = makeProject({
-      id: GENERAL_CHATS_PROJECT_ID,
-      environmentId: REMOTE_ENVIRONMENT_ID,
+  it("offers an unsent chat its own machine and every connected one", () => {
+    const machine = (id: string, phase: "connected" | "offline") => ({
+      environmentId: EnvironmentId.make(id),
+      connection: { phase },
     });
-
-    expect(findGeneralChatsProject([remoteChats, localChats], LOCAL_ENVIRONMENT_ID)).toBe(
-      localChats,
+    const machines = listChatMachines(
+      [
+        machine("current", "offline"),
+        machine("without-chats", "connected"),
+        machine("off", "offline"),
+      ],
+      [makeProject({ id: GENERAL_CHATS_PROJECT_ID, environmentId: EnvironmentId.make("current") })],
+      EnvironmentId.make("current"),
     );
-    expect(findGeneralChatsProject([localChats], REMOTE_ENVIRONMENT_ID)).toBeNull();
-    expect(findGeneralChatsProject([localChats], null)).toBeNull();
+    expect(machines).toEqual([
+      { environmentId: "current", projectId: GENERAL_CHATS_PROJECT_ID },
+      { environmentId: "without-chats", projectId: null },
+    ]);
   });
 
   it("keeps the selected chat home instead of falling back to the primary environment", () => {

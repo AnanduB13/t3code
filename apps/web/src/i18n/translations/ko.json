@@ -36054,24 +36054,10 @@
     ]
   ],
   "39ffccc00e310b55": "Connect an environment before starting a chat.",
-  "9b89e202caf914d7": [
-    [
-      "environment"
-    ],
-    " is offline."
-  ],
-  "d27eb264468f3319": "Chat storage environment is offline.",
   "b96895fd9baf19b5": "Could not create chat",
   "0216a8a8461e0c22": "Failed to unlink pull request",
-  "443d7c90e6a640db": [
-    "Store new chats on ",
-    [
-      "environment"
-    ]
-  ],
   "7b0194996e48e65c": "Unread completed project tasks",
   "5ca293082a44dd75": "Unread completed chats",
-  "750a77b3386d174d": "Store new chats on",
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",

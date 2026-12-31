@@ -37,6 +37,7 @@ import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
+import { GENERAL_CHAT_NEW_THREAD_OPTIONS, GENERAL_CHATS_PROJECT_ID } from "../generalChats";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
@@ -44,13 +45,14 @@ import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
+  readProject,
   readThreadShell,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
-import { useEnvironmentIdentities } from "../state/environments";
+import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../state/environments";
 import { readEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -213,6 +215,61 @@ it("hides and restores an environment's threads and drafts from the project pick
   await page.getByRole("checkbox", { name: "All environments" }).click();
   await expect.element(remoteThread).toBeInTheDocument();
   await expect.element(draft).toBeInTheDocument();
+});
+
+it("lists chats from every machine and offers only New thread in Chats mode", async () => {
+  using stack = new DisposableStack();
+  const local = { ...project("chats"), id: GENERAL_CHATS_PROJECT_ID };
+  const remote = { ...local, environmentId: EnvironmentId.make("remote") };
+  const startThread = vi.fn().mockResolvedValue(null);
+  vi.mocked(useEnvironmentIdentities).mockReturnValue([
+    { environmentId: local.environmentId, label: "Laptop" },
+    { environmentId: remote.environmentId, label: "Studio" },
+  ]);
+  // The machine last used for a chat is offline, so the next chat starts on a connected one.
+  localStorage.setItem("t3code:chat-storage-environment-id", JSON.stringify("remote"));
+  stack.defer(() => localStorage.removeItem("t3code:chat-storage-environment-id"));
+  vi.mocked(useConnectedEnvironmentIds).mockReturnValue([local.environmentId]);
+  vi.mocked(readProject).mockReturnValue(local);
+  vi.mocked(useProjects).mockReturnValue([project("web"), local, remote]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    threadShell(local.id, 0),
+    { ...threadShell(remote.id, 1), environmentId: remote.environmentId },
+  ]);
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: null,
+    defaultProjectFallbackReady: true,
+    selectedProjectRef: null,
+    handleNewThread: startThread,
+    routeDraftId: null,
+    routeThreadRef: null,
+  });
+  stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
+  stack.defer(() => vi.mocked(useConnectedEnvironmentIds).mockRestore());
+  stack.defer(() => vi.mocked(readProject).mockRestore());
+  stack.defer(() => vi.mocked(useProjects).mockRestore());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useHandleNewThread).mockRestore());
+
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByRole("button", { name: "Add project" })).toBeInTheDocument();
+  await screen.getByRole("button", { name: "Chats", exact: true }).click();
+  await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
+  await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Add project" })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "New thread", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(startThread).toHaveBeenCalledExactlyOnceWith(
+      scopeProjectRef(local.environmentId, local.id),
+      GENERAL_CHAT_NEW_THREAD_OPTIONS,
+    ),
+  );
 });
 
 it("offers a way back when the environment filter hides every thread", async () => {

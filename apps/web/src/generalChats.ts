@@ -6,10 +6,11 @@ import {
   isGeneralChatsProjectAlreadyExistsError,
   isGeneralChatsProject,
 } from "@t3tools/client-runtime/general-chats";
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import type { DraftThreadEnvMode } from "./composerDraftStore";
-import type { Project } from "./types";
 
 export {
   excludeGeneralChatsProject,
@@ -35,21 +36,33 @@ export interface GeneralChatNewThreadOptions {
   readonly forceNewDraft?: boolean;
 }
 
-export function findGeneralChatsProject(
-  projects: ReadonlyArray<Project>,
-  environmentId: EnvironmentId | null,
-): Project | null {
-  if (environmentId === null) {
-    return null;
-  }
-
-  return (
-    projects.find(
-      (project) => project.environmentId === environmentId && isGeneralChatsProject(project),
-    ) ?? null
-  );
+/**
+ * The machines an unsent chat can run on: its current one plus every connected one.
+ * A null `projectId` marks a machine whose Chats project does not exist yet.
+ */
+export function listChatMachines(
+  environments: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly connection: { readonly phase: EnvironmentConnectionPhase };
+  }>,
+  projects: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly id: ProjectId }>,
+  currentEnvironmentId: EnvironmentId,
+): { environmentId: EnvironmentId; projectId: ProjectId | null }[] {
+  return environments
+    .filter(
+      ({ environmentId, connection }) =>
+        environmentId === currentEnvironmentId || canCreateProjectInEnvironment(connection.phase),
+    )
+    .map(({ environmentId }) => ({
+      environmentId,
+      projectId:
+        projects.find(
+          (project) => project.environmentId === environmentId && isGeneralChatsProject(project),
+        )?.id ?? null,
+    }));
 }
 
+/** Where a new chat starts: the machine last picked for one, else the primary, else any offered. */
 export function resolveGeneralChatsStorageEnvironmentId(
   environments: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
   preferredEnvironmentId: EnvironmentId | null,

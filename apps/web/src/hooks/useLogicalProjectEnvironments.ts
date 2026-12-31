@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
+import { isGeneralChatsProject, listChatMachines } from "../generalChats";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
@@ -16,9 +17,14 @@ import { useProjects } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useClientSettings } from "./useSettings";
 
+/**
+ * The machines a project's thread can run on. An unsent scratch or Chats thread
+ * (`standaloneDraft`) is offered every machine that can hold one; a null
+ * `projectId` means picking that machine first creates the project there.
+ */
 export function useLogicalProjectEnvironments(
   activeProject: EnvironmentProject | null,
-  scratchDraft: boolean,
+  standaloneDraft: boolean,
 ): readonly EnvironmentOption[] {
   const { environments } = useEnvironments();
   const allProjects = useProjects();
@@ -41,7 +47,15 @@ export function useLogicalProjectEnvironments(
       machine: resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
     });
   };
-  if (scratchDraft) {
+  if (standaloneDraft && isGeneralChatsProject(activeProject)) {
+    for (const machine of listChatMachines(
+      environments,
+      allProjects,
+      activeProject.environmentId,
+    )) {
+      pushEnvironment(machine.environmentId, machine.projectId);
+    }
+  } else if (standaloneDraft) {
     for (const environment of environments) {
       const scratchRoot = availableScratchWorkspaceRoot(
         environment.connection.phase,
