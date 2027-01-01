@@ -3,7 +3,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import type { AnyRouter } from "@tanstack/react-router";
 import { Atom, AtomRegistry } from "effect/reactivity";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { threadNotificationTag } from "../threadNotifications";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -26,7 +26,8 @@ const state = vi.hoisted(() => ({
   turnError: false,
   limited: false,
   subagent: false,
-  background: [] as Array<{ taskId: string; kind: "command" | "monitor" }>,
+  sideChat: false,
+  background: [] as Array<{ taskId: string; kind: "command" | "monitor" | "subagent" }>,
   delegatedChild: null as "running" | "approval" | null,
   add: vi.fn(
     (_toast: { title: string; description: string; actionProps: { onClick: () => void } }) =>
@@ -56,8 +57,9 @@ function mockThreadShell() {
     activeProviderThreadId: null,
     lineage: {
       rootThreadId: "thread-1",
-      parentThreadId: state.subagent ? "parent" : null,
-      relationshipToParent: state.subagent ? "subagent" : null,
+      parentThreadId: state.subagent || state.sideChat ? "parent" : null,
+      relationshipToParent: state.subagent ? "subagent" : state.sideChat ? "fork" : null,
+      ...(state.sideChat ? { sideChat: true } : {}),
     },
     forkedFrom: null,
     createdBy: "user",
@@ -178,6 +180,7 @@ vi.mock(import("./ui/toast"), async (original) => {
   };
 });
 
+import { useRightPanelStore } from "../rightPanelStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
 // Mirrors the unexported working-exit grace in client-runtime's thread inbox.
@@ -230,6 +233,7 @@ function setup() {
     turnError: false,
     limited: false,
     subagent: false,
+    sideChat: false,
     background: [],
     delegatedChild: null,
   });
@@ -292,6 +296,62 @@ describe("thread notifications", () => {
     expect(state.sound).not.toHaveBeenCalled();
     expect(state.add).not.toHaveBeenCalled();
     expect(state.notification).not.toHaveBeenCalled();
+  });
+
+  it("names a side chat's completion and opens it beside its parent", async () => {
+    await using app = setup();
+    state.sideChat = true;
+    state.mode = "notifications";
+    await app.render();
+    await app.complete();
+    const alert = { title: "Side chat completed", description: "Fix the login form" };
+    expect(state.add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(alert));
+    expect(state.notification).toHaveBeenCalledExactlyOnceWith(
+      alert.title,
+      expect.objectContaining({ body: alert.description }),
+    );
+    state.add.mock.calls[0]?.[0].actionProps.onClick();
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: "env-1", threadId: "parent" },
+    });
+  });
+
+  it("shows no toast for a side chat open in the panel", async () => {
+    await using app = setup();
+    state.sideChat = true;
+    state.active = { environmentId: "env-1", threadId: "parent" };
+    useRightPanelStore
+      .getState()
+      .openThread(
+        { environmentId: EnvironmentId.make("env-1"), threadId: ThreadId.make("parent") },
+        ThreadId.make("thread-1"),
+      );
+    await app.render();
+    await app.complete();
+    expect(state.add).not.toHaveBeenCalled();
+  });
+
+  it("leaves a side chat's approval to its parent's alert", async () => {
+    await using app = setup();
+    state.sideChat = true;
+    await app.render();
+    state.approval = true;
+    await app.render();
+    expect(state.add).not.toHaveBeenCalled();
+  });
+
+  it("does not call a parent complete while its subagents still run", async () => {
+    await using app = setup();
+    await app.render();
+    state.background = [{ taskId: "review", kind: "subagent" }];
+    await app.complete();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(state.add).not.toHaveBeenCalled();
+    state.background = [];
+    await app.render();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(state.add).toHaveBeenCalledTimes(1);
   });
 
   it("alerts on the parent when its delegated subagent asks for approval", async () => {

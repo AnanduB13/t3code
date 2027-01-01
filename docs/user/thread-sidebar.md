@@ -19,6 +19,10 @@ On web and desktop, the bell in the toolbar lists threads that need you first: p
 approvals, questions, and failures you have not opened yet. A number on the bell counts them.
 Toasts for approvals and questions stay until you answer or open the thread.
 
+The bell also lists finished threads you have not opened. Subagents never appear there or send
+completion alerts: you hear once, when the thread they work for finishes. Side chats do, marked
+**Side chat**.
+
 Turn on **Settings → General → System notifications** and **Notification sound** to be alerted
 while T3 Code is in the background, and press **Send test** to check both. In a browser, system
 notifications need HTTPS and your browser's permission. If the setting says they are blocked,

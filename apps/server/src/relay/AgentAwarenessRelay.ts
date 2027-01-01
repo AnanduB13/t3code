@@ -1,7 +1,6 @@
 import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import {
-  isListedThreadLineage,
   ThreadId,
   type EnvironmentId,
   type OrchestrationV2DomainEvent,
@@ -16,6 +15,7 @@ import {
 } from "@t3tools/contracts/relay";
 import {
   type SubagentRequestAwareness,
+  announcesOwnActivity,
   projectThreadAwarenessV2,
   subagentUserWait,
   turnItemCanChangeUserWait,
@@ -722,8 +722,8 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const publishedStateByThread = yield* Ref.get(publishedStateByThreadRef);
     const relayMayHoldRow =
       hasLivePublishedState(publishedStateByThread, threadId) || pendingRemovals.has(threadId);
-    if (threadShell !== null && !isListedThreadLineage(threadShell.lineage) && !relayMayHoldRow) {
-      // Subagents and side chats have no relay rows to clear; per-event tombstones would needlessly redeliver user aggregates.
+    if (threadShell !== null && !announcesOwnActivity(threadShell) && !relayMayHoldRow) {
+      // Subagents have no relay rows to clear; per-event tombstones would needlessly redeliver user aggregates.
       return;
     }
     const thread =
@@ -916,10 +916,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   const findTopLevelThreadId = Effect.fnUntraced(function* (child: AgentAwarenessThread) {
     const seen = new Set<ThreadId>([child.id]);
     let current: AgentAwarenessThread | null = child;
-    while (
-      current?.lineage.relationshipToParent === "subagent" ||
-      current?.lineage.sideChat === true
-    ) {
+    while (current?.lineage.relationshipToParent === "subagent") {
       const parentId: ThreadId | null = current.lineage.parentThreadId;
       if (parentId === null || seen.has(parentId)) return null;
       seen.add(parentId);

@@ -25,6 +25,8 @@ function thread(
     projectId: input.projectId ?? "project-1",
     archivedAt: input.archivedAt ?? null,
     deletedAt: null,
+    pendingBackgroundTasks: [],
+    source: { lineage: { relationshipToParent: null } },
     latestRun: {
       runId: input.runId ?? "run-1",
       status: input.status ?? "running",

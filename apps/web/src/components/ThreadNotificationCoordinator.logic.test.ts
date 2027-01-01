@@ -13,6 +13,7 @@ const working: ThreadNotificationObservation = {
   settled: false,
   completedAt: null,
   backgroundWake: false,
+  held: false,
 };
 const completed = (at: number): ThreadNotificationObservation => ({
   attention: null,
@@ -20,7 +21,9 @@ const completed = (at: number): ThreadNotificationObservation => ({
   settled: true,
   completedAt: at,
   backgroundWake: false,
+  held: false,
 });
+const held: ThreadNotificationObservation = { ...working, held: true };
 const waking: ThreadNotificationObservation = { ...working, backgroundWake: true };
 const woke = (at: number): ThreadNotificationObservation => ({
   ...completed(at),
@@ -124,6 +127,33 @@ describe("createThreadNotificationGate", () => {
     expect(notify).not.toHaveBeenCalled();
     observe(working);
     observe(completed(4));
+    expect(notify.mock.calls).toEqual([["thread", "completion"]]);
+  });
+
+  it("notifies a parent once when it resumes right after each subagent finishes", () => {
+    using _timers = fakeTimers();
+    const { notify, observe } = harness();
+    observe(working);
+    for (const at of [1, 2]) {
+      observe(held);
+      observe(completed(at));
+      vi.advanceTimersByTime(300);
+      observe(working);
+      vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
+    }
+    expect(notify).not.toHaveBeenCalled();
+    observe(completed(3));
+    expect(notify.mock.calls).toEqual([["thread", "completion"]]);
+  });
+
+  it("notifies after the grace when a parent does not resume", () => {
+    using _timers = fakeTimers();
+    const { notify, observe } = harness();
+    observe(held);
+    observe(completed(1));
+    observe(completed(1));
+    expect(notify).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
     expect(notify.mock.calls).toEqual([["thread", "completion"]]);
   });
 

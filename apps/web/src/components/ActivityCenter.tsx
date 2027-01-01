@@ -22,6 +22,7 @@ import { GENERAL_CHATS_PROJECT_ID } from "../generalChats";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { useClientSettings } from "../hooks/useSettings";
 import { useSystemNotificationAccess } from "../hooks/useSystemNotificationAccess";
+import { resolveThreadOpenRoute } from "../lib/sideChatPane";
 import { cn } from "../lib/utils";
 import { useEnvironments } from "../state/environments";
 import { useProjects, useThreadShells } from "../state/entities";
@@ -96,7 +97,10 @@ export function ActivityCenter() {
     setOpen(false);
     void navigate({
       to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
+      // A side chat opens beside its parent.
+      params: buildThreadRouteParams(
+        resolveThreadOpenRoute(scopeThreadRef(thread.environmentId, thread.id), thread, false),
+      ),
     });
   };
   const markAllRead = () => {
@@ -116,10 +120,13 @@ export function ActivityCenter() {
       thread.projectId === GENERAL_CHATS_PROJECT_ID
         ? gt`Chats`
         : (projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? gt`Project`);
-    const environmentLabel = environmentLabelById.get(thread.environmentId);
-    return showEnvironment && environmentLabel
-      ? `${projectLabel} · ${environmentLabel}`
-      : projectLabel;
+    return [
+      thread.lineage.sideChat === true ? gt`Side chat` : null,
+      projectLabel,
+      showEnvironment ? environmentLabelById.get(thread.environmentId) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
   const needYouLabel = attention.length > 0 ? gt`${{ count: attention.length }} need you` : null;
 

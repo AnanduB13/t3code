@@ -12,6 +12,8 @@ function thread(
     readonly runtimeStatus?: "idle" | "starting" | "running" | "completed" | "failed";
     readonly background?: ReadonlyArray<"subagent" | "monitor" | "command">;
     readonly archivedAt?: string | null;
+    readonly lineage?: Partial<EnvironmentThreadShell["lineage"]>;
+    readonly delegatedFrom?: object;
   } = {},
 ): EnvironmentThreadShell {
   const status = input.status ?? "completed";
@@ -23,6 +25,10 @@ function thread(
     title: input.id ?? "Thread",
     updatedAt: "2026-08-25T10:00:00.000Z",
     archivedAt: input.archivedAt ?? null,
+    source: {
+      lineage: { relationshipToParent: null, ...input.lineage },
+      delegatedFrom: input.delegatedFrom,
+    },
     latestRun: {
       runId: `run-${input.id ?? "1"}`,
       status,
@@ -68,6 +74,30 @@ describe("activity center completion notifications", () => {
 
     expect(notifications.map((notification) => notification.thread.id)).toEqual(["newer"]);
     expect(notifications[0]?.unread).toBe(true);
+  });
+
+  it("lists side chats and finished parents, never subagent work or a parent still waiting on it", () => {
+    const threads = [
+      thread({ id: "parent" }),
+      thread({ id: "side-chat", lineage: { relationshipToParent: "fork", sideChat: true } }),
+      thread({ id: "subagent", lineage: { relationshipToParent: "subagent" } }),
+      thread({ id: "workflow-step", lineage: { workflowStep: true } }),
+      thread({ id: "remote-task", delegatedFrom: { environmentId: "env-2", threadId: "parent" } }),
+      thread({ id: "waiting-parent", background: ["subagent"] }),
+      thread({ id: "dev-server", background: ["command"] }),
+    ];
+    const notifications = buildCompletionNotifications({
+      threads,
+      lastVisitedAtByThreadKey: Object.fromEntries(
+        threads.map(({ id }) => [`environment-1:${id}`, "2026-08-25T10:00:00.000Z"]),
+      ),
+    });
+
+    expect(notifications.map((notification) => notification.thread.id)).toEqual([
+      "dev-server",
+      "parent",
+      "side-chat",
+    ]);
   });
 
   it("does not surface archived threads or manufacture a backlog without a visit marker", () => {

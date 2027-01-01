@@ -1,5 +1,4 @@
 import {
-  isListedThreadLineage,
   type EnvironmentId,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
@@ -23,6 +22,22 @@ export type AgentAwarenessPhase =
   | "failed"
   | "stale";
 
+type AnnouncedThread = Pick<OrchestrationV2ThreadShell, "lineage" | "delegatedFrom">;
+
+/**
+ * Whether a thread raises its own alerts. Subagents and workflow steps never do: what they need
+ * reaches the user through their parent. A side chat does, named as one.
+ */
+export const announcesOwnActivity = (thread: Pick<AnnouncedThread, "lineage">): boolean =>
+  thread.lineage.relationshipToParent !== "subagent" && thread.lineage.workflowStep !== true;
+
+/**
+ * Whether a thread's finished run is news to the user. A task a linked environment delegated here
+ * reports to its parent there, like a local subagent, so only the parent's completion counts.
+ */
+export const announcesCompletion = (thread: AnnouncedThread): boolean =>
+  announcesOwnActivity(thread) && thread.delegatedFrom == null;
+
 export interface SubagentRequestAwareness {
   /** Stable for one wait, so each wait alerts once. */
   readonly requestId: string;
@@ -41,9 +56,9 @@ export const turnItemCanChangeUserWait = (item: { readonly type: string }) =>
   item.type === "secret_request" || item.type === "link_request" || item.type === "user_message";
 
 /**
- * What a T3 subagent or side chat waits on the user for, keyed so each wait alerts once. The
- * coordinator answers child questions, but not user-only cards. A wait only the user can end
- * has no card and outlives the run, so it skips the live-run gate; it is all a side chat sends.
+ * What a T3 subagent waits on the user for, keyed so each wait alerts once. The coordinator
+ * answers child questions, but not user-only cards. A wait only the user can end has no card and
+ * outlives the run, so it skips the live-run gate. A side chat announces its own waits.
  */
 export function subagentUserWait(
   thread: Pick<
@@ -55,12 +70,14 @@ export function subagentUserWait(
     | "pendingRuntimeRequest"
   >,
 ): { readonly id: string; readonly waitsForInput: boolean } | null {
-  const subagent =
-    thread.lineage.relationshipToParent === "subagent" && !isProviderNativeSubagentThread(thread);
-  if (!subagent && thread.lineage.sideChat !== true) return null;
+  if (
+    thread.lineage.relationshipToParent !== "subagent" ||
+    isProviderNativeSubagentThread(thread)
+  ) {
+    return null;
+  }
   const request = thread.pendingRuntimeRequest;
   if (
-    subagent &&
     request !== null &&
     request.kind !== "auth_refresh" &&
     (request.kind !== "user_input" || request.userOnly === true) &&
@@ -135,7 +152,7 @@ export function projectThreadAwarenessV2(
   input: ProjectThreadAwarenessV2Input,
 ): AgentAwarenessState | null {
   const { environmentId, project, thread } = input;
-  if (!isListedThreadLineage(thread.lineage)) return null;
+  if (!announcesOwnActivity(thread)) return null;
   const subagentRequest = input.pendingSubagentRequest ?? null;
   const phase = resolveThreadAwarenessPhaseV2(thread, subagentRequest);
   if (phase === null) {
@@ -148,8 +165,7 @@ export function projectThreadAwarenessV2(
   ) {
     return null;
   }
-  // Like a local subagent's, a linked environment's task outcome reaches the user through its parent.
-  if (thread.delegatedFrom != null && (phase === "completed" || phase === "failed")) {
+  if (!announcesCompletion(thread) && (phase === "completed" || phase === "failed")) {
     return null;
   }
   // Resolve the phase first so live or waiting work stays visible after settlement.
@@ -173,7 +189,8 @@ export function projectThreadAwarenessV2(
     environmentId,
     threadId: thread.id,
     projectTitle: project.title,
-    threadTitle: thread.title,
+    // Alerts carry no other hint that this is not the main thread.
+    threadTitle: thread.lineage.sideChat === true ? `Side chat: ${thread.title}` : thread.title,
     phase,
     headline: headlineForPhase(phase),
     ...(detail === undefined ? {} : { detail }),

@@ -84,6 +84,21 @@ describe("Android chat notifications", () => {
     expect(chatNeedsUser(project({ status: "completed", activeRunId: null }))).toBe(false);
     expect(chatNeedsUser(project())).toBe(false);
   });
+  it("names side chats and never alerts for subagents", () => {
+    const lineage = {
+      rootThreadId: ThreadId.make("parent"),
+      parentThreadId: ThreadId.make("parent"),
+    };
+    const done = { status: "completed", activeRunId: null } as const;
+    expect(
+      project({ ...done, lineage: { ...lineage, relationshipToParent: "fork", sideChat: true } }),
+    ).toMatchObject({ title: "Side chat: Fix login", phase: "completed" });
+    expect(
+      projectAndroidChatNotification(
+        thread({ ...done, lineage: { ...lineage, relationshipToParent: "subagent" } }),
+      ),
+    ).toBeNull();
+  });
   it("does not repeat completion when the run ID disappears", () => {
     const done = project({ status: "completed", activeRunId: null });
     expect(shouldAlertAndroidChat(done, { ...done, runId: null })).toBe(false);

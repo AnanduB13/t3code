@@ -17,6 +17,7 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 ## Notes
 
 - Alerts appear even while the mobile app is open, and viewing a thread on another device does not silence your phone. A completion alert means the full run finished, not a single tool call.
+- Subagents do not send completion alerts; their thread does when it finishes. Side chat alerts start with **Side chat**.
 - Force-stopping T3 Code in Android system Settings pauses push delivery until you reopen the app.
 
 ## Direct chat notifications

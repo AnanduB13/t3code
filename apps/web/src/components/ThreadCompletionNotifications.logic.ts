@@ -1,6 +1,11 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { isLatestTurnCompleted } from "@t3tools/client-runtime/state/thread-settled";
+import { announcesCompletion } from "@t3tools/shared/agentAwareness";
+import {
+  backgroundWorkHoldsCompletion,
+  monitorHoldsWakeCompletion,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { resolveThreadLastVisitedAt } from "./Sidebar.logic";
 
@@ -77,14 +82,25 @@ export function hasUnseenCompletionInProjectKind(input: {
 /**
  * Unread only when the finished run was not visited. The server's visit marker wins over the
  * local one (older servers). Missing markers count as read so a new client does not turn the
- * whole thread history into a notification backlog.
+ * whole thread history into a notification backlog. A subagent's result belongs to its parent,
+ * which is not finished while its background work still holds it.
  */
 export function isThreadCompletionUnread(
-  thread: Pick<EnvironmentThreadShell, "environmentId" | "id" | "latestRun" | "lastVisitedAt">,
+  thread: Pick<
+    EnvironmentThreadShell,
+    "environmentId" | "id" | "lastVisitedAt" | "latestRun" | "pendingBackgroundTasks" | "source"
+  >,
   lastVisitedAtByThreadKey: Readonly<Record<string, string>>,
 ): boolean {
   const completedAt = thread.latestRun?.completedAt;
   if (!isLatestTurnCompleted(thread.latestRun) || !completedAt) return false;
+  if (
+    !announcesCompletion(thread.source) ||
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks) ||
+    monitorHoldsWakeCompletion(thread.source)
+  ) {
+    return false;
+  }
   const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
   const lastVisitedAt = resolveThreadLastVisitedAt(
     thread.lastVisitedAt,

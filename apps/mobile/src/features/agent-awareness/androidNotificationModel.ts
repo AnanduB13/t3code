@@ -27,7 +27,7 @@ export function projectAndroidChatNotification(
   if (!activity) return null;
   return {
     key: JSON.stringify([thread.environmentId, thread.id]),
-    title: thread.title,
+    title: activity.threadTitle,
     body: activity.headline,
     deepLink: activity.deepLink,
     phase: activity.phase,

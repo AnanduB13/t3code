@@ -71,42 +71,48 @@ describe("projectThreadAwarenessV2", () => {
     ).toBe(phase);
   });
 
-  it.each([
-    ["running", "subagent"],
-    ["running", "side chat"],
-  ] as const)("does not publish %s %s activity", (status, kind) => {
-    expect(
-      projectThreadAwarenessV2({
+  it.each(["running", "completed", "failed"] as const)(
+    "does not publish a %s subagent",
+    (status) => {
+      expect(
+        projectThreadAwarenessV2({
+          environmentId: "env-1" as EnvironmentId,
+          project,
+          thread: v2Thread({
+            status,
+            lineage: {
+              rootThreadId: "parent" as ThreadId,
+              parentThreadId: "parent" as ThreadId,
+              relationshipToParent: "subagent",
+            },
+          }),
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it("publishes a side chat's completion and waits as its own, named as a side chat", () => {
+    const sideChat = (overrides: Parameters<typeof v2Thread>[0]) => {
+      const thread = v2Thread({
+        lineage: {
+          rootThreadId: "parent" as ThreadId,
+          parentThreadId: "parent" as ThreadId,
+          relationshipToParent: "fork",
+          sideChat: true,
+        },
+        ...overrides,
+      });
+      // Its parent never repeats the wait.
+      expect(subagentUserWait({ creationSource: "web", ...thread })).toBeNull();
+      const state = projectThreadAwarenessV2({
         environmentId: "env-1" as EnvironmentId,
         project,
-        thread: v2Thread({
-          status,
-          lineage: {
-            rootThreadId: "parent" as ThreadId,
-            parentThreadId: "parent" as ThreadId,
-            ...(kind === "subagent"
-              ? { relationshipToParent: "subagent" }
-              : { relationshipToParent: "fork", sideChat: true }),
-          },
-        }),
-      }),
-    ).toBeNull();
-  });
-
-  it("lets a side chat's wait on the user reach its parent, but not its own cards", () => {
-    const sideChat = (overrides: Parameters<typeof v2Thread>[0]) =>
-      subagentUserWait({
-        creationSource: "web",
-        ...v2Thread({
-          lineage: {
-            rootThreadId: "parent" as ThreadId,
-            parentThreadId: "parent" as ThreadId,
-            relationshipToParent: "fork",
-            sideChat: true,
-          },
-          ...overrides,
-        }),
+        thread,
       });
+      expect(state?.threadTitle).toBe("Side chat: Integrate orchestration");
+      return state?.phase;
+    };
+    expect(sideChat({ status: "completed" })).toBe("completed");
     expect(
       sideChat({
         status: "completed",
@@ -114,7 +120,7 @@ describe("projectThreadAwarenessV2", () => {
           { taskId: "login", kind: "command", awaited: true, needsUserAction: true },
         ],
       }),
-    ).toEqual({ id: "background:login", waitsForInput: true });
+    ).toBe("waiting_for_input");
     expect(
       sideChat({
         activityRunStatus: "running",
@@ -125,7 +131,7 @@ describe("projectThreadAwarenessV2", () => {
           blocking: true,
         },
       }),
-    ).toBeNull();
+    ).toBe("waiting_for_approval");
   });
 
   it("keeps a subagent's link card waiting on the user after its run ends", () => {

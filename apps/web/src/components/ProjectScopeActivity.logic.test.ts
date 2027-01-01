@@ -25,6 +25,7 @@ function thread(input: {
     title: input.id,
     updatedAt: "2026-08-25T10:00:00.000Z",
     archivedAt: input.archivedAt ?? null,
+    source: { lineage: { relationshipToParent: null } },
     latestRun: {
       runId: `run-${input.id}`,
       status,

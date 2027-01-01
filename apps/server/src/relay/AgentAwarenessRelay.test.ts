@@ -329,6 +329,47 @@ describe("AgentAwarenessRelay", () => {
       }),
   );
 
+  it.effect("publishes a side chat's completion by name and never a subagent's", () =>
+    Effect.gen(function* () {
+      const lineage = { rootThreadId: THREAD_ID, parentThreadId: THREAD_ID };
+      const finished = { status: "completed", latestRunId: RunId.make("finished-run") } as const;
+      const shells = new Map<ThreadId, OrchestrationV2ThreadShell>([
+        [
+          CHILD_THREAD_ID,
+          shell({
+            ...finished,
+            id: CHILD_THREAD_ID,
+            lineage: { ...lineage, relationshipToParent: "subagent" },
+          }),
+        ],
+        [
+          SECOND_THREAD_ID,
+          shell({
+            id: SECOND_THREAD_ID,
+            title: "Quick question",
+            lineage: { ...lineage, relationshipToParent: "fork", sideChat: true },
+          }),
+        ],
+      ]);
+      const { relay, publications } = yield* makeTestRelay({
+        readShell: (threadId) => Effect.sync(() => shells.get(threadId) ?? null),
+      });
+      yield* relay.publishThread(CHILD_THREAD_ID);
+      yield* relay.publishThread(SECOND_THREAD_ID);
+      shells.set(SECOND_THREAD_ID, { ...shells.get(SECOND_THREAD_ID)!, ...finished });
+      yield* relay.publishThread(SECOND_THREAD_ID);
+      yield* TestClock.adjust("5 seconds");
+      yield* relay.drain;
+      assert.deepEqual(
+        publications.map(({ state }) => [state?.threadTitle, state?.phase]),
+        [
+          ["Side chat: Quick question", "running"],
+          ["Side chat: Quick question", "completed"],
+        ],
+      );
+    }),
+  );
+
   it.effect("publishes the parent as needing approval while its subagent waits", () =>
     Effect.gen(function* () {
       const shells = yield* Ref.make(
