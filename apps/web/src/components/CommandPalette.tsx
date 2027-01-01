@@ -3,7 +3,8 @@ import { projectIconColorClassName } from "../projectIconColors";
 import { useSpacesStore } from "../spacesStore";
 import { switchSpace } from "../switchSpace";
 import { SpaceIcon } from "./spaces/SpaceIcon";
-import { Smartphone } from "lucide-react";
+import { HELM_LABEL, useHelm } from "../speech/appleSpeech";
+import { AudioLinesIcon, Smartphone } from "lucide-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -496,6 +497,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const helm = useHelm();
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
   const powerOffOffered = useAtomValue(powerOff.offeredAtom);
@@ -1700,6 +1702,16 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (helm) {
+    actionItems.push({
+      kind: "action",
+      value: "action:helm",
+      searchTerms: ["helm", "voice commands", "hands free", "mac", "speech"],
+      title: HELM_LABEL + " · " + (helm.active ? gt`Stop` : gt`Start`),
+      icon: <AudioLinesIcon className={ITEM_ICON_CLASS} />,
+      run: async () => helm.toggle(),
+    });
+  }
   const desktopBridge = window.desktopBridge;
   if (desktopBridge?.chooseCustomFrontend && desktopBridge.restoreBundledFrontend) {
     const { chooseCustomFrontend, restoreBundledFrontend } = desktopBridge;

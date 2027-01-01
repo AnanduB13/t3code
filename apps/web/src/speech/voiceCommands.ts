@@ -1,27 +1,5 @@
+import { normalizeRequest, voiceDestinations } from "@t3tools/client-runtime/voice-navigation";
 import type { ComputerWindowPlacement } from "@t3tools/contracts";
-const shortcuts = new Map([
-  ["spotify", "Spotify"],
-  ["discord", "Discord"],
-  ["whatsapp", "WhatsApp"],
-  ["whats app", "WhatsApp"],
-  ["finder", "Finder"],
-  ["settings", "System Settings"],
-  ["system settings", "System Settings"],
-  ["safari", "Safari"],
-  ["gmail", "gmail"],
-  ["g mail", "gmail"],
-  ["youtube", "youtube"],
-]);
-export function normalizeRequest(text: string) {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[.!?]+$/, "")
-    .replace(/\s+/g, " ")
-    .replace(/^(?:(?:can|could|would) you |please,? ){1,2}/, "")
-    .replace(/,? please$/, "");
-}
-
 function displayFor(words: string): ComputerWindowPlacement["display"] {
   if (/\b(?:other|second)\b/.test(words)) return "other";
   if (/\b(?:main|primary)\b/.test(words)) return "main";
@@ -32,7 +10,13 @@ function displayFor(words: string): ComputerWindowPlacement["display"] {
 
 // Parse the verb, destination and layout independently so they compose across apps.
 export function voiceWindowMove(text: string) {
-  const command = normalizeRequest(text);
+  let command = normalizeRequest(text).replace(/ for me$/, "");
+  const combined = /^(?:open|launch) (.+?),? and (?:then )?(?:move|bring) it (.+)$/.exec(command);
+  const launch = combined && voiceDestinations.get(combined[1]!);
+  if (combined) {
+    if (!launch || launch === "gmail" || launch === "youtube") return;
+    command = "bring " + combined[1] + " " + combined[2];
+  }
   const prefix =
     /^(move|bring|send|put|shift|focus|restore|minimi[sz]e|maximi[sz]e|cent(?:er|re)|tile|snap) (?:the )?/.exec(
       command,
@@ -73,6 +57,10 @@ export function voiceWindowMove(text: string) {
     /\b(?:and|then|or|from|to|on|it|this|that|my|in|please)\b/.test(app)
   )
     return;
+  if (launch) {
+    if (!target || voiceDestinations.get(app) !== launch) return;
+    return { app: launch, display, layout, front, launch: true };
+  }
   return { app, display, layout, front };
 }
 
@@ -85,7 +73,7 @@ export function voiceDestination(text: string) {
     /^(write|compose|draft) (a |an )?(new )?(mail|email|e-mail)$/.test(command)
   )
     return "compose";
-  return shortcuts.get(/^(?:open|launch|go to|switch to) (.+)$/.exec(command)?.[1] ?? "");
+  return voiceDestinations.get(/^(?:open|launch|go to|switch to) (.+)$/.exec(command)?.[1] ?? "");
 }
 
 // The worklet sends 100 ms mono PCM frames. A transcription boundary need not end a turn.

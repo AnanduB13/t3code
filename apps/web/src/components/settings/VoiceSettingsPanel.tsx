@@ -65,7 +65,13 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { supportsAppleSpeechLocale, useAppleSpeechLocales } from "../../speech/appleSpeech";
+import {
+  HELM_LABEL,
+  HELM_HINT,
+  supportsAppleSpeechLocale,
+  useAppleSpeechLocales,
+  useHelm,
+} from "../../speech/appleSpeech";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import {
@@ -1437,6 +1443,7 @@ export function VoiceSettingsPanel() {
   const settingsScope = useOptionalSettingsScope();
   const destination = useVoiceTranscriptionDestination();
   const appleSpeechLocales = useAppleSpeechLocales();
+  const helm = useHelm();
   const appleSpeechLanguages =
     !appleSpeechLocales.includes(settings.speechLanguage) &&
     supportsAppleSpeechLocale(appleSpeechLocales, settings.speechLanguage)
@@ -2101,6 +2108,19 @@ export function VoiceSettingsPanel() {
           ) : null}
         </AdvancedSettings>
       </SettingsSection>
+      {helm ? (
+        <SettingsSection id="helm" title={HELM_LABEL}>
+          <SettingsRow
+            title={APPLE_SPEECH_LABEL}
+            description={HELM_HINT}
+            control={
+              <Button size="sm" variant="outline" onClick={helm.toggle}>
+                {helm.active ? gt`Stop` : gt`Start`}
+              </Button>
+            }
+          />
+        </SettingsSection>
+      ) : null}
       <ReadAloudSettingsSection />
     </SettingsPageContainer>
   );

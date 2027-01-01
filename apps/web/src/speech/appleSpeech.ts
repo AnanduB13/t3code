@@ -59,3 +59,19 @@ function subscribe(listener: () => void) {
 export function useAppleSpeechLocales() {
   return useSyncExternalStore(subscribe, readAppleSpeechLocales, () => emptyLocales);
 }
+
+export const HELM_LABEL = "Helm";
+export const HELM_HINT = "⌘⇧Space · “Voice help”";
+
+function subscribeHelm(notify: () => void) {
+  return window.desktopBridge?.voiceControl?.subscribe(notify) ?? (() => {});
+}
+
+export function useHelm() {
+  const voice = window.desktopBridge?.voiceControl;
+  const available = useAppleSpeechLocales().length > 0;
+  const state = useSyncExternalStore(subscribeHelm, () => voice?.state?.() ?? "stop");
+  const toggle = voice?.toggle;
+  if (!toggle || !available) return null;
+  return { active: state !== "stop", muted: state === "mute", toggle: () => toggle() };
+}

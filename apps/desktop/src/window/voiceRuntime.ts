@@ -105,9 +105,10 @@ export function voiceLog(file: string, limit = 2 * 1024 * 1024) {
   };
 }
 
-export function createMacVoiceSession(helper: string, logFailed?: () => void) {
+export function createMacVoiceSession(helper: string, appName: string, logFailed?: () => void) {
   const file = NodePath.join(NodeOS.homedir(), ".t3", "voice-session.ndjson");
   return voiceSession({
+    appName,
     apps: () => run(helper, ["running-apps"], "", 3000),
     answer: (model, prompt, signal) => voiceAnswer(helper, model, prompt, signal),
     record: voiceLog(file),

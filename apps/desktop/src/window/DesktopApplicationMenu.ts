@@ -283,7 +283,7 @@ export const make = Effect.gen(function* () {
             click: settingsClick,
           },
           { type: "separator" },
-          { label: m(msg("Toggle Voice Commands")), click: toggleVoicePanel },
+          { label: "Helm · " + m(msg("Toggle Voice Commands")), click: toggleVoicePanel },
           { role: "services", label: m(msg({ context: "macOS app menu item" })`Services`) },
           { type: "separator" },
           { role: "hide", label: m(msg`Hide ${{ appName: environment.displayName }}`) },

@@ -47,6 +47,12 @@ try {
 
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Electron exposes the client platform in its sandboxed preload process.
 const clientPlatform = process.platform;
+let voiceState: "listen" | "mute" | "stop" = "stop";
+if (clientPlatform === "darwin") {
+  ipcRenderer.on("voice:state", (_event, state: typeof voiceState) => {
+    voiceState = state;
+  });
+}
 
 if (clientPlatform === "darwin") {
   // Native buttons ignore Chromium zoom; reserve native points even after reload.
@@ -324,6 +330,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   checkSystemPermission: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL, pane),
   voiceControl: {
+    ...(clientPlatform === "darwin" && {
+      toggle: () => ipcRenderer.send("voice:command", "toggle", ""),
+      state: () => voiceState,
+      navigate: (words: string) => ipcRenderer.send("voice:command", "navigate", words),
+      dismiss: () => ipcRenderer.send("voice:command", "dismiss", ""),
+    }),
     answer: (words) => ipcRenderer.invoke("voice:answer", words),
     interrupt: () => ipcRenderer.send("voice:command", "interrupt", ""),
     trace: (event, detail) => ipcRenderer.send("voice:command", "trace", detail, event),
@@ -336,8 +348,15 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         ipcRenderer.off("voice:state", handler);
       };
     },
-    arrangeWindow(app, placement, front) {
-      ipcRenderer.send("voice:command", "move-window", app, placement, front);
+    onFeedback(listener) {
+      const handler = (_event: Electron.IpcRendererEvent, message: string) => listener(message);
+      ipcRenderer.on("voice:feedback", handler);
+      return () => {
+        ipcRenderer.off("voice:feedback", handler);
+      };
+    },
+    arrangeWindow(app, placement, front, launch) {
+      ipcRenderer.send("voice:command", "move-window", app, placement, front, launch);
     },
     send(kind, value) {
       ipcRenderer.send("voice:command", kind, value);
@@ -348,7 +367,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_AVAILABLE_CHANNEL, undefined),
     prepare: (locale: string) =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_PREPARE_CHANNEL, locale),
-    transcribe: (input: { locale: string; pcm: Uint8Array }) =>
+    transcribe: (input: { locale: string; pcm: Uint8Array; voice?: boolean }) =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_TRANSCRIBE_CHANNEL, input),
   },
   openSystemSettings: (pane: string) =>

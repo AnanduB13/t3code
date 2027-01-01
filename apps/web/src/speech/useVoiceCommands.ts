@@ -1,3 +1,4 @@
+import { voiceNavigation } from "@t3tools/client-runtime/voice-navigation";
 import { useEffect } from "react";
 import workletUrl from "./pcmWorklet.ts?worker&url";
 import { utteranceDetector, voiceDestination, voiceWindowMove } from "./voiceCommands";
@@ -11,6 +12,8 @@ export function useVoiceListener() {
     const bridge = window.desktopBridge?.voiceControl;
     const speech = window.desktopBridge?.appleSpeech;
     if (!bridge || !speech) return;
+    let feedback: ((message: string) => void) | undefined;
+    const offFeedback = bridge.onFeedback?.((message) => feedback?.(message));
     let resetConversation: (() => void) | undefined;
     let generation = 0;
     let stream: MediaStream | undefined;
@@ -20,12 +23,18 @@ export function useVoiceListener() {
       generation += 1;
       resetConversation?.();
       resetConversation = undefined;
+      feedback = undefined;
       stream?.getTracks().forEach((track) => track.stop());
       stream = undefined;
       void context?.close();
       context = undefined;
     }
     const listen = async (id: number) => {
+      const status = (value: string) => bridge.send("status", value);
+      const trace = (event: string, detail: string) => {
+        if (id === generation) bridge.trace?.(event, detail);
+      };
+      const speaker = voiceSpeaker(macVoiceStream(trace), status, trace);
       const prepared = await speech.prepare(
         window.desktopBridge?.getPreferredSystemLanguages?.()[0] ?? navigator.language,
       );
@@ -46,20 +55,24 @@ export function useVoiceListener() {
       await audio.resume();
       if (id !== generation) return;
       const node = new AudioWorkletNode(audio, "t3-pcm-capture", { channelCount: 1 });
-      const status = (value: string) => bridge.send("status", value);
-      const trace = (event: string, detail: string) => {
-        if (id === generation) bridge.trace?.(event, detail);
-      };
-      const speaker = voiceSpeaker(macVoiceStream(trace), status, trace);
       let replyId = 0;
       function silence() {
         replyId += 1;
         bridge?.interrupt?.();
         speaker.stop();
       }
+      feedback = (message) => speaker.say([message]);
       const turn = createVoiceTurn(
         (text) => {
           trace("turn.submitted", text);
+          const navigation = voiceNavigation(text);
+          if (navigation?.kind === "stop") return bridge.send("stop", "");
+          if (navigation) {
+            if (!bridge.navigate) return status("Update Mac app");
+            bridge.navigate(text);
+            return;
+          }
+          bridge.dismiss?.();
           const move = voiceWindowMove(text);
           const destination = voiceDestination(text);
           if (move && bridge.arrangeWindow) {
@@ -68,6 +81,7 @@ export function useVoiceListener() {
               move.app,
               { display: move.display, layout: move.layout },
               move.front,
+              move.launch,
             );
             return;
           }
@@ -91,30 +105,41 @@ export function useVoiceListener() {
         },
         status,
         bridge.unfinished,
+        bridge.dismiss,
+        silence,
       );
       let revision = 0;
       let utterance = 0;
       let failedSegment = -1;
       let chunkedSegment = -1;
       let pending = Promise.resolve();
+      let echo = speaker.captureEcho();
       const recognize = (samples: Float32Array, continued: boolean) => {
         const session = revision;
         const segment = utterance;
+        const isEcho = echo;
         if (continued) chunkedSegment = segment;
         const current = () => id === generation && session === revision;
         pending = pending
           .then(async () => {
             if (!current() || segment === failedSegment) return;
-            status("Recognizing…");
+            if (!speaker.busy()) status("Recognizing…");
             const started = performance.now();
             const result = await speech.transcribe({
               locale: prepared.value,
+              voice: true,
               pcm: new Uint8Array(samples.buffer),
             });
             if (!current()) return;
             if (!result.ok) throw new Error(result.code);
             const text = result.value.trim();
-            if (!text) throw new Error("Missing speech segment");
+            if (!text || isEcho(text)) {
+              if (continued || segment === chunkedSegment) throw new Error("Missing speech chunk");
+              trace(text ? "speech.echo" : "speech.empty", String(Math.round(samples.length / 16)));
+              if (!speaker.busy() && segment === utterance) status("Listening…");
+              turn.hear("", false, segment !== utterance);
+              return;
+            }
             trace("speech.transcript", text);
             trace("speech.transcription_ms", String(Math.round(performance.now() - started)));
             turn.hear(text, continued, segment !== utterance);
@@ -135,9 +160,9 @@ export function useVoiceListener() {
           () => {
             utterance += 1;
             trace("speech.started", String(utterance));
-            silence();
+            echo = speaker.captureEcho();
             turn.pause();
-            status("Listening…");
+            if (!speaker.busy()) status("Listening…");
           },
           (samples) => recognize(samples, true),
         );
@@ -156,7 +181,7 @@ export function useVoiceListener() {
       audio.createMediaStreamSource(mic).connect(node);
       node.connect(audio.destination);
       node.port.postMessage("start", []);
-      bridge.send("status", "Listening…");
+      bridge.send("status", "Listening · try “Voice help”");
     };
     const unsubscribe = bridge.subscribe((state) => {
       release();
@@ -171,6 +196,7 @@ export function useVoiceListener() {
     });
     return () => {
       unsubscribe();
+      offFeedback?.();
       release();
       if (active) bridge.send("stop", "");
     };

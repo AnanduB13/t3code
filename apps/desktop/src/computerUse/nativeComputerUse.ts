@@ -43,6 +43,7 @@ import {
 import { createSerializedAbortableExecutor } from "@t3tools/shared/serializedAbortableExecutor";
 
 import * as Schema from "effect/Schema";
+import { runAccessibilityWorker } from "./accessibilityWorker.ts";
 import { validateBackgroundInput, type BackgroundRequest } from "./backgroundActions.ts";
 import { activeWindow, macWindowOwner, type ActiveWindow } from "../snapShot/ActiveWindow.ts";
 import { startSnapShotAccessibilityProcess } from "../snapShot/SnapShotAccessibilityProcess.ts";
@@ -772,44 +773,7 @@ const executeBackground = async (input: ComputerUseActInput, signal: AbortSignal
   requireNotAborted(signal);
   const request: BackgroundRequest = { pid, title: target.title, bounds: target.bounds, input };
   const dismiss = markControlledWindow(target.bounds);
-  return new Promise<ComputerUseActResult>((resolve, reject) => {
-    const worker = NodeChildProcess.fork(
-      NodePath.join(__dirname, "computerUse", "BackgroundWorker.cjs"),
-      [],
-      {
-        execPath: process.execPath,
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-        execArgv: [],
-        stdio: ["ignore", "ignore", "inherit", "ipc"],
-      },
-    );
-    let settled = false;
-    const finish = (error?: Error, result?: ComputerUseActResult) => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener("abort", abort);
-      clearTimeout(timeout);
-      worker.kill();
-      if (result) resolve(result);
-      else
-        reject(error ?? new Error("Background worker exited. Verify the window before retrying."));
-    };
-    const abort = () => finish(abortError());
-    // oxlint-disable-next-line effecttsgo/global-timers -- Reap this child even if its native event loop hangs.
-    const timeout = setTimeout(
-      () => finish(new Error("Background worker timed out. Verify the window before retrying.")),
-      180_000,
-    );
-    signal.addEventListener("abort", abort, { once: true });
-    worker.once("error", finish);
-    worker.once("exit", () => finish());
-    worker.once("message", (message: { result?: ComputerUseActResult; error?: string }) =>
-      finish(message.error ? new Error(message.error) : undefined, message.result),
-    );
-    worker.send(request, (error) => {
-      if (error) finish(error);
-    });
-  }).finally(dismiss);
+  return runAccessibilityWorker(request, signal).finally(dismiss);
 };
 
 async function arrangeSelectedWindow(

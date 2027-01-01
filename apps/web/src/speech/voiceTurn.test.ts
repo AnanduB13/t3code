@@ -46,6 +46,17 @@ it("recognizes a split local action without waiting for the chat timer", () => {
   expect(turn.sent.map(voiceDestination)).toEqual(["Spotify"]);
 });
 
+it("waits for the name or number across pauses in a click command", () => {
+  const turn = setup();
+  turn.hear("Click on.");
+  vi.advanceTimersByTime(3000);
+  expect(turn.sent).toEqual([]);
+  turn.hear("Search.");
+  turn.hear("Click number.");
+  turn.hear("Three.");
+  expect(turn.sent).toEqual(["Click on Search.", "Click number Three."]);
+});
+
 it("discards cancelled or abandoned fragments and never submits them later", () => {
   const turn = setup();
   for (const fragment of ["Opened in the.", "From them, can you?", "I was wondering"]) {
@@ -187,4 +198,115 @@ it("answers recognized Mac queries without waiting for the conversational timer"
   expect(send).toHaveBeenCalledWith("Which apps are open?");
   vi.advanceTimersByTime(2000);
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("routes Helm shortcuts and clicks locally without a model or the question timer", () => {
+  vi.useFakeTimers();
+  const send = vi.fn(),
+    classify = vi.fn();
+  const turn = createVoiceTurn(send, vi.fn(), classify);
+  for (const words of [
+    "Open Notes",
+    "Next tab",
+    "Show numbers",
+    "Click three",
+    "Confirm click",
+    "Confirm selection.",
+    "Scroll to the top",
+  ]) {
+    turn.hear(words);
+    expect(send).toHaveBeenLastCalledWith(words);
+  }
+  expect(classify).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  expect(send).toHaveBeenCalledTimes(7);
+});
+
+it("can stop the microphone while a navigation command is held and clears pending choices on cancellation", () => {
+  vi.useFakeTimers();
+  const send = vi.fn(),
+    dismiss = vi.fn();
+  const turn = createVoiceTurn(send, vi.fn(), undefined, dismiss);
+  turn.hear("Never mind.");
+  expect(dismiss).toHaveBeenCalledOnce();
+  turn.hear("Wait until I say go");
+  turn.hear("Click Search");
+  turn.hear("Stop listening.");
+  turn.hear("Go ahead");
+  expect(send).toHaveBeenCalledExactlyOnceWith("Stop listening.");
+  turn.clear();
+  turn.failed();
+  expect(dismiss).toHaveBeenCalledTimes(3);
+});
+
+it("keeps the first greeting through noise and interrupts only on recognized words", async () => {
+  vi.useFakeTimers();
+  const audio = Promise.withResolvers<string>();
+  const speaker = voiceSpeaker(() => audio.promise, vi.fn(), vi.fn());
+  const turn = createVoiceTurn(
+    () => speaker.say(["Hi! I’m listening."]),
+    vi.fn(),
+    async () => "ready" as const,
+    undefined,
+    speaker.stop,
+  );
+  turn.hear("Hey, there.");
+  await Promise.resolve();
+  expect(speaker.busy()).toBe(true);
+  turn.pause();
+  turn.hear(" ");
+  expect(speaker.busy()).toBe(true);
+  turn.hear("Stop talking.");
+  expect(speaker.busy()).toBe(false);
+  audio.resolve("stale");
+});
+
+it("ignores an echo only when it overlapped actual playback", async () => {
+  vi.useFakeTimers();
+  let end: () => void = () => {};
+  vi.stubGlobal(
+    "Audio",
+    class {
+      onplaying?: () => void;
+      onended?: () => void;
+      async play() {
+        this.onplaying?.();
+        end = () => this.onended?.();
+      }
+    },
+  );
+  const speaker = voiceSpeaker(async () => "audio", vi.fn(), vi.fn());
+  speaker.say(["Say show numbers, then click a number or stop."]);
+  expect(speaker.captureEcho()("Show numbers")).toBe(false);
+  await Promise.resolve();
+  const echo = speaker.captureEcho();
+  end();
+  vi.advanceTimersByTime(1500);
+  expect(echo("Show numbers.")).toBe(true);
+  expect(echo("Stop.")).toBe(false);
+  expect(echo("Hello")).toBe(false);
+  expect(speaker.captureEcho()("Show numbers.")).toBe(false);
+});
+
+it("resumes a paused question after noise without acting on an uncertain command", () => {
+  const turn = setup();
+  const question =
+    "Which which is a model that is being used to like generate all this, like which is the LLM model that is used to?";
+  turn.hear(question);
+  turn.pause();
+  turn.hear("");
+  vi.advanceTimersByTime(2000);
+  expect(turn.sent).toEqual([question]);
+  turn.hear("Quit Spotify");
+  turn.pause();
+  turn.hear("");
+  vi.advanceTimersByTime(2000);
+  expect(turn.sent).toEqual([question]);
+  turn.hear("Open Spotify", false, true);
+  turn.hear("");
+  vi.advanceTimersByTime(2000);
+  expect(turn.sent).toEqual([question]);
+  turn.hear("Hello.");
+  vi.advanceTimersByTime(2000);
+  expect(turn.sent).toEqual([question, "Hello."]);
 });

@@ -1,10 +1,12 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  AudioLinesIcon,
   ChartNoAxesColumnIcon,
   ChevronDownIcon,
   Code2Icon,
   FolderKanbanIcon,
+  MicOffIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -16,6 +18,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { APP_EDITION_LABEL } from "../../branding";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { HELM_LABEL, useHelm } from "../../speech/appleSpeech";
 import { isHomeDraftOpen } from "../../homeDraft";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -259,6 +262,32 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   );
 }
 
+function HelmButton() {
+  const gt = useGT();
+  const helm = useHelm();
+  if (!helm) return null;
+  const { active, muted, toggle } = helm;
+  const label = HELM_LABEL + " · " + (active ? gt`Stop` : gt`Voice`);
+  return (
+    <SidebarMenuItem data-helm="" className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0">
+      <SharedTooltipTrigger
+        label={label}
+        render={
+          <SidebarMenuButton
+            size="icon"
+            aria-label={label}
+            aria-pressed={active}
+            isActive={active}
+            onClick={toggle}
+          >
+            {muted ? <MicOffIcon /> : <AudioLinesIcon />}
+          </SidebarMenuButton>
+        }
+      />
+    </SidebarMenuItem>
+  );
+}
+
 function SidebarUtilityItem({
   icon,
   label,
@@ -329,7 +358,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
   return (
     // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6 @max-[16.5rem]:has-[[data-helm]]:[&_[data-size=icon]]:max-w-6">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -382,6 +411,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
       <SidebarHostPressureWarning />
+      {window.desktopBridge?.voiceControl?.toggle ? <HelmButton /> : null}
     </SidebarMenu>
   );
 });

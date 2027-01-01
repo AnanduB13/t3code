@@ -1151,6 +1151,7 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
   locale: Schema.String.check(Schema.isMaxLength(64)),
   // 16 kHz mono Float32 PCM.
   pcm: Schema.Uint8Array,
+  voice: Schema.optional(Schema.Boolean),
 });
 
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
@@ -1455,18 +1456,32 @@ export interface DesktopBridge {
   preview: DesktopPreviewBridge;
   /** On-device dictation through macOS 26 SpeechAnalyzer; absent in older desktop builds. */
   voiceControl?: {
+    toggle?(): void;
+    state?(): "listen" | "mute" | "stop";
+    navigate?(words: string): void;
+    dismiss?(): void;
     answer?(words: string): Promise<string>;
     interrupt?(): void;
     trace?(event: string, detail: string): void;
     unfinished?(words: string): Promise<boolean | "ready">;
     subscribe(listener: (state: "listen" | "mute" | "stop") => void): () => void;
     send(kind: "status" | "open" | "stop", value: string): void;
-    arrangeWindow?(app: string, placement: ComputerWindowPlacement, front: boolean): void;
+    onFeedback?(listener: (message: string) => void): () => void;
+    arrangeWindow?(
+      app: string,
+      placement: ComputerWindowPlacement,
+      front: boolean,
+      launch?: boolean,
+    ): void;
   };
   appleSpeech?: {
     supportedLocales: () => Promise<readonly string[]>;
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
-    transcribe: (input: { locale: string; pcm: Uint8Array }) => Promise<DesktopAppleSpeechResult>;
+    transcribe: (input: {
+      locale: string;
+      pcm: Uint8Array;
+      voice?: boolean;
+    }) => Promise<DesktopAppleSpeechResult>;
   };
   /** Native input and screen-capture host exposed only by T3 Desktop. */
   computerUse?: {

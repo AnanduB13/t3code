@@ -132,6 +132,15 @@ describe("AppleSpeech", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect("requests Helm vocabulary only for assistant audio", () => {
+    const { layer, commands } = setup({ stdout: '{"value":"hello"}', exitCode: 0 });
+    return Effect.gen(function* () {
+      const speech = yield* AppleSpeech.AppleSpeech;
+      yield* speech.transcribe("en-US", new Uint8Array(4), true);
+      assert.equal(commands[0]?.[1], "transcribe-voice");
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect("transcribes Float32 PCM through a 16-bit WAV file", () => {
     const { layer, commands, written } = setup({ stdout: '{"value":"hello"}', exitCode: 0 });
     // An unaligned Buffer view: Buffer.slice and subarray do not copy.

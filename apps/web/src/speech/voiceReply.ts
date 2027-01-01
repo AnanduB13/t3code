@@ -15,6 +15,17 @@ export function voiceSentences() {
   };
 }
 
+function spokenWords(text: string) {
+  return (
+    " " +
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() +
+    " "
+  );
+}
+
 export function voiceSpeaker(
   stream: (text: string, signal: AbortSignal) => Promise<string>,
   status: (value: string) => void,
@@ -22,17 +33,23 @@ export function voiceSpeaker(
 ) {
   let current: AbortController | undefined;
   let player: HTMLAudioElement | undefined;
+  let spoken = "";
+  let echoUntil = 0;
+  function finishAudio() {
+    if (echoUntil === Infinity) echoUntil = performance.now() + 600;
+    player = undefined;
+    current = undefined;
+  }
   function stop() {
     if (!current) return false;
+    trace("playback.interrupted", echoUntil === Infinity ? "speaking" : "preparing");
     current.abort();
-    current = undefined;
     if (player) {
       player.pause();
       player.removeAttribute("src");
       player.load();
-      player = undefined;
     }
-    trace("playback.interrupted", "kokoro");
+    finishAudio();
     return true;
   }
   async function play(text: string, signal: AbortSignal) {
@@ -46,21 +63,21 @@ export function voiceSpeaker(
       player = audio;
       audio.onplaying = () => {
         if (signal.aborted || player !== audio) return;
+        spoken = spokenWords(text);
+        echoUntil = Infinity;
         trace("playback.playing", String(Math.round(performance.now() - start)));
         status("Speaking · listening");
       };
       audio.onended = () => {
         if (signal.aborted || player !== audio) return;
         trace("playback.ended", String(Math.round(performance.now() - start)));
-        player = undefined;
-        current = undefined;
+        finishAudio();
         status("Listening…");
       };
       audio.onerror = () => {
         if (signal.aborted || player !== audio) return;
         trace("playback.failed", "media code " + String(audio.error?.code));
-        current = undefined;
-        player = undefined;
+        finishAudio();
         status("Check Kokoro voice");
       };
       audio.src = url;
@@ -68,12 +85,24 @@ export function voiceSpeaker(
     } catch (error) {
       if (signal.aborted || current?.signal !== signal) return;
       trace("playback.failed", error instanceof Error ? error.name : "synthesis");
-      player = undefined;
-      current = undefined;
+      finishAudio();
       status("Check Kokoro voice");
     }
   }
   return {
+    busy: () => !!current,
+    // Capture at microphone onset. Recognition can finish long after the audio ends.
+    captureEcho() {
+      const reference = performance.now() < echoUntil ? spoken : "";
+      return (text: string) => {
+        const words = spokenWords(text);
+        return (
+          words.trim() !== "" &&
+          !/^ (?:stop|stop talking|stop speaking|cancel) $/.test(words) &&
+          reference.includes(words)
+        );
+      };
+    },
     say(chunks: string[]) {
       stop();
       const text = chunks.join(" ").trim();

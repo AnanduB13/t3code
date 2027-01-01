@@ -96,13 +96,38 @@ prompts before allowing consequential actions. Enter passwords, authentication c
 details, recovery codes, and private keys yourself. Confirm purchases, messages, submissions,
 deletions, security changes, and other hard-to-reverse actions at the point they occur.
 
-## Hands-free commands on macOS 26 or later
+## Helm voice navigation on macOS 26 or later
 
-Press **Command Shift Space** to start.
-If the shortcut is taken, use **Command Option Shift V** or **Toggle Voice Commands** in the Mac app menu.
+Click the **Helm** waveform at the right end of the sidebar footer in T3 Desktop, or press
+**Command Shift Space** anywhere. You can also search for **Helm** in the command palette,
+use **Settings → Voice → Helm**, or choose **Helm · Toggle Voice Commands** in the Mac app menu.
+The alternate shortcut is **Command Option Shift V**.
 Allow microphone access and prepare Apple Speech if prompted. Wait for **Listening**.
-Use **Mute** to release the microphone and **Stop** or the shortcut to end the session.
-Voice starts with Apple Intelligence and never posts to chat. Say “Which model are you using?”
+Say “Voice help” for examples. Use **Mute** to release the microphone and **Unmute** to resume.
+Say “Stop listening”, click **Stop**, or use the shortcut again to end the session.
+
+Helm acts on the Mac running T3 Desktop, even when the project is remote. It needs Accessibility
+access for navigation. Speak one command at a time and check the front window between commands.
+
+- Say “Open Safari”, then “New tab”, “Address bar”, “Next tab”, “Go back” or “Reload page”.
+  Browser shortcuts depend on the app. “Scroll down” and “Scroll up” use the page keys.
+  “Next field” and “Previous field” move keyboard focus.
+- Say “Click on Search” using the exact name of a visible control. Helm focuses editable fields
+  without changing their contents. It skips secure fields and uses the app's accessibility
+  controls without moving the pointer.
+- Say “Show numbers” and then “Click three” for an unnamed button. Helm numbers up to 20
+  controls and also shows numbers if several controls match. Say “Hide numbers” to dismiss them.
+- Common navigation labels like Back or Settings work immediately. For other buttons, review
+  the target and the contents of the window, then say “Confirm selection” or “Cancel”. Choices
+  expire after 15 seconds. If the window changes, ask again. A control’s name can be misleading.
+
+These commands run locally without a model. They do not enable agent access to your Mac.
+
+Apple Speech transcribes your words. Apple Intelligence answers questions on your Mac by
+default, and Kokoro’s Heart voice reads replies aloud. The first session may take longer while
+the voice installs. Switching the language model keeps the same voice.
+
+Helm never posts to chat. Say “Which model are you using?”
 or “Change the model” to hear the choices. “Switch to GPT 6.1 Terra” checks your Mac’s
 Codex sign-in and sends subsequent questions to OpenAI using your account. “Switch to Apple
 Intelligence” returns to local answers. Changing models clears the conversation. Mute and Stop
@@ -117,10 +142,8 @@ privacy until you close the panel, or “Start voice logging” to resume. Mute 
 The log can contain private text. T3 keeps the latest two 2 MB files at
 `~/.t3/voice-session.ndjson` and `~/.t3/voice-session.ndjson.1`. It saves no audio in these files.
 
-T3 speaks replies with Kokoro’s Heart voice on the Mac. First use installs the model if
-needed. Start speaking to interrupt.
-Your next request stays in the same conversation. Say “Stop talking” to silence a reply without
-asking another question. Headphones help if the microphone picks up the answer.
+Helm waits for recognized words before interrupting a reply. Say “Stop talking” to silence
+a reply and keep listening. Headphones can help if the microphone picks up the answer.
 
 T3 listens for unfinished phrases and uses the Mac’s on-device language model when available.
 Say “Let me think” to pause for up to two minutes. T3 discards abandoned fragments.
@@ -134,7 +157,8 @@ These commands bring the destination forward. Say “Quit Spotify” to close Sp
 use Computer Use in chat. Audio stays on the Mac.
 Pause between requests and mute when speaking to someone else. Nearby speech can trigger commands.
 
-Point at the destination display and say “Bring WhatsApp here” to move it and bring it forward.
+Point at the destination display and say “Open WhatsApp and move it to my screen”.
+Say “Bring WhatsApp here” to move an existing window and bring it forward.
 Say “Move WhatsApp here” to leave your current app in front. You can combine display and layout
 requests, such as “Put Safari on the left half of my external monitor” or “Bring Discord here and
 maximize it.” Use “Focus Mail”, “Minimize Mail”, or “Restore Mail” to manage an existing window. You can also name the built-in,

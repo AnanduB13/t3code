@@ -1,11 +1,25 @@
+import { voiceDestinations } from "@t3tools/client-runtime/voice-navigation";
 import { ComputerWindowPlacement } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { BrowserWindow, globalShortcut, ipcMain, screen, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  screen,
+  shell,
+  systemPreferences,
+} from "electron";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Launch a fixed macOS app from the Electron IPC callback.
 import * as NodeChildProcess from "node:child_process";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Retry window discovery while a requested Mac app starts.
+import * as NodeTimers from "node:timers";
 
+import { runAccessibilityWorker } from "../computerUse/accessibilityWorker.ts";
+import type { VoiceResult } from "../computerUse/voiceActions.ts";
+import { voiceNavigationSession } from "./voiceNavigationSession.ts";
 import { createMacVoiceSession } from "./voiceRuntime.ts";
-import { voiceIntent } from "./voiceSession.ts";
+import { accessibilityHelp } from "./voiceSession.ts";
 
 const isPlacement = Schema.is(ComputerWindowPlacement);
 const shortcuts = ["Command+Shift+Space", "Command+Option+Shift+V"];
@@ -18,7 +32,7 @@ const destinations = new Map([
   ["compose", "https://mail.google.com/mail/?view=cm&fs=1"],
   ["youtube", "https://www.youtube.com/"],
 ]);
-const apps = new Set(["Spotify", "Finder", "Discord", "WhatsApp", "System Settings", "Safari"]);
+const apps = new Set(voiceDestinations.values());
 
 function floating(width: number, height: number, x: number, y: number) {
   const win = new BrowserWindow({
@@ -40,14 +54,18 @@ function floating(width: number, height: number, x: number, y: number) {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   win.setAlwaysOnTop(true, "status");
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    // Otherwise Electron hides the entire app from the Dock, even after the panel closes.
+    skipTransformProcessType: true,
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   return win;
 }
 
 function render(win: BrowserWindow, html: string) {
   const page =
-    '<meta charset="utf-8"><style>body{margin:0;background:#202127f5;color:white;border-radius:18px;font:13px -apple-system;display:flex;align-items:center;justify-content:center;gap:10px;-webkit-app-region:drag}a{color:white;text-decoration:none;background:#ffffff18;padding:8px 12px;border-radius:16px;-webkit-app-region:no-drag}span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>' +
+    '<meta charset="utf-8"><style>body{margin:0;background:#202127f5;color:white;border-radius:18px;font:13px -apple-system;display:flex;align-items:center;justify-content:center;gap:10px;-webkit-app-region:drag}a{color:white;text-decoration:none;background:#ffffff18;padding:8px 12px;border-radius:16px;-webkit-app-region:no-drag}span{width:244px;overflow-wrap:anywhere;line-height:16px}</style>' +
     html;
   void win
     .loadURL("data:text/html;charset=utf-8," + encodeURIComponent(page))
@@ -55,6 +73,27 @@ function render(win: BrowserWindow, html: string) {
       if (!win.isDestroyed()) win.showInactive();
     })
     .catch(() => {});
+}
+
+function showNumbers({ bounds, points }: NonNullable<VoiceResult["overlay"]>) {
+  const overlay = floating(
+    Math.round(bounds.width),
+    Math.round(bounds.height),
+    Math.round(bounds.x),
+    Math.round(bounds.y),
+  );
+  overlay.setIgnoreMouseEvents(true);
+  overlay.setHasShadow(false);
+  // Only local numeric coordinates are rendered. Window text never becomes markup.
+  const badges = points.map(({ x, y }, i) => `<b style="left:${x}px;top:${y}px">${i + 1}</b>`);
+  render(
+    overlay,
+    "<style>body{background:transparent}b{position:absolute;transform:translate(-50%,-50%);background:#63e5bd;color:#102720;border:1px solid #102720;border-radius:6px;min-width:18px;text-align:center;line-height:18px}</style>" +
+      badges.join(""),
+  );
+  return () => {
+    if (!overlay.isDestroyed()) overlay.destroy();
+  };
 }
 
 export function markControlledWindow(bounds: Electron.Rectangle) {
@@ -73,12 +112,24 @@ export function markControlledWindow(bounds: Electron.Rectangle) {
 }
 
 export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
-  const session = createMacVoiceSession(helperPath, () => status("Voice log unavailable"));
+  const session = createMacVoiceSession(helperPath, app.getName(), () =>
+    status("Voice log unavailable"),
+  );
+  const navigation = voiceNavigationSession(
+    runAccessibilityWorker,
+    (message) => status(message, false),
+    showNumbers,
+  );
   let panel: BrowserWindow | undefined;
   let muted = false;
+  let windowAction: AbortController | undefined;
   const notify = (state: "listen" | "mute" | "stop") => {
     session.trace("session." + state);
-    if (state !== "listen") session.reset(state === "stop");
+    if (state !== "listen") {
+      navigation.dismiss();
+      windowAction?.abort();
+      session.reset(state === "stop");
+    }
     if (!owner.isDestroyed()) owner.webContents.send("voice:state", state);
   };
   const stop = () => {
@@ -91,7 +142,7 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
   const toggle = () => {
     if (panel) return stop();
     const { x, y, width } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-    panel = floating(340, 52, Math.round(x + (width - 340) / 2), y + 14);
+    panel = floating(470, 64, Math.round(x + (width - 470) / 2), y + 14);
     const current = panel;
     panel.once("closed", () => {
       if (panel === current) {
@@ -118,11 +169,11 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
     });
     render(
       panel,
-      '<b style="color:#63e5bd">●</b><span>Starting…</span><a href="https://voice.invalid/mute">Mute</a><a href="https://voice.invalid/stop">Stop</a>',
+      '<b style="color:#63e5bd">● Helm</b><span>Starting…</span><a href="https://voice.invalid/mute">Mute</a><a href="https://voice.invalid/stop">Stop</a>',
     );
   };
-  const status = (text: string) => {
-    session.trace("panel.status", text);
+  const status = (text: string, log = true) => {
+    if (log) session.trace("panel.status", text);
     if (panel)
       void panel.webContents
         .executeJavaScript(
@@ -130,14 +181,22 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
         )
         .catch(() => {});
   };
+  const explainPermission = () => {
+    navigation.dismiss();
+    status("Allow " + app.getName() + " in Privacy & Security → Accessibility");
+    owner.webContents.send("voice:feedback", accessibilityHelp(app.getName()));
+  };
   const receive = (
     event: Electron.IpcMainEvent,
     kind: string,
     value: string,
     placement?: unknown,
     front?: boolean,
+    launch = false,
   ) => {
-    if (event.sender !== owner.webContents || !panel || typeof value !== "string") return;
+    if (event.senderFrame !== owner.webContents.mainFrame || typeof value !== "string") return;
+    if (kind === "toggle") return toggle();
+    if (!panel) return;
     if (kind === "stop") return stop();
     if (muted) return;
     if (kind === "trace") {
@@ -148,30 +207,84 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
         session.trace(placement, value);
       return;
     }
-    if (kind === "interrupt") return session.interrupt();
+    if (kind === "interrupt") {
+      windowAction?.abort();
+      navigation.interrupt();
+      return session.interrupt();
+    }
+    if (kind === "dismiss") return navigation.dismiss();
+    if (kind === "navigate" && value.length <= 1600) {
+      if (!systemPreferences.isTrustedAccessibilityClient(true)) return explainPermission();
+      void navigation.navigate(value);
+      return;
+    }
     if (kind === "status") return status(value);
     if (kind === "move-window") {
       if (
         !isPlacement(placement) ||
         typeof front !== "boolean" ||
+        typeof launch !== "boolean" ||
+        (launch && (!front || !apps.has(value) || destinations.has(value))) ||
         !/^[\p{L}\p{N}][\p{L}\p{N} '’+.-]{0,59}$/u.test(value)
       )
         return status("Check app name");
+      if (!systemPreferences.isTrustedAccessibilityClient(true)) return explainPermission();
       session.trace(
         "action.window",
-        JSON.stringify({ app: value, display: placement.display, layout: placement.layout, front }),
+        JSON.stringify({
+          app: value,
+          display: placement.display,
+          layout: placement.layout,
+          front,
+          launch,
+        }),
       );
-      const current = panel;
-      NodeChildProcess.execFile(
-        helperPath,
-        ["move-window", value, placement.display, placement.layout, front ? "front" : "background"],
-        { timeout: 5000 },
-        (error, output) => {
-          if (panel !== current || muted) return;
-          session.trace("action.window_result", error ? String(error.code) : output.trim());
-          status(error ? "Move failed" : output.trim().replace(/^OK:/, "") || "Move unconfirmed");
-        },
-      );
+      windowAction?.abort();
+      windowAction = new AbortController();
+      const { signal } = windowAction;
+      const move = (attempt = 0) => {
+        if (signal.aborted) return;
+        NodeChildProcess.execFile(
+          helperPath,
+          [
+            "move-window",
+            value,
+            placement.display,
+            placement.layout,
+            front ? "front" : "background",
+          ],
+          { timeout: 5000, signal },
+          (error, output) => {
+            if (signal.aborted) return;
+            const result = output.trim();
+            if (
+              !error &&
+              launch &&
+              attempt < 8 &&
+              (result.startsWith("Not open ·") || result === "No unique window")
+            ) {
+              // oxlint-disable-next-line effecttsgo/global-timers -- Launch Services can return before the app publishes its first window. The abort signal guards each retry.
+              NodeTimers.setTimeout(() => move(attempt + 1), 200);
+              return;
+            }
+            session.trace("action.window_result", error ? String(error.code) : result);
+            if (result === "Allow Accessibility") return explainPermission();
+            status(error ? "Move failed" : result.replace(/^OK:/, "") || "Move unconfirmed");
+          },
+        );
+      };
+      if (launch) {
+        NodeChildProcess.execFile(
+          "/usr/bin/open",
+          ["-a", value],
+          { timeout: 5000, signal },
+          (error) => {
+            if (signal.aborted) return;
+            if (error) return status("App unavailable");
+            move();
+          },
+        );
+      } else move();
       return;
     }
     if (kind !== "open") return;
@@ -230,8 +343,15 @@ export function installVoicePanel(owner: BrowserWindow, helperPath: string) {
     words.length <= 1600;
   owner.webContents.ipc.handle("voice:unfinished", (event, words: unknown) => {
     if (!valid(event, words)) return false;
-    const { kind } = voiceIntent(words);
-    if (kind === "identity" || kind === "apps") return "ready";
+    const { kind } = session.classify(words);
+    if (
+      kind === "identity" ||
+      kind === "apps" ||
+      kind === "help" ||
+      kind === "greeting" ||
+      kind === "permission"
+    )
+      return "ready";
     if (kind !== "question") return false;
     return new Promise<boolean>((resolve) => {
       const child = NodeChildProcess.execFile(

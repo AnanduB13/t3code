@@ -85,3 +85,21 @@ it.each([
 ])("combines placement and focus for %s", (request, app, display, layout, front) => {
   expect(voiceWindowMove(String(request))).toEqual({ app, display, layout, front });
 });
+
+it("opens and places only a named local app with an explicit destination", () => {
+  expect(voiceWindowMove("Can you open WhatsApp and move it to my screen for me?")).toEqual({
+    app: "WhatsApp",
+    display: "current",
+    layout: "keep",
+    front: true,
+    launch: true,
+  });
+  for (const text of [
+    "Don't open WhatsApp and move it here",
+    "Open Gmail and move it here",
+    "Open Terminal and move it here",
+    "Open WhatsApp and move it here and quit Spotify",
+    "Open WhatsApp and move it",
+  ])
+    expect(voiceWindowMove(text)).toBeUndefined();
+});

@@ -16,8 +16,10 @@ export interface BackgroundRequest {
   readonly input: ComputerUseActInput;
 }
 
-type Control = Pick<
+export type Control = Pick<
   Element,
+  | "stableId"
+  | "focus"
   | "name"
   | "role"
   | "raw"
@@ -55,9 +57,9 @@ export const validateBackgroundInput = (input: ComputerUseActInput) => {
   }
 };
 
-const canPress = (node: Control) => node.actions.some((name) => /^(AX)?press$/i.test(name));
+export const canPress = (node: Control) => node.actions.some((name) => /^(AX)?press$/i.test(name));
 
-const readControls = async (window: Control) => {
+export const readControls = async (window: Control) => {
   const viewport = window.bounds;
   let truncated = false;
   const elements: ComputerUseElement[] = [];

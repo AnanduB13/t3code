@@ -80,8 +80,9 @@ struct AppleSpeech {
         try write(try await AppleSpeechEngine.supportedLocales().joined(separator: ","))
       case ("prepare", 2):
         try write(try await AppleSpeechEngine.prepare(arguments[1]))
-      case ("transcribe", 3):
-        try write(try await AppleSpeechEngine.transcribe(arguments[1], file: URL(fileURLWithPath: arguments[2])))
+      case ("transcribe", 3), ("transcribe-voice", 3):
+        try write(try await AppleSpeechEngine.transcribe(
+          arguments[1], file: URL(fileURLWithPath: arguments[2]), voice: arguments[0] == "transcribe-voice"))
       default:
         fail(.usage, "Unknown command.")
       }

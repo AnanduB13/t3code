@@ -69,6 +69,7 @@ export class AppleSpeech extends Context.Service<
     readonly transcribe: (
       locale: string,
       pcm: Uint8Array,
+      voice?: boolean,
     ) => Effect.Effect<DesktopAppleSpeechResult>;
   }
 >()("@t3tools/desktop/speech/AppleSpeech") {}
@@ -185,7 +186,7 @@ export const layer = Layer.effect(
       prepare: Effect.fn("AppleSpeech.prepare")(function* (locale) {
         return yield* yield* getPendingPrepare(locale);
       }),
-      transcribe: Effect.fn("AppleSpeech.transcribe")(function* (locale, pcm) {
+      transcribe: Effect.fn("AppleSpeech.transcribe")(function* (locale, pcm, voice) {
         if (pcm.byteLength === 0 || pcm.byteLength % Float32Array.BYTES_PER_ELEMENT !== 0)
           return failed;
         return yield* Effect.scoped(
@@ -194,7 +195,7 @@ export const layer = Layer.effect(
             yield* fileSystem.writeFile(file, encodeSpeechWav(pcm));
             const seconds = pcm.byteLength / Float32Array.BYTES_PER_ELEMENT / SAMPLE_RATE;
             const result = yield* run(
-              ["transcribe", locale, file],
+              [voice ? "transcribe-voice" : "transcribe", locale, file],
               Duration.seconds(Math.max(MIN_TRANSCRIBE_TIMEOUT_SECONDS, seconds)),
             );
             if (!result.ok) {
