@@ -11769,6 +11769,65 @@
     ]
   ],
   "3d7a303d3e2151e2": "Starting…",
+  "163e669a7cb64579": "Saving work…",
+  "f11aaf8b1318f67b": "Shutting down…",
+  "ddbbd5ef70adf9ef": "Off",
+  "3ea39143829bd8c9": "Still on",
+  "8fbc8340606b3a80": "Could not power off",
+  "1e5b7d3a563045d6": [
+    "Power off ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Power off ",
+          [
+            "count"
+          ],
+          " machine"
+        ],
+        "other": [
+          "Power off ",
+          [
+            "count"
+          ],
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "This connection may not power it off",
+  "7bdb30c106f8f080": "No running threads",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " running thread"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " running threads"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Keep the power on until every machine here is off.",
+  "9d88a1621b43cc03": "Open work is saved first. You switch the machine on again by hand.",
+  "580921906e2181e2": "Running threads are saved and continue when the machine starts again.",
+  "4acb531f4b31a8d6": "Running threads are saved and stop. You can continue them later.",
   "e49538809b0d2537": [
     "Clone to ",
     [
@@ -12223,6 +12282,7 @@
   "62b66356b58cb841": "Open pull requests",
   "6e63446be265174c": "Open issues",
   "c239ef746faef305": "Use T3 Code in another app (MCP)",
+  "226b806a3aa0337a": "Power off machines",
   "c4a57796810f295b": "Open workflows",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
@@ -23522,6 +23582,21 @@
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",
+  "6c12f26a5d8d219a": "Powering off",
+  "5afe389708432c2b": [
+    "Not connected, so not included: ",
+    [
+      "names"
+    ]
+  ],
+  "ba608e736096166a": "Close",
+  "59f1ccc9d0f19afd": "Power off",
+  "2a0930049f71067e": [
+    "Include ",
+    [
+      "machine"
+    ]
+  ],
   "7bf72c5da65c0021": "Could not update annotation voice input",
   "78c2fb198de6b9b1": "Navigation",
   "7a48cfcf7874524b": "Back",
@@ -35508,6 +35583,7 @@
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
   "7a08bf5ecf7df3eb": "link peer another machine vps agents work there handoff pairing code",
   "e20f0878193be8ee": "add pair backend host code ssh config agent tunnel saved t3 connect",
+  "11895c7b44e54477": "power off shut down turn off machine",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",

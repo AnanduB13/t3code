@@ -54,6 +54,7 @@ import {
   useQuietThreadShell,
 } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
+import { powerOff } from "../../state/powerOff";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { openSpace as showSpace, useSpaces } from "../../state/spaces";
 import { useThreadSearch } from "../../state/queries";
@@ -326,6 +327,7 @@ export function CommandPalette(props: {
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
+  const powerOffOffered = useAtomValue(powerOff.offeredAtom);
   const contentMatchByKey = useMemo(
     () =>
       new Map(
@@ -418,6 +420,15 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsArchive"),
       },
     ];
+    if (powerOffOffered) {
+      actions.push({
+        key: "powerOff",
+        kind: "action",
+        title: gt`Power off machines`,
+        searchTerms: ["shut down", "shutdown", "turn off"],
+        run: () => openSettings(navigation, "SettingsPowerOff"),
+      });
+    }
     actions.push({
       key: "newSpace",
       kind: "action",
@@ -615,6 +626,7 @@ export function CommandPalette(props: {
     );
     return [...actions, ...projectItems, ...threadItems];
   }, [
+    powerOffOffered,
     selectTab,
     activeThread,
     activeThreadRef,

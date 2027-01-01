@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
+import { powerOffDialogOpenAtom, setPowerOffDialogOpen } from "./power/powerOffDialogStore";
 
 const LazyCustomSnoozeDialog = lazy(() =>
   import("./CustomSnoozeDialog").then((module) => ({ default: module.CustomSnoozeDialog })),
@@ -12,6 +13,9 @@ const LazyUseInAnotherAppDialog = lazy(() =>
   import("./mcp/UseInAnotherAppDialog").then((module) => ({
     default: module.UseInAnotherAppDialog,
   })),
+);
+const LazyPowerOffDialog = lazy(() =>
+  import("./power/PowerOffDialog").then((module) => ({ default: module.PowerOffDialog })),
 );
 
 export function CustomSnoozeDialogHost() {
@@ -36,5 +40,17 @@ export function UseInAnotherAppDialogHost() {
     <Suspense fallback={null}>
       <LazyUseInAnotherAppDialog requested={request.environmentId} />
     </Suspense>
+  );
+}
+
+export function PowerOffDialogHost() {
+  const open = useAtomValue(powerOffDialogOpenAtom);
+  if (!open) return null;
+  return (
+    <DialogWindow onWindowClosed={() => setPowerOffDialogOpen(false)}>
+      <Suspense fallback={null}>
+        <LazyPowerOffDialog />
+      </Suspense>
+    </DialogWindow>
   );
 }

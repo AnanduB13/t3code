@@ -67,6 +67,7 @@ import {
 } from "../../navigation/rootNavigation.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { beginNewChat, newChatDraftAtom, selectNewChatProject } from "../../state/newChat.ts";
+import { powerOff } from "../../state/powerOff.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
@@ -407,6 +408,7 @@ function OpenCommandPaletteContent() {
   );
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
 
+  const powerOffOffered = useAtomValue(powerOff.offeredAtom);
   const contentMatchByKey = useMemo(
     () =>
       new Map(
@@ -527,6 +529,15 @@ function OpenCommandPaletteContent() {
       });
     }
 
+    if (powerOffOffered) {
+      actions.push({
+        key: "powerOff",
+        kind: "action",
+        title: m(msg("Power off machines")),
+        searchTerms: ["shut down", "shutdown", "turn off"],
+        run: () => openAppLink({ kind: "settings", screen: { name: "PowerOff" } }),
+      });
+    }
     actions.push({
       key: "newSpace",
       kind: "action",
@@ -703,6 +714,7 @@ function OpenCommandPaletteContent() {
     );
     return [...actions, ...projectItems, ...threadItems];
   }, [
+    powerOffOffered,
     activeThread,
     activeThreadRef,
     spaces,

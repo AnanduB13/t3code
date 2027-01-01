@@ -1931,6 +1931,7 @@
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "2ea232f9a98b7594": "Przełącz inspektor",
   "674a06a6b0479a5a": "Przełącz pasek boczny",
+  "226b806a3aa0337a": "Wyłącz komputery",
   "c3f232dde5df8094": "Pokaż wszystkie projekty",
   "efd5a9c2c0e5e3a9": [
     "Przełącz na przestrzeń ",
@@ -4652,6 +4653,19 @@
     ],
     " to receive notifications on this device."
   ],
+  "bd2447b327f06052": "Stąd nie można wyłączyć żadnego połączonego komputera.",
+  "5afe389708432c2b": [
+    "Brak połączenia, więc pominięto: ",
+    [
+      "names"
+    ]
+  ],
+  "d96b0e3c87800a74": [
+    "Dotknij ponownie: ",
+    [
+      "action"
+    ]
+  ],
   "6ed1f6ebea9e3f63": "Wyślij wiadomość",
   "8470a9e904d9ecd6": [
     [
@@ -5197,6 +5211,8 @@
   "9689e15f797be904": "paruj",
   "e1bd85c4f298dc02": "dodaj środowisko",
   "b7fb5519c4fee282": "zdalny",
+  "3109556a01fc1acf": "wyłącz",
+  "c547cab2eb173cea": "zamknij system",
   "09c824c2dfe2fb8c": "Powiadomienia",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "alerty",
@@ -18710,6 +18726,90 @@
   ],
   "16fdda75ed209332": "Środowisko nie ma sesji.",
   "73697a9ce78c8797": "Środowisko źródłowe nie jest połączone.",
+  "163e669a7cb64579": "Zapisywanie pracy…",
+  "ddbbd5ef70adf9ef": "Wyłączony",
+  "3ea39143829bd8c9": "Nadal włączony",
+  "8fbc8340606b3a80": "Nie udało się wyłączyć",
+  "1e5b7d3a563045d6": [
+    "Wyłącz ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputery"
+        ],
+        "many": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputerów"
+        ],
+        "one": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputer"
+        ],
+        "other": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputera"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "To połączenie nie może go wyłączyć",
+  "7bdb30c106f8f080": "Brak działających wątków",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " działające wątki"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " działających wątków"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " działający wątek"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " działającego wątku"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Nie odcinaj zasilania, dopóki wszystkie te komputery się nie wyłączą.",
+  "9d88a1621b43cc03": "Otwarta praca zostanie najpierw zapisana. Komputer trzeba potem włączyć ręcznie.",
+  "580921906e2181e2": "Działające wątki zostaną zapisane i będą kontynuowane po ponownym uruchomieniu komputera.",
+  "4acb531f4b31a8d6": "Działające wątki zostaną zapisane i zatrzymane. Możesz je później kontynuować.",
   "a4737907fab5726a": "Folder dla wątków bez projektu nie dotarł jeszcze na to urządzenie. Spróbuj ponownie.",
   "c4b7304c1507325a": [
     [
@@ -26247,6 +26347,7 @@
   "dfabc4c20ab78d41": "Żadna licencja nie pasuje do tego wyszukiwania.",
   "3cb585534932b731": "To zawiadomienie licencyjne jest niedostępne.",
   "df2361ee48971150": "Źródło projektu",
+  "59f1ccc9d0f19afd": "Wyłącz",
   "29a061fbe49d10e2": "Nie udało się zaktualizować projektu",
   "968bcc4426330d6d": "To połączenie nie może już tego zmieniać.",
   "0a024541e6199e37": [

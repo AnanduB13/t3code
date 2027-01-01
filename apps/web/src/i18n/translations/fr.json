@@ -11650,6 +11650,78 @@
     ]
   ],
   "3d7a303d3e2151e2": "Démarrage…",
+  "163e669a7cb64579": "Enregistrement du travail…",
+  "f11aaf8b1318f67b": "Arrêt en cours…",
+  "ddbbd5ef70adf9ef": "Éteinte",
+  "3ea39143829bd8c9": "Toujours allumée",
+  "8fbc8340606b3a80": "Impossible d’éteindre",
+  "1e5b7d3a563045d6": [
+    "Éteindre ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          "Éteindre ",
+          [
+            "count"
+          ],
+          " machines"
+        ],
+        "one": [
+          "Éteindre ",
+          [
+            "count"
+          ],
+          " machine"
+        ],
+        "other": [
+          "Éteindre ",
+          [
+            "count"
+          ],
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "Cette connexion n’est pas autorisée à l’éteindre",
+  "7bdb30c106f8f080": "Aucun fil en cours",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          [
+            "count"
+          ],
+          " fils en cours"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " fil en cours"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fils en cours"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Gardez le courant jusqu’à ce que toutes ces machines soient éteintes.",
+  "9d88a1621b43cc03": "Le travail ouvert est d’abord enregistré. Vous devrez rallumer la machine à la main.",
+  "580921906e2181e2": "Les fils en cours sont enregistrés et reprennent au prochain démarrage de la machine.",
+  "4acb531f4b31a8d6": "Les fils en cours sont enregistrés et s’arrêtent. Vous pourrez les reprendre plus tard.",
   "e49538809b0d2537": [
     "Cloner sur ",
     [
@@ -12100,6 +12172,7 @@
   "62b66356b58cb841": "Ouvrir les pull requests",
   "6e63446be265174c": "Ouvrir les tickets",
   "c239ef746faef305": "Utiliser T3 Code dans une autre app (MCP)",
+  "226b806a3aa0337a": "Éteindre des machines",
   "c4a57796810f295b": "Ouvrir les workflows",
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "43bf8f748f083289": "Activer la zone de travail suivante",
@@ -23365,6 +23438,21 @@
   "7f5a37821edc1814": "Autorisé",
   "86a2917f997a6e61": "Autoriser",
   "7293917d0331ceb3": "Impossible de vérifier les autorisations. Nous réessaierons automatiquement.",
+  "6c12f26a5d8d219a": "Extinction en cours",
+  "5afe389708432c2b": [
+    "Non connectées, donc non incluses : ",
+    [
+      "names"
+    ]
+  ],
+  "ba608e736096166a": "Fermer",
+  "59f1ccc9d0f19afd": "Éteindre",
+  "2a0930049f71067e": [
+    "Inclure ",
+    [
+      "machine"
+    ]
+  ],
   "7bf72c5da65c0021": "Impossible de mettre à jour la saisie vocale des annotations",
   "78c2fb198de6b9b1": "Navigation",
   "7a48cfcf7874524b": "Précédent",
@@ -35311,6 +35399,7 @@
   "c9830652a255727f": "connexions serveur backend local accès distant autorisations administratives portée liens d’appairage code qr clients autorisés sessions révoquer point de terminaison",
   "7a08bf5ecf7df3eb": "associer pair autre machine vps agents y travaillent transfert code d’appairage",
   "e20f0878193be8ee": "ajouter appairer backend hôte code ssh config agent tunnel enregistré t3 connect",
+  "11895c7b44e54477": "éteindre arrêter machine",
   "4bfcc5874edbfbc4": "Répartition de charge",
   "71d313d6073a3f20": "automatique machine environnement ressources cpu mémoire capacité préférence poids projets partagés",
   "27c0cd860622936f": "Partage des pull requests",

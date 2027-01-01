@@ -190,6 +190,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Opens Windows drive paths (`C:/x`): on Windows, and on Linux under WSL. Older servers omit it. */
   windowsDrivePaths: Schema.optionalKey(Schema.Boolean),
   environmentIcon: Schema.optionalKey(Schema.Boolean),
+  /** Server answers server.powerOff: its machine has the power-off helper and lets T3 Code run it. */
+  powerOff: Schema.optionalKey(Schema.Boolean),
   /** Settings accept `environmentName`, and the descriptor's label follows it live. */
   environmentName: Schema.optionalKey(Schema.Boolean),
   desktopAppUpdate: Schema.optionalKey(Schema.Boolean),
@@ -333,6 +335,19 @@ export function repositoryGroupingDisplayNameOf(identity: RepositoryIdentity): s
   return identity.origin
     ? (identity.origin.displayName ?? identity.origin.canonicalKey)
     : identity.displayName;
+}
+
+/** The power-off helper could not be run (`cause`) or refused (`exitCode`); the machine stays on. */
+export class HostPowerOffError extends Schema.TaggedError<HostPowerOffError>()(
+  "HostPowerOffError",
+  {
+    exitCode: Schema.NullOr(Schema.Number),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return "The power-off helper on that machine failed.";
+  }
 }
 
 export const ScopedProjectRef = Schema.Struct({

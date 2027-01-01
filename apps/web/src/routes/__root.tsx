@@ -20,7 +20,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
-import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
+import {
+  CustomSnoozeDialogHost,
+  PowerOffDialogHost,
+  UseInAnotherAppDialogHost,
+} from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { SpaceEditorDialogHost } from "../components/spaces/SpaceEditor";
@@ -228,6 +232,7 @@ function RootRouteBranch() {
       {isElectron ? <DesktopHostRequestNotice /> : null}
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
+      <PowerOffDialogHost />
       <ThreadVisitSync />
       {window.desktopBridge?.getClientPlatform?.() === "darwin" ? (
         <DesktopTaskActivityCoordinator />

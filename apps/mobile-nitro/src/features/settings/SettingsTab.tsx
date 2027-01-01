@@ -30,6 +30,7 @@ import { ConnectOnboardingScreen } from "./ConnectOnboardingScreen.tsx";
 import { EnvironmentScreen } from "./EnvironmentScreen.tsx";
 import { EnvironmentsScreen } from "./EnvironmentsScreen.tsx";
 import { LabsScreen } from "./LabsScreen.tsx";
+import { PowerOffScreen } from "./PowerOffScreen.tsx";
 import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
 import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
@@ -91,6 +92,7 @@ const StandardAboutScreen = standardSettings(AboutScreen);
 const StandardClientStorageScreen = standardSettings(ClientStorageScreen);
 const StandardDiagnosticsScreen = standardSettings(DiagnosticsScreen);
 const StandardLicenseDetailScreen = standardSettings(LicenseDetailScreen);
+const StandardPowerOffScreen = standardSettings(PowerOffScreen);
 const StandardLabsScreen = standardSettings(LabsScreen);
 const StandardUsageAccountScreen = standardSettings(UsageAccountScreen);
 
@@ -124,6 +126,12 @@ export function SettingsTab() {
         component={AddEnvironmentScreen}
         getId={() => "AddEnvironment"}
         options={{ title: m(msg("Add Environment")) }}
+      />
+      <SettingsStack.Screen
+        name="PowerOff"
+        component={StandardPowerOffScreen}
+        getId={() => "PowerOff"}
+        options={{ title: m(msg("Power off machines")) }}
       />
       <SettingsStack.Screen
         name="Notifications"

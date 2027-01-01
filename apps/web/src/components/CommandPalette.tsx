@@ -90,6 +90,7 @@ import {
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  PowerIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -138,6 +139,7 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
+import { powerOff } from "../state/powerOff";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
@@ -293,6 +295,7 @@ import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
+import { setPowerOffDialogOpen } from "./power/powerOffDialogStore";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -495,6 +498,7 @@ function OpenCommandPaletteDialog(props: {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
+  const powerOffOffered = useAtomValue(powerOff.offeredAtom);
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const [workspaceFolder] = useState(() =>
     props.openIntent?.kind === "change-workspace-folder" ? props.openIntent.target : null,
@@ -2188,6 +2192,17 @@ function OpenCommandPaletteDialog(props: {
       );
     },
   });
+
+  if (powerOffOffered) {
+    actionItems.push({
+      kind: "action",
+      value: "action:power-off",
+      searchTerms: ["power off", "shut down", "shutdown", "turn off", "machine", "power cut"],
+      title: gt`Power off machines`,
+      icon: <PowerIcon className={ITEM_ICON_CLASS} />,
+      run: async () => setPowerOffDialogOpen(true),
+    });
+  }
 
   if (workflowsReachable) {
     actionItems.push({

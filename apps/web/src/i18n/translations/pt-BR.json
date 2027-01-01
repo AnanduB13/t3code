@@ -11751,6 +11751,78 @@
     ]
   ],
   "3d7a303d3e2151e2": "Iniciando…",
+  "163e669a7cb64579": "Salvando o trabalho…",
+  "f11aaf8b1318f67b": "Desligando…",
+  "ddbbd5ef70adf9ef": "Desligada",
+  "3ea39143829bd8c9": "Ainda ligada",
+  "8fbc8340606b3a80": "Não foi possível desligar",
+  "1e5b7d3a563045d6": [
+    "Desligar ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquinas"
+        ],
+        "one": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquina"
+        ],
+        "other": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquinas"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "Esta conexão não tem permissão para desligá-la",
+  "7bdb30c106f8f080": "Nenhuma thread em execução",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          [
+            "count"
+          ],
+          " threads em execução"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " thread em execução"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " threads em execução"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Mantenha a energia ligada até que todas estas máquinas estejam desligadas.",
+  "9d88a1621b43cc03": "O trabalho aberto é salvo primeiro. Você precisa ligar a máquina de novo manualmente.",
+  "580921906e2181e2": "As threads em execução são salvas e continuam quando a máquina ligar de novo.",
+  "4acb531f4b31a8d6": "As threads em execução são salvas e param. Você pode continuá-las depois.",
   "e49538809b0d2537": [
     "Clonar em ",
     [
@@ -12205,6 +12277,7 @@
   "62b66356b58cb841": "Abrir pull requests",
   "6e63446be265174c": "Abrir issues",
   "c239ef746faef305": "Usar o T3 Code em outro app (MCP)",
+  "226b806a3aa0337a": "Desligar máquinas",
   "c4a57796810f295b": "Abrir workflows",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Focar a próxima área do workspace",
@@ -23508,6 +23581,21 @@
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "Não foi possível verificar as permissões. Vamos tentar novamente automaticamente.",
+  "6c12f26a5d8d219a": "Desligando",
+  "5afe389708432c2b": [
+    "Sem conexão, então não incluídas: ",
+    [
+      "names"
+    ]
+  ],
+  "ba608e736096166a": "Fechar",
+  "59f1ccc9d0f19afd": "Desligar",
+  "2a0930049f71067e": [
+    "Incluir ",
+    [
+      "machine"
+    ]
+  ],
   "7bf72c5da65c0021": "Não foi possível atualizar a entrada de voz da anotação",
   "78c2fb198de6b9b1": "Navegação",
   "7a48cfcf7874524b": "Voltar",
@@ -35463,6 +35551,7 @@
   "c9830652a255727f": "conexões servidor backend local remoto acesso administrativo permissões escopo links de pareamento código qr clientes autorizados sessões revogar endpoint",
   "7a08bf5ecf7df3eb": "vincular par outra máquina vps agentes trabalham lá transferir código de pareamento",
   "e20f0878193be8ee": "adicionar parear backend host código ssh config agente túnel salvo t3 connect",
+  "11895c7b44e54477": "desligar encerrar máquina",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "71d313d6073a3f20": "automático máquina ambiente recursos cpu memória capacidade preferência peso projetos compartilhados",
   "27c0cd860622936f": "Compartilhamento de pull requests",

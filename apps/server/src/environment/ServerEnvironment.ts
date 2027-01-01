@@ -31,6 +31,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
+import { detectPowerOffSupport } from "./HostPower.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
 import { detectServerEnvironmentMachineKind } from "./ServerEnvironmentMachine.ts";
 
@@ -202,6 +203,7 @@ export const make = Effect.gen(function* () {
     {
       label: resolveServerEnvironmentLabel({ cwdBaseName }),
       machine: detectServerEnvironmentMachineKind(),
+      powerOff: detectPowerOffSupport(),
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.forkScoped);
@@ -389,10 +391,13 @@ export const make = Effect.gen(function* () {
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
     getDescriptor: Effect.gen(function* () {
-      const [{ label: machineLabel, machine }, { agentActivityPublishing, alwaysOn }, name] =
-        yield* Effect.all([Fiber.join(hostMetadataFiber), runtimeFields, environmentName], {
-          concurrency: "unbounded",
-        });
+      const [
+        { label: machineLabel, machine, powerOff },
+        { agentActivityPublishing, alwaysOn },
+        name,
+      ] = yield* Effect.all([Fiber.join(hostMetadataFiber), runtimeFields, environmentName], {
+        concurrency: "unbounded",
+      });
       return {
         ...baseDescriptor,
         label: name || machineLabel,
@@ -402,7 +407,11 @@ export const make = Effect.gen(function* () {
           ...(machine === null ? {} : { machine }),
         },
         ...(alwaysOn === undefined ? {} : { alwaysOn }),
-        capabilities: { ...baseDescriptor.capabilities, agentActivityPublishing },
+        capabilities: {
+          ...baseDescriptor.capabilities,
+          agentActivityPublishing,
+          ...(powerOff ? { powerOff } : {}),
+        },
       };
     }),
   });

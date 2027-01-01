@@ -89,6 +89,7 @@ export type SettingsLinkScreen =
   | { readonly name: "Environments" }
   | { readonly name: "Environment"; readonly environmentId: string }
   | { readonly name: "AddEnvironment"; readonly pairingUrl?: string }
+  | { readonly name: "PowerOff" }
   | { readonly name: "ServerSettings"; readonly page: ServerSettingsPage }
   | { readonly name: "ScheduledTaskNew"; readonly environmentId?: string }
   | {
@@ -127,6 +128,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "": { name: "Settings" },
   environments: { name: "Environments" },
   "environment-new": { name: "AddEnvironment" },
+  "power-off": { name: "PowerOff" },
   notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },
   "thread-rows": { name: "ThreadRows" },

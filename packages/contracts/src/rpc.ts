@@ -1,3 +1,4 @@
+import { HostPowerOffError } from "./environment.ts";
 import { ProjectVariablesError, ProjectVariablesInput, ProjectVariableProblem } from "./project.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -728,6 +729,7 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
+  serverPowerOff: "server.powerOff",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
@@ -1297,6 +1299,12 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
+});
+
+/** Answers once the power-off has started; the connection drops moments later. */
+const WsServerPowerOffRpc = Rpc.make(WS_METHODS.serverPowerOff, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([HostPowerOffError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -3113,6 +3121,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadGoalSetRpc,
   WsThreadGoalClearRpc,
   WsServerReclaimDatabaseSpaceRpc,
+  WsServerPowerOffRpc,
   WsProjectVariablesRpc,
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,

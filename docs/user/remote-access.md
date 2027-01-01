@@ -66,6 +66,12 @@ On web and desktop with 2+ connected machines, enable **Settings → Environment
 
 T3 Code learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
+### Power off machines
+
+Before a power cut, power off several machines at once: choose **Power off machines** in the command palette or in **Settings → Environments** on any client. Pick the machines and confirm. Open work is saved first, and running threads continue when the machine starts again if its update setting for continuing threads is on. Keep the power on until each machine shows **Off**, and switch the machines on again by hand.
+
+T3 Code offers this for a Linux machine where its administrator installed an executable `/usr/local/sbin/safe-poweroff` and a `sudo` rule that lets the T3 Code user run it without a password. The command starts a clean power-off and returns; with `--check` it exits 0 without powering off. Restart T3 Code after installing it. Your device also needs permission to maintain that environment.
+
 ## Desktop-managed SSH
 
 In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). T3 Code downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host, starts or reuses a server, and manages port forwarding automatically.

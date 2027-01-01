@@ -82,6 +82,7 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "Environments":
     case "Environment":
     case "AddEnvironment":
+    case "PowerOff":
       return "environments";
     case "Notifications":
       return "notifications";
@@ -209,6 +210,8 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`pair`,
             msg({ context: "settings search keyword" })`add environment`,
             msg({ context: "settings search keyword" })`remote`,
+            msg({ context: "settings search keyword" })`power off`,
+            msg({ context: "settings search keyword" })`shut down`,
             "tailscale",
           ],
           open: openPage("Environments"),

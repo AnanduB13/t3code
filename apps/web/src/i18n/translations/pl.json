@@ -15728,6 +15728,91 @@
     ]
   ],
   "3d7a303d3e2151e2": "Uruchamianie…",
+  "163e669a7cb64579": "Zapisywanie pracy…",
+  "f11aaf8b1318f67b": "Wyłączanie…",
+  "ddbbd5ef70adf9ef": "Wyłączony",
+  "3ea39143829bd8c9": "Nadal włączony",
+  "8fbc8340606b3a80": "Nie udało się wyłączyć",
+  "1e5b7d3a563045d6": [
+    "Wyłącz ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputery"
+        ],
+        "many": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputerów"
+        ],
+        "one": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputer"
+        ],
+        "other": [
+          "Wyłącz ",
+          [
+            "count"
+          ],
+          " komputera"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "To połączenie nie może go wyłączyć",
+  "7bdb30c106f8f080": "Brak działających wątków",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " działające wątki"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " działających wątków"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " działający wątek"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " działającego wątku"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Nie odcinaj zasilania, dopóki wszystkie te komputery się nie wyłączą.",
+  "9d88a1621b43cc03": "Otwarta praca zostanie najpierw zapisana. Komputer trzeba potem włączyć ręcznie.",
+  "580921906e2181e2": "Działające wątki zostaną zapisane i będą kontynuowane po ponownym uruchomieniu komputera.",
+  "4acb531f4b31a8d6": "Działające wątki zostaną zapisane i zatrzymane. Możesz je później kontynuować.",
   "e49538809b0d2537": [
     "Klonuj na ",
     [
@@ -16230,6 +16315,7 @@
   "62b66356b58cb841": "Otwórz pull requesty",
   "6e63446be265174c": "Otwórz zgłoszenia",
   "c239ef746faef305": "Użyj T3 Code w innej aplikacji (MCP)",
+  "226b806a3aa0337a": "Wyłącz komputery",
   "c4a57796810f295b": "Otwórz przepływy pracy",
   "cb786d50180baabf": "Otwórz użycie",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
@@ -28911,6 +28997,21 @@
   "7f5a37821edc1814": "Dozwolone",
   "86a2917f997a6e61": "Zezwól",
   "7293917d0331ceb3": "Nie udało się sprawdzić uprawnień. Spróbujemy ponownie automatycznie.",
+  "6c12f26a5d8d219a": "Wyłączanie",
+  "5afe389708432c2b": [
+    "Brak połączenia, więc pominięto: ",
+    [
+      "names"
+    ]
+  ],
+  "ba608e736096166a": "Zamknij",
+  "59f1ccc9d0f19afd": "Wyłącz",
+  "2a0930049f71067e": [
+    "Uwzględnij ",
+    [
+      "machine"
+    ]
+  ],
   "7bf72c5da65c0021": "Nie udało się zaktualizować wprowadzania głosowego adnotacji",
   "78c2fb198de6b9b1": "Nawigacja",
   "7a48cfcf7874524b": "Wstecz",
@@ -42134,6 +42235,7 @@
   "c9830652a255727f": "połączenia serwer backend lokalny zdalny dostęp administracyjne uprawnienia zakres parowanie linki kod qr autoryzowani klienci sesje cofnij punkt końcowy",
   "7a08bf5ecf7df3eb": "link peer inna maszyna vps agenci praca tam przekazanie kod parowania",
   "e20f0878193be8ee": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany t3 connect",
+  "11895c7b44e54477": "wyłącz zamknij system komputer",
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "71d313d6073a3f20": "automatyczne maszyna środowisko zasoby cpu pamięć pojemność preferencja waga współdzielone projekty",
   "27c0cd860622936f": "Udostępnianie pull requestów",

@@ -11,13 +11,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 
+import { ListRow as SettingsNavigationRow } from "../../components/ui/ListRow";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSection } from "./components/SettingsSection";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { splitEnvironmentSections } from "../connection/environmentSections";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { powerOff } from "../../state/powerOff";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -40,6 +43,7 @@ export function SettingsEnvironmentsRouteScreen() {
     onUpdateEnvironment,
   } = useRemoteConnections();
   const navigation = useNavigation();
+  const powerOffOffered = useAtomValue(powerOff.offeredAtom);
   const insets = useSafeAreaInsets();
   const environmentSections = splitEnvironmentSections({
     connectedEnvironments,
@@ -204,6 +208,17 @@ export function SettingsEnvironmentsRouteScreen() {
               }
             : {})}
         />
+        {powerOffOffered ? (
+          <View className="mt-5">
+            <SettingsSection>
+              <SettingsNavigationRow
+                icon="power"
+                label={gt`Power off machines`}
+                onPress={() => navigation.navigate("SettingsPowerOff")}
+              />
+            </SettingsSection>
+          </View>
+        ) : null}
         <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>

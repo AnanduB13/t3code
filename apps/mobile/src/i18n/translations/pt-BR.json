@@ -1589,6 +1589,7 @@
   "3ef2f40a87c9dfca": "Threads arquivadas",
   "2ea232f9a98b7594": "Alternar inspetor",
   "674a06a6b0479a5a": "Alternar barra lateral",
+  "226b806a3aa0337a": "Desligar máquinas",
   "c3f232dde5df8094": "Mostrar todos os projetos",
   "efd5a9c2c0e5e3a9": [
     "Mudar para o espaço ",
@@ -4099,6 +4100,19 @@
     ],
     " para receber notificações neste dispositivo."
   ],
+  "bd2447b327f06052": "Nenhuma máquina conectada pode ser desligada daqui.",
+  "5afe389708432c2b": [
+    "Sem conexão, então não incluídas: ",
+    [
+      "names"
+    ]
+  ],
+  "d96b0e3c87800a74": [
+    "Toque de novo: ",
+    [
+      "action"
+    ]
+  ],
   "6ed1f6ebea9e3f63": "Enviar mensagem",
   "8470a9e904d9ecd6": [
     [
@@ -4632,6 +4646,8 @@
   "9689e15f797be904": "parear",
   "e1bd85c4f298dc02": "adicionar ambiente",
   "b7fb5519c4fee282": "remoto",
+  "3109556a01fc1acf": "desligar",
+  "c547cab2eb173cea": "encerrar",
   "09c824c2dfe2fb8c": "Notificações",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "alertas",
@@ -14626,6 +14642,77 @@
   ],
   "16fdda75ed209332": "O ambiente não tem sessão.",
   "73697a9ce78c8797": "O ambiente de origem não está conectado.",
+  "163e669a7cb64579": "Salvando o trabalho…",
+  "ddbbd5ef70adf9ef": "Desligada",
+  "3ea39143829bd8c9": "Ainda ligada",
+  "8fbc8340606b3a80": "Não foi possível desligar",
+  "1e5b7d3a563045d6": [
+    "Desligar ",
+    [
+      "machine"
+    ]
+  ],
+  "5445c0acc3f3ffc2": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquinas"
+        ],
+        "one": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquina"
+        ],
+        "other": [
+          "Desligar ",
+          [
+            "count"
+          ],
+          " máquinas"
+        ]
+      }
+    ]
+  ],
+  "ba649d86287f4873": "Esta conexão não tem permissão para desligá-la",
+  "7bdb30c106f8f080": "Nenhuma thread em execução",
+  "db945c09a971afde": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          [
+            "count"
+          ],
+          " threads em execução"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " thread em execução"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " threads em execução"
+        ]
+      }
+    ]
+  ],
+  "582a65279c3cb726": "Mantenha a energia ligada até que todas estas máquinas estejam desligadas.",
+  "9d88a1621b43cc03": "O trabalho aberto é salvo primeiro. Você precisa ligar a máquina de novo manualmente.",
+  "580921906e2181e2": "As threads em execução são salvas e continuam quando a máquina ligar de novo.",
+  "4acb531f4b31a8d6": "As threads em execução são salvas e param. Você pode continuá-las depois.",
   "a4737907fab5726a": "A pasta das threads sem projeto ainda não chegou a este dispositivo. Tente novamente.",
   "c4b7304c1507325a": [
     [
@@ -21282,6 +21369,7 @@
   "dfabc4c20ab78d41": "Nenhuma licença corresponde a essa pesquisa.",
   "3cb585534932b731": "Este aviso de licença não está disponível.",
   "df2361ee48971150": "Código-fonte do projeto",
+  "59f1ccc9d0f19afd": "Desligar",
   "29a061fbe49d10e2": "Falha ao atualizar o projeto",
   "968bcc4426330d6d": "Esta conexão não pode mais alterá-lo.",
   "0a024541e6199e37": [

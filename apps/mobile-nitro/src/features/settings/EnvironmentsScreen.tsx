@@ -12,7 +12,9 @@ import { useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { cloudAccountAtom, relayEnvironmentDiscovery } from "../../state/cloud.ts";
 import { environmentPresentations } from "../../state/environments.ts";
+import { powerOff } from "../../state/powerOff.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
@@ -26,6 +28,7 @@ export function EnvironmentsScreen() {
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const presentations = [...useAtomValue(environmentPresentations.presentationsAtom).values()];
   const signedIn = useAtomValue(cloudAccountAtom) !== null;
+  const powerOffOffered = useAtomValue(powerOff.offeredAtom);
   const [refreshing, setRefreshing] = useState(false);
   const pinned = presentations.filter((presentation) => presentation.entry.pinned === true);
   const local = presentations.filter(
@@ -161,6 +164,18 @@ export function EnvironmentsScreen() {
           )
         ) : null}
         <CloudEnvironmentRows key="cloud" connected={cloud} onOpenEnvironment={open} />
+        {powerOffOffered ? (
+          <View key="power-off" layout={{ paddingTop: 20 }}>
+            <GroupedSection>
+              <GroupedRow
+                icon="power"
+                title={m(msg("Power off machines"))}
+                chevron
+                onPress={() => navigation.push("PowerOff", undefined)}
+              />
+            </GroupedSection>
+          </View>
+        ) : null}
       </ScrollPage>
     </View>
   );
