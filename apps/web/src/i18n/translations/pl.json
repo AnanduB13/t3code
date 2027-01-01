@@ -16223,6 +16223,8 @@
   "9f8126ae246984b2": "Sesja agenta zostanie uruchomiona ponownie",
   "d9bbb9ad8b910a4f": "Twoja następna wiadomość zrestartuje agenta. Ta rozmowa zostanie zachowana.",
   "8253bf01dd74b3f5": "Przejdź do pliku",
+  "21e4c14ff404a93f": "Przełącz przestrzeń",
+  "41f15351cf357553": "Przestrzenie",
   "a98430e73239726f": "Dodaj projekt",
   "5e80a98bcdfca4b7": "Otwórz folder WSL",
   "62b66356b58cb841": "Otwórz pull requesty",
@@ -18200,6 +18202,7 @@
   "9fc9c45ad6a9bd17": "Działanie na wątku niedostępne",
   "c09ae2eda0c0bdb5": "To połączenie nie może zmieniać jednego lub więcej wybranych wątków.",
   "b80b9f86f2172c46": "Wszystkie projekty",
+  "ad4fdbb3ec94ff04": "Nowa przestrzeń",
   "7f1ecb85ce32596b": "Nie udało się skopiować gałęzi",
   "373e4ba119612e4e": "Nie udało się skopiować identyfikatora wątku",
   "98fc8937fe327596": "Tytuł wątku nie może być pusty",
@@ -18392,6 +18395,12 @@
       "projects"
     ]
   ],
+  "e2fdbb585b6bd605": [
+    "Wszystko w: ",
+    [
+      "space"
+    ]
+  ],
   "055d31a92a3431ab": [
     [
       "projects"
@@ -18399,6 +18408,15 @@
     " · ",
     [
       "environments"
+    ]
+  ],
+  "9ededa7426686378": [
+    [
+      "space"
+    ],
+    ". ",
+    [
+      "filter"
     ]
   ],
   "985e9f1dac7c604e": "Szukaj projektów",
@@ -18409,6 +18427,8 @@
       "project"
     ]
   ],
+  "c15d97d9655f77c7": "Edytuj przestrzeń",
+  "05408ed28b9b8cb0": "Nowa przestrzeń…",
   "67869bdb794465ef": "Wyniki wyszukiwania wątków",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątków",
   "783b07af89f80cc1": "Nie znaleziono wątków",
@@ -18424,6 +18444,12 @@
     "Nie ma jeszcze wątków w ",
     [
       "project"
+    ]
+  ],
+  "cdd49e83d686ad0e": [
+    "Pokaż wszystko w: ",
+    [
+      "space"
     ]
   ],
   "9d9449dceadb1b2c": [
@@ -18472,6 +18498,8 @@
   "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
+  "2cc98283d6aa1cf4": "W tej przestrzeni nie ma jeszcze projektów",
+  "e0b2d7b6656d3147": "Wybierz projekty",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
   "2c9a9539e606d4fd": "Brak wątków w wybranych środowiskach",
   "84fa7d3765db7e84": "Nie ma jeszcze wątków",
@@ -35575,6 +35603,8 @@
   "2f33fd4ba878579a": "Kolejka: Wyślij pierwszą wiadomość w kolejce",
   "f86dc7ceaa1160a9": "Kolejka: Edytuj ostatnią wiadomość w kolejce",
   "7becdc6f3255bcdb": "Panel boczny: Przełącz",
+  "493dcdfc0c4064e8": "Przestrzenie: Poprzednia",
+  "616d21c26c3aa9c8": "Przestrzenie: Następna",
   "a18ad75272919742": "Ostatnie wątki: Następny",
   "ce5ca2a15e248983": "Ostatnie wątki: Poprzedni",
   "1f7a97cb2d7aeefd": "Nawigacja: Wstecz",
@@ -43962,6 +43992,55 @@
     ],
     " ponownie z przycisku aktualizacji."
   ],
+  "14860e8cd952d1ca": "Przenieś w lewo",
+  "fd3cae74f96bbb15": "Przenieś w prawo",
+  "d26eea97dbb825e3": "Usuń przestrzeń…",
+  "f7c54a6afb209426": [
+    [
+      "space"
+    ],
+    ", nieprzeczytane"
+  ],
+  "90e4b71671537ccc": [
+    "Usunąć przestrzeń „",
+    [
+      "space"
+    ],
+    "”?"
+  ],
+  "f20e3458be7cf593": "Jej projekty i wątki nie zostaną usunięte.",
+  "cb92b667c2424718": "Zmień ikonę",
+  "0eba1e7dd90e7266": "Nazwij tę przestrzeń",
+  "7b4e4f1f7fe04710": "Nazwa przestrzeni",
+  "efd62ce1883a6fc8": [
+    "Masz już przestrzeń o nazwie ",
+    [
+      "space"
+    ],
+    "."
+  ],
+  "b647f53a6b1b9128": "Ikona",
+  "42c550438a206e01": "Kolor",
+  "aba29e77e52bca46": "Usuń",
+  "8c2b1f7bc9a83c90": "Utwórz przestrzeń",
+  "5f14c83770aa8c5c": "Nowa przestrzeń",
+  "ae2f85926a95d8bf": "Edytuj przestrzeń",
+  "6b841cf85aff8f33": "Gwiazda",
+  "6649e4c86294ed56": "Teczka",
+  "3945d5605495e9a5": "Dom",
+  "1b1882239c3f9576": "Gamepad",
+  "9ddb5a7e9b793dec": "Gałąź",
+  "e74e1f77ec412ea6": "Rakieta",
+  "a7903d464529a40c": "Kolba",
+  "4c3f69ce3c0cafb4": "Paleta",
+  "afa7aee939b654d6": "Książka",
+  "1b1040ff5dec67d6": "Biret",
+  "ebc2b6d2436a0b93": "Serwer",
+  "ff06e9b54b76faef": "Telefon",
+  "c5ed7f760e8d5764": "Muzyka",
+  "78163c2ab9d3df19": "Samolot",
+  "fabd280244dc9734": "Serce",
+  "81e9a4e09e69845d": "Warstwy",
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": [
@@ -47395,6 +47474,7 @@
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",
+  "a3f22eb7acca6efd": "Pokaż projekt w przestrzeniach",
   "cb04f5bd09d10808": "Untitled Hermes chat",
   "a55b4c70960b6fd9": "Hermes connected",
   "9e2316fb7068944d": "Hermes connecting",

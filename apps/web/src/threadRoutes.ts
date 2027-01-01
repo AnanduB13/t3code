@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
@@ -14,6 +14,11 @@ export type ThreadRouteTarget =
       kind: "draft";
       draftId: DraftId;
     };
+
+export function threadRouteTargetKey(target: ThreadRouteTarget | null) {
+  if (!target) return null;
+  return target.kind === "server" ? scopedThreadKey(target.threadRef) : target.draftId;
+}
 
 type DraftThreadRouteState = {
   environmentId: EnvironmentId;

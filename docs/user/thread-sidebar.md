@@ -75,6 +75,17 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
+### Group projects into Spaces
+
+On web and desktop, a Space is a named set of projects, such as Work or Open Source. Opening one shows only its projects and their threads, and brings back the thread, project filter, and scroll position you left there. To create the first one, choose **New Space** from the project dropdown or the command palette. After that, your Spaces stay in a row above the search field.
+
+- **Switch**: Click a Space, swipe sideways over the sidebar with a trackpad, press `mod+alt+,` or `mod+alt+.`, or choose **Switch Space** in the command palette. A dot marks a Space with an unread thread.
+- **Filter or edit**: Click the Space's name above the list. Click its icon again to clear the filter.
+- **Arrange**: Drag a Space to move it, or right-click it to edit, move, or delete it. Deleting a Space keeps its projects and threads.
+- **Add projects**: A project can be in several Spaces. One you add while a Space is open joins it. To change this later, edit the Space, or open a thread's menu and choose **Organize → Show project in Spaces**.
+
+Projects in no Space appear under **All projects**. Opening a thread from a notification or a link switches to a Space that has its project. Spaces are saved in each browser or desktop app and don't sync between devices. They aren't available in the mobile app yet.
+
 ### Working section (beta)
 
 Enabled by default on web and desktop, and off by default on mobile, where working threads stay in the list with how long they have been running. Change it in **Settings → General → Working section**, per device. With the section on, unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.

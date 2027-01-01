@@ -31,7 +31,11 @@ function isFileDrag(event: DragEvent) {
  * this zone then stays hidden and only picks up folders from the drop.
  * Browsers expose no absolute paths, so only the desktop app can add them.
  */
-export function SidebarFolderDrop(props: { children: ReactNode }) {
+export function SidebarFolderDrop(props: {
+  children: ReactNode;
+  /** Sideways trackpad swipes over the sidebar switch Spaces instead of going back and forward. */
+  spaceSwipe?: boolean;
+}) {
   const gt = useGT();
   const [isActive, setIsActive] = useState(false);
   const openLocalWorkspace = useOpenLocalWorkspace();
@@ -97,7 +101,8 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
 
   return (
     <div
-      className="relative flex min-h-0 flex-1 flex-col"
+      className="relative isolate flex min-h-0 flex-1 flex-col"
+      data-space-swipe={props.spaceSwipe ? "" : undefined}
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {

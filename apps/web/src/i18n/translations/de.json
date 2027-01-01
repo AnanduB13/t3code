@@ -12113,6 +12113,8 @@
   "9f8126ae246984b2": "Die Agentensitzung wird neu gestartet",
   "d9bbb9ad8b910a4f": "Deine nächste Nachricht startet den Agenten neu. Diese Unterhaltung bleibt erhalten.",
   "8253bf01dd74b3f5": "Gehe zu Datei",
+  "21e4c14ff404a93f": "Bereich wechseln",
+  "41f15351cf357553": "Bereiche",
   "a98430e73239726f": "Projekt hinzufügen",
   "5e80a98bcdfca4b7": "WSL-Ordner öffnen",
   "62b66356b58cb841": "Pull Requests öffnen",
@@ -13951,6 +13953,7 @@
   "9fc9c45ad6a9bd17": "Thread-Aktion nicht verfügbar",
   "c09ae2eda0c0bdb5": "Diese Verbindung kann einen oder mehrere der ausgewählten Threads nicht ändern.",
   "b80b9f86f2172c46": "Alle Projekte",
+  "ad4fdbb3ec94ff04": "Neuer Bereich",
   "7f1ecb85ce32596b": "Branch konnte nicht kopiert werden",
   "373e4ba119612e4e": "Thread-ID konnte nicht kopiert werden",
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
@@ -14095,6 +14098,12 @@
       "projects"
     ]
   ],
+  "e2fdbb585b6bd605": [
+    "Alles in ",
+    [
+      "space"
+    ]
+  ],
   "055d31a92a3431ab": [
     [
       "projects"
@@ -14102,6 +14111,15 @@
     " · ",
     [
       "environments"
+    ]
+  ],
+  "9ededa7426686378": [
+    [
+      "space"
+    ],
+    ". ",
+    [
+      "filter"
     ]
   ],
   "985e9f1dac7c604e": "Projekte durchsuchen",
@@ -14112,6 +14130,8 @@
       "project"
     ]
   ],
+  "c15d97d9655f77c7": "Bereich bearbeiten",
+  "05408ed28b9b8cb0": "Neuer Bereich…",
   "67869bdb794465ef": "Suchergebnisse für Threads",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "783b07af89f80cc1": "Keine Threads gefunden",
@@ -14128,6 +14148,13 @@
     [
       "project"
     ]
+  ],
+  "cdd49e83d686ad0e": [
+    "Alles in ",
+    [
+      "space"
+    ],
+    " anzeigen"
   ],
   "9d9449dceadb1b2c": [
     [
@@ -14159,6 +14186,8 @@
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "6392f9e0f61ae70c": "Noch keine Projekte",
+  "2cc98283d6aa1cf4": "Noch keine Projekte in diesem Bereich",
+  "e0b2d7b6656d3147": "Projekte auswählen",
   "19df05d390e2c3ae": "Alle Projekte anzeigen",
   "2c9a9539e606d4fd": "Keine Threads in den ausgewählten Umgebungen",
   "84fa7d3765db7e84": "Noch keine Threads",
@@ -29367,6 +29396,8 @@
   "2f33fd4ba878579a": "Warteschlange: Erste eingereihte Nachricht senden",
   "f86dc7ceaa1160a9": "Warteschlange: Letzte eingereihte Nachricht bearbeiten",
   "7becdc6f3255bcdb": "Seitenleiste: Umschalten",
+  "493dcdfc0c4064e8": "Bereiche: Vorheriger",
+  "616d21c26c3aa9c8": "Bereiche: Nächster",
   "a18ad75272919742": "Letzte Threads: Nächster",
   "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
   "1f7a97cb2d7aeefd": "Navigation: Zurück",
@@ -36757,6 +36788,55 @@
     ],
     " erneut über die Update-Schaltfläche."
   ],
+  "14860e8cd952d1ca": "Nach links verschieben",
+  "fd3cae74f96bbb15": "Nach rechts verschieben",
+  "d26eea97dbb825e3": "Bereich löschen…",
+  "f7c54a6afb209426": [
+    [
+      "space"
+    ],
+    ", ungelesen"
+  ],
+  "90e4b71671537ccc": [
+    "Bereich „",
+    [
+      "space"
+    ],
+    "“ löschen?"
+  ],
+  "f20e3458be7cf593": "Seine Projekte und Threads werden nicht gelöscht.",
+  "cb92b667c2424718": "Symbol ändern",
+  "0eba1e7dd90e7266": "Bereich benennen",
+  "7b4e4f1f7fe04710": "Name des Bereichs",
+  "efd62ce1883a6fc8": [
+    "Du hast bereits einen Bereich namens ",
+    [
+      "space"
+    ],
+    "."
+  ],
+  "b647f53a6b1b9128": "Symbol",
+  "42c550438a206e01": "Farbe",
+  "aba29e77e52bca46": "Löschen",
+  "8c2b1f7bc9a83c90": "Bereich erstellen",
+  "5f14c83770aa8c5c": "Neuer Bereich",
+  "ae2f85926a95d8bf": "Bereich bearbeiten",
+  "6b841cf85aff8f33": "Stern",
+  "6649e4c86294ed56": "Aktentasche",
+  "3945d5605495e9a5": "Haus",
+  "1b1882239c3f9576": "Gamepad",
+  "9ddb5a7e9b793dec": "Verzweigung",
+  "e74e1f77ec412ea6": "Rakete",
+  "a7903d464529a40c": "Kolben",
+  "4c3f69ce3c0cafb4": "Palette",
+  "afa7aee939b654d6": "Buch",
+  "1b1040ff5dec67d6": "Doktorhut",
+  "ebc2b6d2436a0b93": "Server",
+  "ff06e9b54b76faef": "Telefon",
+  "c5ed7f760e8d5764": "Musik",
+  "78163c2ab9d3df19": "Flugzeug",
+  "fabd280244dc9734": "Herz",
+  "81e9a4e09e69845d": "Ebenen",
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": [
@@ -39884,6 +39964,7 @@
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",
+  "a3f22eb7acca6efd": "Projekt in Bereichen anzeigen",
   "cb04f5bd09d10808": "Untitled Hermes chat",
   "a55b4c70960b6fd9": "Hermes connected",
   "9e2316fb7068944d": "Hermes connecting",

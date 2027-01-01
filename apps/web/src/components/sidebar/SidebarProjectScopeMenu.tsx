@@ -7,7 +7,16 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, CircleDashedIcon, FolderIcon, SettingsIcon } from "lucide-react";
+import type { Space } from "@t3tools/client-runtime/state/spaces";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CircleDashedIcon,
+  FolderIcon,
+  LayersIcon,
+  PencilIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -45,6 +54,7 @@ import {
   ComboboxTrigger,
 } from "../ui/combobox";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
+import { SpaceIcon } from "../spaces/SpaceIcon";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 const ALL_PROJECTS_SCOPE_VALUE = "all";
@@ -136,6 +146,13 @@ export interface SidebarProjectScopeMenuProps {
   readonly onSetProjectScopeKeys: (keys: readonly string[]) => void;
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (projectGroup: SidebarProjectSnapshot) => void;
+  /**
+   * Set once Spaces exist: the trigger is then the list's heading and names the open Space, or
+   * all projects for null.
+   */
+  readonly heading?: { readonly space: Space | null } | undefined;
+  /** Edits the open Space, or creates one when none is open. */
+  readonly onEditSpace: (spaceId: string | null) => void;
 }
 
 /**
@@ -159,7 +176,10 @@ export function SidebarProjectScopeMenu({
   onSetProjectScopeKeys,
   onToggleProjectScopeKey,
   onOpenProjectSettings,
+  heading,
+  onEditSpace,
 }: SidebarProjectScopeMenuProps) {
+  const space = heading?.space ?? null;
   const gt = useGT();
   const selected = environments.filter(
     (environment) => !excludedEnvironmentIds.has(environment.environmentId),
@@ -195,6 +215,8 @@ export function SidebarProjectScopeMenu({
   const combobox = useVirtualizedCombobox();
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
   const suppressNextScopeChangeRef = useRef(false);
+  // The editor opens after this popup has closed, or handing focus back would close it again.
+  const editSpaceAfterCloseRef = useRef(false);
 
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
@@ -256,7 +278,9 @@ export function SidebarProjectScopeMenu({
         });
 
   const labelForKey = (key: string) => {
-    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
+    if (key === ALL_PROJECTS_SCOPE_VALUE) {
+      return space ? gt`Everything in ${{ space: space.name }}` : gt`All projects`;
+    }
     return projectGroupByScopeKey.get(key)?.displayName ?? key;
   };
 
@@ -293,7 +317,11 @@ export function SidebarProjectScopeMenu({
     scopeGroups,
     projectActivityByScopeKey,
     allProjectsActivity,
+    space,
   };
+  const triggerLabel = filtered
+    ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
+    : projectLabel;
 
   return (
     <Combobox
@@ -313,7 +341,11 @@ export function SidebarProjectScopeMenu({
         dispatchMenu({ type: "open-changed", open });
       }}
       onOpenChangeComplete={(open) => {
-        if (!open) setPopupMounted(false);
+        if (open) return;
+        setPopupMounted(false);
+        if (!editSpaceAfterCloseRef.current) return;
+        editSpaceAfterCloseRef.current = false;
+        onEditSpace(space?.id ?? null);
       }}
       onItemHighlighted={(key, eventDetails) => {
         combobox.onItemHighlighted(menuState.open, key, eventDetails);
@@ -340,16 +372,37 @@ export function SidebarProjectScopeMenu({
     >
       <ComboboxTrigger
         render={
-          <SidebarHeaderIconButton
-            label={
-              filtered
-                ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
-                : projectLabel
-            }
-          />
+          heading ? (
+            <button
+              type="button"
+              aria-label={gt`${{ space: space?.name ?? gt`All projects` }}. ${{ filter: triggerLabel }}`}
+              className="group/space-heading flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            />
+          ) : (
+            <SidebarHeaderIconButton label={triggerLabel} />
+          )
         }
       >
-        {scopedProjectGroups.length > 1 ? (
+        {heading ? (
+          <>
+            <span className="truncate font-semibold text-sidebar-foreground" dir="auto">
+              {space ? space.name : gt`All projects`}
+              {scopedProjectGroups.length > 0 ? (
+                <span className="font-normal text-sidebar-muted-foreground">
+                  {" / "}
+                  <bdi>{scopedProjectGroups.map((project) => project.displayName).join(", ")}</bdi>
+                </span>
+              ) : null}
+            </span>
+            {filtered ? (
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+            ) : null}
+            <ChevronDownIcon
+              aria-hidden
+              className="size-3.5 shrink-0 text-sidebar-muted-foreground/70 group-hover/space-heading:text-sidebar-foreground"
+            />
+          </>
+        ) : scopedProjectGroups.length > 1 ? (
           <span className="flex shrink-0">
             {scopedProjectGroups.slice(0, 2).map((project, index) => (
               <span
@@ -380,7 +433,7 @@ export function SidebarProjectScopeMenu({
         ) : (
           <FolderIcon className="size-4" />
         )}
-        {filtered ? (
+        {filtered && !heading ? (
           <span
             aria-hidden
             className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar"
@@ -480,13 +533,15 @@ export function SidebarProjectScopeMenu({
                       className="size-4 shrink-0"
                       defer
                     />
+                  ) : space ? (
+                    <SpaceIcon icon={space.icon} className="size-4 shrink-0" />
                   ) : (
                     <FolderIcon className="size-4 shrink-0" />
                   )}
                 </ProjectScopeRowIcon>
                 <span
                   className="min-w-0 truncate text-sm"
-                  dir={project ? textDirection(label) : undefined}
+                  dir={project || space ? textDirection(label) : undefined}
                 >
                   {label}
                 </span>
@@ -550,6 +605,26 @@ export function SidebarProjectScopeMenu({
             primaryEnvironmentId={primaryEnvironmentId}
             onChange={onChangeEnvironmentFilter}
           />
+        ) : null}
+        {space || !heading ? (
+          <div className="border-t p-1">
+            <button
+              type="button"
+              onClick={() => {
+                editSpaceAfterCloseRef.current = true;
+                combobox.clearHighlight();
+                dispatchMenu({ type: "open-changed", open: false });
+              }}
+              className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-7 sm:text-sm"
+            >
+              {space ? (
+                <PencilIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              )}
+              {space ? gt`Edit Space` : gt`New Space…`}
+            </button>
+          </div>
         ) : null}
       </ComboboxPopup>
     </Combobox>

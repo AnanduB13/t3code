@@ -10,6 +10,7 @@ import { useMessages, msg } from "gt-react";
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
 
 import { newProjectId } from "../lib/utils";
+import { useSpacesStore } from "../spacesStore";
 import { readProjects, waitForProject } from "../state/entities";
 import { readEnvironment, useEnvironmentConnectedWithConfig } from "../state/environments";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -97,6 +98,7 @@ export function useOpenLocalWorkspace() {
             reportProjectFailure(m(msg("Failed to unarchive project")), result, m),
           );
         }
+        useSpacesStore.getState().addProjectToActiveSpace(projectRef);
         return openThread(projectRef);
       },
     });

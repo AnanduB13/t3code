@@ -12216,6 +12216,8 @@
   "9f8126ae246984b2": "Agent session will restart",
   "d9bbb9ad8b910a4f": "Your next message restarts the agent. This conversation is kept.",
   "8253bf01dd74b3f5": "Go to file",
+  "21e4c14ff404a93f": "Switch Space",
+  "41f15351cf357553": "Spaces",
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
   "62b66356b58cb841": "Open pull requests",
@@ -14035,6 +14037,7 @@
   "9fc9c45ad6a9bd17": "Thread action unavailable",
   "c09ae2eda0c0bdb5": "This connection cannot change one or more selected threads.",
   "b80b9f86f2172c46": "All projects",
+  "ad4fdbb3ec94ff04": "New Space",
   "7f1ecb85ce32596b": "Failed to copy branch",
   "373e4ba119612e4e": "Failed to copy thread ID",
   "98fc8937fe327596": "Thread title cannot be empty",
@@ -14185,6 +14188,12 @@
       "projects"
     ]
   ],
+  "e2fdbb585b6bd605": [
+    "Everything in ",
+    [
+      "space"
+    ]
+  ],
   "055d31a92a3431ab": [
     [
       "projects"
@@ -14192,6 +14201,15 @@
     " · ",
     [
       "environments"
+    ]
+  ],
+  "9ededa7426686378": [
+    [
+      "space"
+    ],
+    ". ",
+    [
+      "filter"
     ]
   ],
   "985e9f1dac7c604e": "Search projects",
@@ -14202,6 +14220,8 @@
       "project"
     ]
   ],
+  "c15d97d9655f77c7": "Edit Space",
+  "05408ed28b9b8cb0": "New Space…",
   "67869bdb794465ef": "Thread search results",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "783b07af89f80cc1": "No threads found",
@@ -14219,6 +14239,12 @@
       "project"
     ],
     " yet"
+  ],
+  "cdd49e83d686ad0e": [
+    "Show everything in ",
+    [
+      "space"
+    ]
   ],
   "9d9449dceadb1b2c": [
     [
@@ -14252,6 +14278,8 @@
   "b655b62eded46c1a": "Could not load older threads. Retry",
   "08ff4b5e32bc46b8": "No matching projects.",
   "6392f9e0f61ae70c": "No projects yet",
+  "2cc98283d6aa1cf4": "No projects in this Space yet",
+  "e0b2d7b6656d3147": "Choose projects",
   "19df05d390e2c3ae": "Show all projects",
   "2c9a9539e606d4fd": "No threads in the selected environments",
   "84fa7d3765db7e84": "No threads yet",
@@ -29352,6 +29380,8 @@
   "2f33fd4ba878579a": "Queue: Send First Queued Message",
   "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
   "7becdc6f3255bcdb": "Sidebar: Toggle",
+  "493dcdfc0c4064e8": "Spaces: Previous",
+  "616d21c26c3aa9c8": "Spaces: Next",
   "a18ad75272919742": "Recent Threads: Next",
   "ce5ca2a15e248983": "Recent Threads: Previous",
   "1f7a97cb2d7aeefd": "Navigation: Back",
@@ -36768,6 +36798,55 @@
     ],
     " again from the update button."
   ],
+  "14860e8cd952d1ca": "Move left",
+  "fd3cae74f96bbb15": "Move right",
+  "d26eea97dbb825e3": "Delete Space…",
+  "f7c54a6afb209426": [
+    [
+      "space"
+    ],
+    ", unread"
+  ],
+  "90e4b71671537ccc": [
+    "Delete the Space \"",
+    [
+      "space"
+    ],
+    "\"?"
+  ],
+  "f20e3458be7cf593": "Its projects and threads are not deleted.",
+  "cb92b667c2424718": "Change icon",
+  "0eba1e7dd90e7266": "Name this Space",
+  "7b4e4f1f7fe04710": "Space name",
+  "efd62ce1883a6fc8": [
+    "You already have a Space called ",
+    [
+      "space"
+    ],
+    "."
+  ],
+  "b647f53a6b1b9128": "Icon",
+  "42c550438a206e01": "Color",
+  "aba29e77e52bca46": "Delete",
+  "8c2b1f7bc9a83c90": "Create Space",
+  "5f14c83770aa8c5c": "New Space",
+  "ae2f85926a95d8bf": "Edit Space",
+  "6b841cf85aff8f33": "Star",
+  "6649e4c86294ed56": "Briefcase",
+  "3945d5605495e9a5": "House",
+  "1b1882239c3f9576": "Gamepad",
+  "9ddb5a7e9b793dec": "Branch",
+  "e74e1f77ec412ea6": "Rocket",
+  "a7903d464529a40c": "Flask",
+  "4c3f69ce3c0cafb4": "Palette",
+  "afa7aee939b654d6": "Book",
+  "1b1040ff5dec67d6": "Graduation cap",
+  "ebc2b6d2436a0b93": "Server",
+  "ff06e9b54b76faef": "Phone",
+  "c5ed7f760e8d5764": "Music",
+  "78163c2ab9d3df19": "Plane",
+  "fabd280244dc9734": "Heart",
+  "81e9a4e09e69845d": "Layers",
   "9e415f0ae5ad30e1": "Provider update interrupted",
   "aed147971ae54e39": "Failed to copy",
   "6f1987ad33d55517": [
@@ -39895,6 +39974,7 @@
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",
+  "a3f22eb7acca6efd": "Show project in Spaces",
   "cb04f5bd09d10808": "Untitled Hermes chat",
   "a55b4c70960b6fd9": "Hermes connected",
   "9e2316fb7068944d": "Hermes connecting",

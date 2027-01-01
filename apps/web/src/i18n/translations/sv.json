@@ -12201,6 +12201,8 @@
   "9f8126ae246984b2": "Agentsessionen startas om",
   "d9bbb9ad8b910a4f": "Ditt nästa meddelande startar om agenten. Den här konversationen behålls.",
   "8253bf01dd74b3f5": "Gå till fil",
+  "21e4c14ff404a93f": "Byt utrymme",
+  "41f15351cf357553": "Utrymmen",
   "a98430e73239726f": "Lägg till projekt",
   "5e80a98bcdfca4b7": "Öppna WSL-mapp",
   "62b66356b58cb841": "Öppna pull requests",
@@ -14021,6 +14023,7 @@
   "9fc9c45ad6a9bd17": "Trådåtgärden är inte tillgänglig",
   "c09ae2eda0c0bdb5": "Den här anslutningen kan inte ändra en eller flera av de valda trådarna.",
   "b80b9f86f2172c46": "Alla projekt",
+  "ad4fdbb3ec94ff04": "Nytt utrymme",
   "7f1ecb85ce32596b": "Det gick inte att kopiera grenen",
   "373e4ba119612e4e": "Det gick inte att kopiera tråd-ID",
   "98fc8937fe327596": "Trådens titel får inte vara tom",
@@ -14171,6 +14174,12 @@
       "projects"
     ]
   ],
+  "e2fdbb585b6bd605": [
+    "Allt i ",
+    [
+      "space"
+    ]
+  ],
   "055d31a92a3431ab": [
     [
       "projects"
@@ -14178,6 +14187,15 @@
     " · ",
     [
       "environments"
+    ]
+  ],
+  "9ededa7426686378": [
+    [
+      "space"
+    ],
+    ". ",
+    [
+      "filter"
     ]
   ],
   "985e9f1dac7c604e": "Sök projekt",
@@ -14188,6 +14206,8 @@
       "project"
     ]
   ],
+  "c15d97d9655f77c7": "Redigera utrymme",
+  "05408ed28b9b8cb0": "Nytt utrymme…",
   "67869bdb794465ef": "Sökresultat för trådar",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "783b07af89f80cc1": "Inga trådar hittades",
@@ -14205,6 +14225,12 @@
       "project"
     ],
     " än"
+  ],
+  "cdd49e83d686ad0e": [
+    "Visa allt i ",
+    [
+      "space"
+    ]
   ],
   "9d9449dceadb1b2c": [
     [
@@ -14238,6 +14264,8 @@
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "08ff4b5e32bc46b8": "Inga matchande projekt.",
   "6392f9e0f61ae70c": "Inga projekt än",
+  "2cc98283d6aa1cf4": "Inga projekt i det här utrymmet än",
+  "e0b2d7b6656d3147": "Välj projekt",
   "19df05d390e2c3ae": "Visa alla projekt",
   "2c9a9539e606d4fd": "Inga trådar i de valda miljöerna",
   "84fa7d3765db7e84": "Inga trådar än",
@@ -29315,6 +29343,8 @@
   "2f33fd4ba878579a": "Kö: skicka första köade meddelandet",
   "f86dc7ceaa1160a9": "Kö: redigera senaste köade meddelandet",
   "7becdc6f3255bcdb": "Sidofält: växla",
+  "493dcdfc0c4064e8": "Utrymmen: Föregående",
+  "616d21c26c3aa9c8": "Utrymmen: Nästa",
   "a18ad75272919742": "Senaste trådar: nästa",
   "ce5ca2a15e248983": "Senaste trådar: föregående",
   "1f7a97cb2d7aeefd": "Navigering: bakåt",
@@ -36715,6 +36745,55 @@
     ],
     " igen med uppdateringsknappen."
   ],
+  "14860e8cd952d1ca": "Flytta åt vänster",
+  "fd3cae74f96bbb15": "Flytta åt höger",
+  "d26eea97dbb825e3": "Ta bort utrymme…",
+  "f7c54a6afb209426": [
+    [
+      "space"
+    ],
+    ", oläst"
+  ],
+  "90e4b71671537ccc": [
+    "Ta bort utrymmet ”",
+    [
+      "space"
+    ],
+    "”?"
+  ],
+  "f20e3458be7cf593": "Dess projekt och trådar tas inte bort.",
+  "cb92b667c2424718": "Byt ikon",
+  "0eba1e7dd90e7266": "Namnge utrymmet",
+  "7b4e4f1f7fe04710": "Utrymmets namn",
+  "efd62ce1883a6fc8": [
+    "Du har redan ett utrymme som heter ",
+    [
+      "space"
+    ],
+    "."
+  ],
+  "b647f53a6b1b9128": "Ikon",
+  "42c550438a206e01": "Färg",
+  "aba29e77e52bca46": "Ta bort",
+  "8c2b1f7bc9a83c90": "Skapa utrymme",
+  "5f14c83770aa8c5c": "Nytt utrymme",
+  "ae2f85926a95d8bf": "Redigera utrymme",
+  "6b841cf85aff8f33": "Stjärna",
+  "6649e4c86294ed56": "Portfölj",
+  "3945d5605495e9a5": "Hus",
+  "1b1882239c3f9576": "Handkontroll",
+  "9ddb5a7e9b793dec": "Gren",
+  "e74e1f77ec412ea6": "Raket",
+  "a7903d464529a40c": "Kolv",
+  "4c3f69ce3c0cafb4": "Palett",
+  "afa7aee939b654d6": "Bok",
+  "1b1040ff5dec67d6": "Studentmössa",
+  "ebc2b6d2436a0b93": "Server",
+  "ff06e9b54b76faef": "Telefon",
+  "c5ed7f760e8d5764": "Musik",
+  "78163c2ab9d3df19": "Flygplan",
+  "fabd280244dc9734": "Hjärta",
+  "81e9a4e09e69845d": "Lager",
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": [
@@ -39824,6 +39903,7 @@
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",
+  "a3f22eb7acca6efd": "Visa projektet i utrymmen",
   "cb04f5bd09d10808": "Untitled Hermes chat",
   "a55b4c70960b6fd9": "Hermes connected",
   "9e2316fb7068944d": "Hermes connecting",

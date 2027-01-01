@@ -12198,6 +12198,8 @@
   "9f8126ae246984b2": "A sessão do agente será reiniciada",
   "d9bbb9ad8b910a4f": "Sua próxima mensagem reinicia o agente. Esta conversa é mantida.",
   "8253bf01dd74b3f5": "Ir para arquivo",
+  "21e4c14ff404a93f": "Trocar de espaço",
+  "41f15351cf357553": "Espaços",
   "a98430e73239726f": "Adicionar projeto",
   "5e80a98bcdfca4b7": "Abrir pasta do WSL",
   "62b66356b58cb841": "Abrir pull requests",
@@ -14013,6 +14015,7 @@
   "9fc9c45ad6a9bd17": "Ação de thread indisponível",
   "c09ae2eda0c0bdb5": "Esta conexão não pode alterar uma ou mais das threads selecionadas.",
   "b80b9f86f2172c46": "Todos os projetos",
+  "ad4fdbb3ec94ff04": "Novo espaço",
   "7f1ecb85ce32596b": "Falha ao copiar o branch",
   "373e4ba119612e4e": "Falha ao copiar o ID da thread",
   "98fc8937fe327596": "O título da thread não pode ficar vazio",
@@ -14163,6 +14166,12 @@
       "projects"
     ]
   ],
+  "e2fdbb585b6bd605": [
+    "Tudo em ",
+    [
+      "space"
+    ]
+  ],
   "055d31a92a3431ab": [
     [
       "projects"
@@ -14170,6 +14179,15 @@
     " · ",
     [
       "environments"
+    ]
+  ],
+  "9ededa7426686378": [
+    [
+      "space"
+    ],
+    ". ",
+    [
+      "filter"
     ]
   ],
   "985e9f1dac7c604e": "Pesquisar projetos",
@@ -14180,6 +14198,8 @@
       "project"
     ]
   ],
+  "c15d97d9655f77c7": "Editar espaço",
+  "05408ed28b9b8cb0": "Novo espaço…",
   "67869bdb794465ef": "Resultados da pesquisa de threads",
   "234faf7d865dd9e7": "Não foi possível pesquisar nas mensagens das threads",
   "783b07af89f80cc1": "Nenhuma thread encontrada",
@@ -14195,6 +14215,12 @@
     "Ainda não há threads em ",
     [
       "project"
+    ]
+  ],
+  "cdd49e83d686ad0e": [
+    "Mostrar tudo em ",
+    [
+      "space"
     ]
   ],
   "9d9449dceadb1b2c": [
@@ -14227,6 +14253,8 @@
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
+  "2cc98283d6aa1cf4": "Ainda não há projetos neste espaço",
+  "e0b2d7b6656d3147": "Escolher projetos",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
   "2c9a9539e606d4fd": "Nenhuma thread nos ambientes selecionados",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
@@ -29324,6 +29352,8 @@
   "2f33fd4ba878579a": "Fila: enviar primeira mensagem da fila",
   "f86dc7ceaa1160a9": "Fila: editar última mensagem da fila",
   "7becdc6f3255bcdb": "Barra lateral: alternar",
+  "493dcdfc0c4064e8": "Espaços: Anterior",
+  "616d21c26c3aa9c8": "Espaços: Próximo",
   "a18ad75272919742": "Threads recentes: próxima",
   "ce5ca2a15e248983": "Threads recentes: anterior",
   "1f7a97cb2d7aeefd": "Navegação: voltar",
@@ -36723,6 +36753,55 @@
     ],
     " novamente pelo botão de atualização."
   ],
+  "14860e8cd952d1ca": "Mover para a esquerda",
+  "fd3cae74f96bbb15": "Mover para a direita",
+  "d26eea97dbb825e3": "Excluir espaço…",
+  "f7c54a6afb209426": [
+    [
+      "space"
+    ],
+    ", não lido"
+  ],
+  "90e4b71671537ccc": [
+    "Excluir o espaço \"",
+    [
+      "space"
+    ],
+    "\"?"
+  ],
+  "f20e3458be7cf593": "Os projetos e threads dele não são excluídos.",
+  "cb92b667c2424718": "Alterar ícone",
+  "0eba1e7dd90e7266": "Dê um nome a este espaço",
+  "7b4e4f1f7fe04710": "Nome do espaço",
+  "efd62ce1883a6fc8": [
+    "Você já tem um espaço chamado ",
+    [
+      "space"
+    ],
+    "."
+  ],
+  "b647f53a6b1b9128": "Ícone",
+  "42c550438a206e01": "Cor",
+  "aba29e77e52bca46": "Excluir",
+  "8c2b1f7bc9a83c90": "Criar espaço",
+  "5f14c83770aa8c5c": "Novo espaço",
+  "ae2f85926a95d8bf": "Editar espaço",
+  "6b841cf85aff8f33": "Estrela",
+  "6649e4c86294ed56": "Maleta",
+  "3945d5605495e9a5": "Casa",
+  "1b1882239c3f9576": "Controle",
+  "9ddb5a7e9b793dec": "Ramificação",
+  "e74e1f77ec412ea6": "Foguete",
+  "a7903d464529a40c": "Frasco",
+  "4c3f69ce3c0cafb4": "Paleta",
+  "afa7aee939b654d6": "Livro",
+  "1b1040ff5dec67d6": "Capelo",
+  "ebc2b6d2436a0b93": "Servidor",
+  "ff06e9b54b76faef": "Telefone",
+  "c5ed7f760e8d5764": "Música",
+  "78163c2ab9d3df19": "Avião",
+  "fabd280244dc9734": "Coração",
+  "81e9a4e09e69845d": "Camadas",
   "9e415f0ae5ad30e1": "Atualização do provedor interrompida",
   "aed147971ae54e39": "Falha ao copiar",
   "6f1987ad33d55517": [
@@ -39871,6 +39950,7 @@
   "99890f143826286c": "No chats yet",
   "da9ea5b042584463": "New chat",
   "7e4c2ed1fadfb677": "Unlink pull request",
+  "a3f22eb7acca6efd": "Mostrar projeto em espaços",
   "cb04f5bd09d10808": "Untitled Hermes chat",
   "a55b4c70960b6fd9": "Hermes connected",
   "9e2316fb7068944d": "Hermes connecting",

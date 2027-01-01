@@ -1,3 +1,6 @@
+import { resolveAdjacentSpaceId } from "@t3tools/client-runtime/state/spaces";
+import { useSpacesStore } from "../spacesStore";
+import { switchSpace } from "../switchSpace";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -296,6 +299,22 @@ function registerThreadUndoCommands(
   };
 }
 
+function registerSpaceCommands(router: AnyRouter): () => void {
+  const step = (direction: 1 | -1) => (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const { spaces, activeSpaceId } = useSpacesStore.getState();
+    void switchSpace(router, resolveAdjacentSpaceId(spaces, activeSpaceId, direction));
+  };
+  return registerCommands(
+    { "space.previous": step(-1), "space.next": step(1) },
+    {
+      when: (event) =>
+        useSpacesStore.getState().spaces.length > 0 && !isKeybindingCaptureTarget(event),
+    },
+  );
+}
+
 /** Keyboard and menu commands that live as long as the app shell. */
 function registerAppShellCommands(router: AnyRouter, shellElement: Element): () => void {
   // The provider mirrors the visibility it renders onto its wrapper, so the
@@ -307,6 +326,7 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
     registerThreadUndoCommands(router, readSidebarVisible),
     registerNavigationHistoryCommands(router),
     registerWorkspaceFocusCommands(router),
+    registerSpaceCommands(router),
     registerPullRequestsEscapeCommand(router),
     registerMenuAction("open-settings", () => {
       if (!/^\/settings(\/|$)/.test(router.state.location.pathname))

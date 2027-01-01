@@ -1,3 +1,8 @@
+import { spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
+import { projectIconColorClassName } from "../projectIconColors";
+import { useSpacesStore } from "../spacesStore";
+import { switchSpace } from "../switchSpace";
+import { SpaceIcon } from "./spaces/SpaceIcon";
 import { Smartphone } from "lucide-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -89,6 +94,8 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  LayersIcon,
+  LayoutGridIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -751,6 +758,7 @@ function OpenCommandPaletteDialog(props: {
     project: EnvironmentProject | null,
     projectOpen: ReturnType<typeof captureProjectOpen>,
   ): Promise<void> => {
+    useSpacesStore.getState().addProjectToActiveSpace(projectRef);
     if (!projectOpen.isCurrent()) return;
     if (project !== null && (await moveDraftToAddedProject(project, projectOpen.pathname))) return;
     if (router.latestLocation.pathname === projectOpen.pathname) {
@@ -786,8 +794,18 @@ function OpenCommandPaletteDialog(props: {
       defaultProjectRef,
       handleNewThread,
     });
+  const spaces = useSpacesStore((store) => store.spaces);
+  const activeSpaceId = useSpacesStore((store) => store.activeSpaceId);
+  const openSpace = spaces.find((space) => space.id === activeSpaceId);
+  const inOpenSpace = (group: (typeof projectGroups)[number]) =>
+    openSpace !== undefined && spaceIncludesProject(openSpace, group.memberProjectRefs);
+  const pickableGroups = pickableProjectGroups(projectGroups);
   const projectPickerEntries = buildSidebarProjectPickerEntries({
-    groups: pickableProjectGroups(projectGroups),
+    // The open Space's projects come first; the rest stay reachable.
+    groups: [
+      ...pickableGroups.filter(inOpenSpace),
+      ...pickableGroups.filter((group) => !inOpenSpace(group)),
+    ],
     preferredProjectRef: contextualProjectRef,
   });
   const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
@@ -1962,6 +1980,62 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  if (spaces.length > 0) {
+    actionItems.push({
+      kind: "submenu",
+      value: "action:switch-space",
+      searchTerms: ["switch space", "workspace", "group", ...spaces.map((space) => space.name)],
+      title: gt`Switch Space`,
+      icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+      addonIcon: <LayersIcon className={ADDON_ICON_CLASS} />,
+      groups: [
+        {
+          value: "spaces",
+          label: gt`Spaces`,
+          items: [
+            {
+              kind: "action",
+              value: "space:all",
+              title: gt`All projects`,
+              searchTerms: ["all projects"],
+              icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+              checked: activeSpaceId === null,
+              run: () => switchSpace(router, null),
+            },
+            ...spaces.map((space) => ({
+              kind: "action" as const,
+              value: `space:${space.id}`,
+              title: <span dir="auto">{space.name}</span>,
+              searchTitle: space.name,
+              searchTerms: [space.name],
+              icon: (
+                <SpaceIcon
+                  icon={space.icon}
+                  className={cn("size-4", projectIconColorClassName(space.color))}
+                />
+              ),
+              checked: space.id === activeSpaceId,
+              run: () => switchSpace(router, space.id),
+            })),
+          ],
+        },
+      ],
+    });
+  }
+
+  if (projectPickerEntries.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-space",
+      searchTerms: ["new space", "create space", "workspace", "group projects", "organize"],
+      title: gt`New Space`,
+      icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useSpacesStore.getState().setEditor({ surface: "dialog", spaceId: null });
+      },
+    });
+  }
+
   if (newProjectEnvironmentOptions.length > 0) {
     actionItems.push({
       kind: "action",
@@ -2456,6 +2530,9 @@ function OpenCommandPaletteDialog(props: {
       cwd,
     );
     if (existing) {
+      useSpacesStore
+        .getState()
+        .addProjectToActiveSpace(scopeProjectRef(existing.environmentId, existing.id));
       // Adding an archived project's folder again brings the project back.
       if (existing.archivedAt != null) {
         void updateProject({

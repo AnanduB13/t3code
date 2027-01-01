@@ -26,6 +26,8 @@ export type ThreadActionMenuId =
   | "mark-unread"
   | "unlink-pull-request"
   | "organize"
+  | "spaces"
+  | `space:${string}`
   | "hand-off"
   | "share-guest"
   | "move-workspace"
@@ -158,6 +160,12 @@ export type SidebarThreadMenuState = Omit<
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
+  /** Every Space and whether it has the thread's project. */
+  readonly spaces?: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly included: boolean;
+  }>;
 };
 
 /**
@@ -165,7 +173,10 @@ export type SidebarThreadMenuState = Omit<
  * Hand off are only submenus; their children decide.
  */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
+  // Spaces are this client's own view, so changing one never writes to the thread's machine.
+  if (action.startsWith("space:")) return false;
   return ![
+    "spaces",
     "find",
     "organize",
     "hand-off",
@@ -451,6 +462,19 @@ export function buildSidebarThreadMenuItems(
       : []),
     ...(state.hasLinkedPullRequest
       ? [{ id: "unlink-pull-request" as const, label: resolve(msg("Unlink pull request")) }]
+      : []),
+    ...(state.spaces?.length
+      ? [
+          {
+            id: "spaces" as const,
+            label: resolve(msg("Show project in Spaces")),
+            children: state.spaces.map((space) => ({
+              id: `space:${space.id}` as const,
+              label: space.name,
+              checked: space.included,
+            })),
+          },
+        ]
       : []),
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [

@@ -46,11 +46,14 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
   readProject,
+  readProjects,
   readThreadShell,
+  readVisibleThreadShells,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
 } from "../state/entities";
+import { useSpacesStore } from "../spacesStore";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../state/environments";
 import { readEnvironmentScope } from "../state/session";
@@ -1858,5 +1861,200 @@ describe("sidebar thread project name", () => {
     await expect
       .element(screen.getByRole("button", { name: "Thread 0, storefront" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("sidebar Spaces", () => {
+  const spaceThread = (projectId: string, title: string, day: number) =>
+    makeThreadFixture({
+      environmentId: EnvironmentId.make("local"),
+      id: ThreadId.make(title.toLowerCase().replaceAll(" ", "-")),
+      projectId: ProjectId.make(projectId),
+      title,
+      updatedAt: `2026-01-0${day}T00:00:00.000Z`,
+    });
+
+  async function renderSpacesSidebar(stack: DisposableStack) {
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const ui = useUiStateStore.getState();
+    const spaces = useSpacesStore.getInitialState();
+    useSpacesStore.setState(spaces, true);
+    stack.defer(() => useUiStateStore.setState(ui, true));
+    stack.defer(() => useSpacesStore.setState(spaces, true));
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
+
+    const projects = [project("api"), project("admin"), project("racer")];
+    const threads = [
+      spaceThread("api", "Fix invoice rounding", 1),
+      spaceThread("admin", "Add SSO", 2),
+      spaceThread("racer", "Tune the handbrake", 3),
+    ];
+    for (const leaked of [useThreadRouteTarget, useHandleNewThread])
+      vi.mocked(leaked).mockRestore();
+    vi.mocked(useProjects).mockReturnValue(projects);
+    vi.mocked(readProjects).mockReturnValue(projects);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(readVisibleThreadShells).mockReturnValue(threads);
+    vi.mocked(readThreadShell).mockImplementation(
+      (ref) => threads.find((candidate) => candidate.id === ref.threadId) ?? null,
+    );
+
+    for (const mocked of [
+      useProjects,
+      readProjects,
+      useQuietThreadShells,
+      readVisibleThreadShells,
+      readThreadShell,
+    ]) {
+      stack.defer(() => vi.mocked(mocked).mockRestore());
+    }
+
+    const routeReveal = { observedKey: null, pendingKey: null };
+    const root = createRootRoute({
+      component: () => (
+        <SharedTooltipProvider>
+          <SidebarProvider>
+            <div className="flex h-[640px] w-72 flex-col bg-sidebar text-sidebar-foreground">
+              <Sidebar routeReveal={routeReveal} />
+            </div>
+          </SidebarProvider>
+        </SharedTooltipProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([
+        createRoute({ getParentRoute: () => root, path: "/" }),
+        createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" }),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/local/fix-invoice-rounding"] }),
+      disableGlobalCatchBoundary: true,
+    });
+    const screen = await render(
+      <I18nProvider>
+        <RouterProvider router={router} />
+      </I18nProvider>,
+      { router: false },
+    );
+    return { router, screen };
+  }
+
+  const createSpaces = () =>
+    act(() => {
+      const store = useSpacesStore.getState();
+      store.createSpace({
+        name: "Work",
+        icon: "briefcase",
+        color: "blue",
+        projectKeys: ["local:api", "local:admin"],
+      });
+      store.createSpace({
+        name: "Games",
+        icon: "gamepad",
+        color: "violet",
+        projectKeys: ["local:racer"],
+      });
+    });
+
+  it("creates the first Space from the project menu and shows only its projects", async () => {
+    using stack = new DisposableStack();
+    const { screen, router } = await renderSpacesSidebar(stack);
+    await using _screen = screen;
+    expect(screen.container.querySelector('[aria-label="Spaces"]')).toBeNull();
+
+    await screen.getByRole("combobox", { name: "Projects", exact: true }).click();
+    await page.getByRole("button", { name: "New Space…" }).click();
+    const name = page.getByRole("textbox", { name: "Space name" });
+    await expect.element(name).toHaveFocus();
+    await name.fill("My games");
+    await page.getByRole("checkbox", { name: "racer" }).click();
+    await page.getByRole("button", { name: "Create Space" }).click();
+
+    await expect
+      .element(screen.getByRole("button", { name: "My games", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByText("Tune the handbrake").first()).toBeInTheDocument();
+    await expect.element(screen.getByText("Add SSO").first()).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/local/tune-the-handbrake"),
+    );
+    expect(useSpacesStore.getState().spaces[0]).toMatchObject({
+      icon: "gamepad",
+      projectKeys: ["local:racer"],
+    });
+  });
+
+  it("returns to the thread and project filter each Space was left with", async () => {
+    using stack = new DisposableStack();
+    const { screen, router } = await renderSpacesSidebar(stack);
+    await using _screen = screen;
+    await createSpaces();
+    const space = (name: string) => screen.getByRole("button", { name, exact: true });
+
+    await space("Work").click();
+    await screen.getByRole("combobox", { name: /^Work/ }).click();
+    await page.getByRole("option", { name: "api" }).click();
+    await expect.element(screen.getByText("Add SSO").first()).not.toBeInTheDocument();
+    await space("Games").click();
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/local/tune-the-handbrake"),
+    );
+    await expect.element(screen.getByText("Fix invoice rounding").first()).not.toBeInTheDocument();
+
+    await space("Work").click();
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/local/fix-invoice-rounding"),
+    );
+    await expect.element(screen.getByText("Fix invoice rounding").first()).toBeInTheDocument();
+    await expect.element(screen.getByText("Add SSO").first()).not.toBeInTheDocument();
+    await space("Work").click();
+    await expect.element(screen.getByText("Add SSO").first()).toBeInTheDocument();
+  });
+
+  it("follows a thread opened elsewhere into its Space, also back in history", async () => {
+    using stack = new DisposableStack();
+    const { screen, router } = await renderSpacesSidebar(stack);
+    await using _screen = screen;
+    await createSpaces();
+    const work = screen.getByRole("button", { name: "Work", exact: true });
+    const games = screen.getByRole("button", { name: "Games", exact: true });
+    await work.click();
+
+    await act(() =>
+      router.navigate({
+        to: "/$environmentId/$threadId",
+        params: { environmentId: "local", threadId: "tune-the-handbrake" },
+      }),
+    );
+    await expect.element(games).toHaveAttribute("aria-pressed", "true");
+    await act(() => router.history.back());
+    await expect.element(work).toHaveAttribute("aria-pressed", "true");
+
+    await games.click();
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/local/tune-the-handbrake"),
+    );
+    await act(() => router.history.back());
+    await expect.element(work).toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByText("Add SSO").first()).toBeInTheDocument();
+  });
+
+  it("switches one Space per sideways swipe", async () => {
+    using stack = new DisposableStack();
+    const { screen } = await renderSpacesSidebar(stack);
+    await using _screen = screen;
+    await createSpaces();
+    const list = screen.container.querySelector("[data-space-swipe]")!;
+    const swipe = (deltaX: number) => {
+      for (let step = 0; step < 6; step += 1) {
+        list.dispatchEvent(new WheelEvent("wheel", { deltaX, bubbles: true, cancelable: true }));
+      }
+    };
+    await act(() => swipe(30));
+    await expect
+      .element(screen.getByRole("button", { name: "Work", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
   });
 });

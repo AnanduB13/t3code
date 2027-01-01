@@ -1,3 +1,5 @@
+import { spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
+import { useSpacesStore } from "../spacesStore";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { AuthPreviewOperateScope, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
@@ -196,12 +198,17 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           settings: selectProjectGroupingSettings(settings),
         });
         const { activeThread, activeDraftThread } = readThreadContext();
-        const visibleGroups = pickableProjectGroups(groups);
-        const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+        const { spaces, activeSpaceId } = useSpacesStore.getState();
+        const openSpace = spaces.find((space) => space.id === activeSpaceId);
+        const visibleGroups = pickableProjectGroups(groups).filter(
+          (group) =>
+            openSpace === undefined || spaceIncludesProject(openSpace, group.memberProjectRefs),
+        );
+        const isNarrowed = excludedEnvironmentIds.size > 0 || openSpace !== undefined;
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
           scopedProjectGroups:
-            hasEnvironmentFilter && visibleGroups.length === 1
+            isNarrowed && visibleGroups.length === 1
               ? visibleGroups
               : settings.boringSidebarEnabled
                 ? []
@@ -214,11 +221,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           return;
         }
         if (
-          !shouldCreateNewThreadInCurrentProject(
-            hasEnvironmentFilter,
-            visibleGroups.length,
-            groups.length,
-          )
+          !shouldCreateNewThreadInCurrentProject(isNarrowed, visibleGroups.length, groups.length)
         ) {
           claim(event);
           openCommandPalette({ open: "new-thread-in" });
