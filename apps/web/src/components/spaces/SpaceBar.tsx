@@ -4,7 +4,7 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { spaceIncludesProject, type Space } from "@t3tools/client-runtime/state/spaces";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import type { ContextMenuSource, ScopedProjectRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { LayoutGridIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -14,7 +14,6 @@ import { contextMenuSourceOf } from "../../contextMenuSource";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { readLocalApi } from "../../localApi";
 import { projectIconColorClassName } from "../../projectIconColors";
-import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useSpacesStore } from "../../spacesStore";
 import {
   aggregateProjectActivity,
@@ -41,7 +40,7 @@ export function SpaceBar({
   activeSpaceId,
   showActive,
   threads,
-  projectGroups,
+  projectRefGroups,
   lastVisitedAtByThreadKey,
   popoverAnchor,
   onSwitch,
@@ -51,7 +50,8 @@ export function SpaceBar({
   /** False in chats mode, where the list shows no Space. */
   readonly showActive: boolean;
   readonly threads: readonly EnvironmentThreadShell[];
-  readonly projectGroups: readonly SidebarProjectSnapshot[];
+  /** Each project's checkouts on every machine. */
+  readonly projectRefGroups: ReadonlyArray<readonly ScopedProjectRef[]>;
   readonly lastVisitedAtByThreadKey: Readonly<Record<string, string>>;
   readonly popoverAnchor: RefObject<HTMLElement | null>;
   readonly onSwitch: (spaceId: string | null, direction: SwitchDirection) => void;
@@ -77,7 +77,7 @@ export function SpaceBar({
             activeSpaceId={activeSpaceId}
             showActive={showActive}
             threads={threads}
-            projectGroups={projectGroups}
+            projectRefGroups={projectRefGroups}
             lastVisitedAtByThreadKey={lastVisitedAtByThreadKey}
             onSwitch={onSwitch}
           />
@@ -112,7 +112,7 @@ function SpaceStrip({
   activeSpaceId,
   showActive,
   threads,
-  projectGroups,
+  projectRefGroups,
   lastVisitedAtByThreadKey,
   onSwitch,
 }: Omit<Parameters<typeof SpaceBar>[0], "popoverAnchor">) {
@@ -126,11 +126,9 @@ function SpaceStrip({
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   const activityByKey = buildProjectActivityByPhysicalKey({ threads, lastVisitedAtByThreadKey });
-  const hasUnread = (includes: (group: SidebarProjectSnapshot) => boolean) =>
-    aggregateProjectActivity(
-      projectGroups.filter(includes).flatMap((group) => group.memberProjectRefs),
-      activityByKey,
-    ).unreadCount > 0;
+  const hasUnread = (includes: (projectRefs: readonly ScopedProjectRef[]) => boolean) =>
+    aggregateProjectActivity(projectRefGroups.filter(includes).flat(), activityByKey).unreadCount >
+    0;
 
   const ids = [null, ...spaces.map((space) => space.id)];
   const activeIndex = ids.indexOf(activeSpaceId);
@@ -234,8 +232,7 @@ function SpaceStrip({
         unread={
           activeSpaceId !== null &&
           hasUnread(
-            (group) =>
-              !spaces.some((space) => spaceIncludesProject(space, group.memberProjectRefs)),
+            (projectRefs) => !spaces.some((space) => spaceIncludesProject(space, projectRefs)),
           )
         }
         onClick={(keyboard) => switchTo(0, keyboard)}
@@ -274,7 +271,7 @@ function SpaceStrip({
                   colorClassName={projectIconColorClassName(space.color)}
                   unread={
                     space.id !== activeSpaceId &&
-                    hasUnread((group) => spaceIncludesProject(space, group.memberProjectRefs))
+                    hasUnread((projectRefs) => spaceIncludesProject(space, projectRefs))
                   }
                   onClick={(keyboard) => switchTo(index + 1, keyboard)}
                 >

@@ -1,3 +1,4 @@
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   foldSearchQuery,
@@ -18,6 +19,8 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  /** For rows whose key has no icon of its own. */
+  readonly icon?: AppSymbolName;
   readonly title: string;
   readonly detail?: string;
   readonly searchTerms: ReadonlyArray<string>;

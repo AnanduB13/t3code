@@ -2,6 +2,7 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  groupsInSpace,
   isSpaceNameTaken,
   moveSpace,
   nextSpaceColor,
@@ -46,6 +47,16 @@ describe("membership", () => {
     const added = setSpaceMembership(["offline:x", "mac:api"], checkouts, true);
     expect(added).toEqual(["offline:x", "mac:api", "linux:api"]);
     expect(setSpaceMembership(added, checkouts, false)).toEqual(["offline:x"]);
+  });
+});
+
+describe("groupsInSpace", () => {
+  it("keeps a project the Space knows by a checkout outside the listed environment", () => {
+    const api = [ref("mac", "api"), ref("linux", "api")];
+    const other = [ref("linux", "other")];
+    expect(
+      groupsInSpace([[ref("linux", "api")], other], work, (refs) => refs, [api, other]),
+    ).toEqual([[ref("linux", "api")]]);
   });
 });
 

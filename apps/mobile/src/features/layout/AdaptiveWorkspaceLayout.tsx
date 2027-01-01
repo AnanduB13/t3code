@@ -50,6 +50,12 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import {
+  groupsInSpace,
+  projectFilterKeyInSpace,
+  spaceProjectKeys,
+} from "@t3tools/client-runtime/state/spaces";
+import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { AsyncResult } from "effect/reactivity";
 
 import {
@@ -69,6 +75,7 @@ import { useProjects } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import { mobilePreferencesAtom } from "../../state/preferences";
+import { openAdjacentSpace, readSpaces, useSpaces } from "../../state/spaces";
 import { workspaceConnections } from "../../state/workspace";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
@@ -664,11 +671,46 @@ function AdaptiveWorkspaceLayoutContent(
     const listFilters = saved?.threadListFilters;
     const environments = appAtomRegistry.get(workspaceConnections.environmentsAtom);
     const listEnvironmentId = newTaskListEnvironmentId(listFilters?.environmentId, environments);
-    const filteredScope = resolveHomeProjectFilterScope(
-      buildHomeProjectScopes({ projects, environmentId: listEnvironmentId, projectGroupingMode }),
+    const { openSpace } = readSpaces();
+    const allScopes = buildHomeProjectScopes({
       projects,
-      { selectedProjectKey: listFilters?.projectKey ?? null, projectGroupingMode },
+      environmentId: null,
+      projectGroupingMode,
+    });
+    const spaceScopes = groupsInSpace(
+      listEnvironmentId === null
+        ? allScopes
+        : buildHomeProjectScopes({
+            projects,
+            environmentId: listEnvironmentId,
+            projectGroupingMode,
+          }),
+      openSpace,
+      (scope) => scope.projectRefs,
+      allScopes.map((scope) => scope.projectRefs),
     );
+    const openScopes = pickableProjectGroups(spaceScopes);
+    const filteredScope =
+      resolveHomeProjectFilterScope(spaceScopes, projects, {
+        selectedProjectKey: projectFilterKeyInSpace(listFilters, openSpace?.id ?? null),
+        projectGroupingMode,
+      }) ??
+      // A Space with one project leaves nothing to choose.
+      (openSpace !== null && openScopes.length === 1 ? openScopes[0] : undefined);
+    const openSpaceKeys =
+      openSpace === null
+        ? null
+        : spaceProjectKeys(
+            openSpace,
+            allScopes.map((scope) => scope.projectRefs),
+          );
+    // The thread on screen can still be from the Space the list just left.
+    const inOpenSpace = (
+      ref: { readonly environmentId: string; readonly projectId: string } | undefined,
+    ) =>
+      ref && (openSpaceKeys?.has(`${ref.environmentId}:${ref.projectId}`) ?? true)
+        ? ref
+        : undefined;
     const connectedEnvironmentIds = new Set(
       environments
         .filter((environment) => environment.connectionState === "connected")
@@ -678,7 +720,9 @@ function AdaptiveWorkspaceLayoutContent(
       projects,
       requestId: uuidv4(),
       useLastProject: saved?.useLastProjectForNewThreads,
-      currentProject: environmentId && projectId ? { environmentId, projectId } : undefined,
+      currentProject: inOpenSpace(
+        environmentId && projectId ? { environmentId, projectId } : undefined,
+      ),
       filteredProject: filteredScope
         ? newTaskFilteredProject(
             filteredScope,
@@ -687,7 +731,7 @@ function AdaptiveWorkspaceLayoutContent(
             saved?.lastThreadProject,
           )
         : undefined,
-      lastProject: saved?.lastThreadProject,
+      lastProject: inOpenSpace(saved?.lastThreadProject),
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {
@@ -701,6 +745,15 @@ function AdaptiveWorkspaceLayoutContent(
     handleStartNewTask();
     return true;
   });
+
+  const hasSpaces = useSpaces().spaces.length > 0;
+  useHardwareKeyboardCommand(
+    hasSpaces && homeMode !== "chats" ? ["spacePrevious", "spaceNext"] : [],
+    (command) => {
+      openAdjacentSpace(command === "spaceNext" ? 1 : -1);
+      return true;
+    },
+  );
 
   const inspectorColumnTargetWidth = panes.auxiliaryPaneVisible
     ? (panes.auxiliaryPaneWidth ?? 0)

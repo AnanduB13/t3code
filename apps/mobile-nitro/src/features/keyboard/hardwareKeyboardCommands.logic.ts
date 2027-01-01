@@ -20,7 +20,9 @@ export type HardwareKeyboardCommand =
   | "copyThreadReference"
   | "toggleSidebar"
   | "toggleInspector"
-  | "cycleHost";
+  | "cycleHost"
+  | "spacePrevious"
+  | "spaceNext";
 
 export type CommandHandler = (command: HardwareKeyboardCommand) => boolean | void;
 

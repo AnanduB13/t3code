@@ -10,6 +10,7 @@ import {
   isRepositoryRootProject,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { groupsInSpaceFirst } from "@t3tools/client-runtime/state/spaces";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
@@ -31,6 +32,7 @@ import { type NewChatDraft, newChatDraftAtom, updateNewChat } from "../../state/
 import { preferencesAtom } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { useSpaces } from "../../state/spaces.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { environmentThreadShells } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -169,11 +171,16 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
     [allProjects, projectGroupingMode, threads, m],
   );
   // The scratch folder has its own row above the list.
-  const listed = scopes.filter(
-    (scope) =>
-      !scope.projects.every((project) =>
-        isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
-      ),
+  const { openSpace } = useSpaces();
+  const listed = groupsInSpaceFirst(
+    scopes.filter(
+      (scope) =>
+        !scope.projects.every((project) =>
+          isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
+        ),
+    ),
+    openSpace,
+    (scope) => scope.projectRefs,
   );
   const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
   const needle = fold(query.trim());

@@ -26,7 +26,7 @@ import { environmentProjects } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
 
-const projectGroupingModeAtom = Atom.make((get) => {
+export const projectGroupingModeAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
     ? resolveMobileProjectGroupingSettings(preferences.value).sidebarProjectGroupingMode

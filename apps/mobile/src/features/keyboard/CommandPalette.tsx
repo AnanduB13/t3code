@@ -8,6 +8,7 @@ import {
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@t3tools/client-runtime/state/thread-search";
+import { SPACE_ICONS } from "@t3tools/client-runtime/state/spaces";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import {
   foldSearchQuery,
@@ -54,6 +55,7 @@ import {
 } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { openSpace as showSpace, useSpaces } from "../../state/spaces";
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
@@ -113,11 +115,12 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   terminal: "terminal",
   review: PullRequestGlyph.pullRequest,
   copyThreadReference: "link",
+  newSpace: "plus",
 };
 
 function itemIcon(item: CommandPaletteItem): AppSymbolName {
   if (item.kind === "thread") return "text.bubble";
-  return ACTION_ICONS[item.key] ?? "ellipsis";
+  return item.icon ?? ACTION_ICONS[item.key] ?? "ellipsis";
 }
 
 function PaletteRow(props: {
@@ -258,6 +261,7 @@ export function CommandPalette(props: {
   const activeThread = useQuietThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const savePreferences = useAtomCommand(saveMobilePreferences);
+  const { spaces, openSpace } = useSpaces();
   const boringSidebarEnabled = useAtomValue(mobilePreferencesAtom, (prefs) =>
     AsyncResult.isSuccess(prefs) && prefs.value.labsWarningAccepted
       ? prefs.value.boringSidebarEnabled === true
@@ -414,6 +418,29 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsArchive"),
       },
     ];
+    actions.push({
+      key: "newSpace",
+      kind: "action",
+      title: gt`New Space`,
+      searchTerms: ["create", "space", "group projects"],
+      run: () => navigation.navigate("SpaceEdit", {}),
+    });
+    if (spaces.length > 0) {
+      for (const space of [null, ...spaces]) {
+        if (space?.id === openSpace?.id) continue;
+        actions.push({
+          key: `space:${space?.id ?? "all"}`,
+          kind: "action",
+          icon: space === null ? "square.grid.2x2" : SPACE_ICONS[space.icon].symbol,
+          title:
+            space === null
+              ? gt`Show all projects`
+              : gt`Switch to the Space ${{ space: space.name }}`,
+          searchTerms: ["space", "switch"],
+          run: () => showSpace(space?.id ?? null),
+        });
+      }
+    }
     if (boringSidebarEnabled !== null) {
       actions.push({
         key: "toggleBoringSidebar",
@@ -593,6 +620,8 @@ export function CommandPalette(props: {
     activeThreadRef,
     boringSidebarEnabled,
     savePreferences,
+    spaces,
+    openSpace,
     environments.length,
     canTriage,
     canShareWithGuest,

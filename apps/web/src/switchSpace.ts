@@ -4,15 +4,20 @@ import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { spaceIncludesProject, type Space } from "@t3tools/client-runtime/state/spaces";
+import { findSpace, groupsInSpace, type Space } from "@t3tools/client-runtime/state/spaces";
 import { getThreadSortTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import type { ScopedProjectRef } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 
+import {
+  getAppModalReturnThreadTarget,
+  isAppModalPage,
+} from "./components/sidebar/mainAppLocation";
 import { useComposerDraftStore } from "./composerDraftStore";
 import { excludeGeneralChatsProject } from "./generalChats";
 import { createNewThreadHandler } from "./hooks/useHandleNewThread";
 import { getClientSettings } from "./hooks/useSettings";
+import { readHomeProject } from "./homeDraft";
 import { spaceViewKey, useSpacesStore } from "./spacesStore";
 import { readProjects, readThreadShell, readVisibleThreadShells } from "./state/entities";
 import {
@@ -39,15 +44,16 @@ function readTargetProjectRef(target: ThreadRouteTarget | null): ScopedProjectRe
 
 /** Every open project checkout in the Space, or in all projects for null. */
 function readSpaceProjectRefs(space: Space | null): readonly ScopedProjectRef[] {
-  return pickableProjectGroups(
+  const groups = pickableProjectGroups(
     buildProjectGroups({
       projects: excludeGeneralChatsProject(readProjects()),
       settings: selectProjectGroupingSettings(getClientSettings()),
       groupScratchProjects: true,
     }),
-  )
-    .filter((group) => space === null || spaceIncludesProject(space, group.memberProjectRefs))
-    .flatMap((group) => group.memberProjectRefs);
+  );
+  return groupsInSpace(groups, space, (group) => group.memberProjectRefs).flatMap(
+    (group) => group.memberProjectRefs,
+  );
 }
 
 /**
@@ -68,19 +74,20 @@ export async function switchSpace(
     uiState.setSidebarProjectScopeKeys([]);
     return;
   }
-  const findSpace = (id: string | null) => store.spaces.find((space) => space.id === id) ?? null;
-  const space = findSpace(spaceId);
+  const space = findSpace(store.spaces, spaceId);
   if (spaceId !== null && space === null) return;
 
-  const spaceRefs = readSpaceProjectRefs(space);
-  const spaceKeys = new Set(spaceRefs.map(scopedProjectKey));
+  const spaceKeys = new Set(readSpaceProjectRefs(space).map(scopedProjectKey));
   const includesTarget = (keys: ReadonlySet<string>, target: ThreadRouteTarget | null) => {
     const projectRef = readTargetProjectRef(target);
     return projectRef !== null && keys.has(scopedProjectKey(projectRef));
   };
-  const currentTarget = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
+  // Under Settings or Usage the sidebar still shows the thread they opened over.
+  const currentTarget = isAppModalPage(router.state.location.pathname)
+    ? getAppModalReturnThreadTarget()
+    : resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
   const leavingKeys = new Set(
-    readSpaceProjectRefs(findSpace(store.activeSpaceId)).map(scopedProjectKey),
+    readSpaceProjectRefs(findSpace(store.spaces, store.activeSpaceId)).map(scopedProjectKey),
   );
   store.saveView(store.activeSpaceId, {
     projectScopeKeys: uiState.sidebarProjectScopeKeys,
@@ -129,7 +136,17 @@ export async function switchSpace(
       : router.navigate({ to: "/draft/$draftId", params: { draftId: target.draftId } }));
     return;
   }
-  const newThreadRef =
-    space === null ? undefined : spaceRefs.find((ref) => !excluded.has(ref.environmentId));
-  if (newThreadRef !== undefined) await createNewThreadHandler(router)(newThreadRef);
+  if (space === null) return;
+  const newThreadProject = readHomeProject(
+    readProjects().filter(
+      ({ environmentId, id }) =>
+        !excluded.has(environmentId) &&
+        spaceKeys.has(scopedProjectKey({ environmentId, projectId: id })),
+    ),
+    null,
+  );
+  if (newThreadProject !== null) {
+    const { environmentId, id } = newThreadProject;
+    await createNewThreadHandler(router)(scopeProjectRef(environmentId, id));
+  }
 }

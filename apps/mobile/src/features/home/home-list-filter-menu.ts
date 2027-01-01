@@ -8,6 +8,7 @@ import { mSource, msg } from "gt-react-native";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
+import type { SpaceMenu } from "../spaces/useSpaceMenu";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 
 export interface HomeListFilterMenuEnvironment {
@@ -56,6 +57,8 @@ export function buildHomeListFilterMenuItems(
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
     readonly onSelectThreads?: () => void;
+    /** Left out where Spaces do not apply or have their own control. */
+    readonly spaceMenu?: SpaceMenu | undefined;
   },
   resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
@@ -90,6 +93,22 @@ export function buildHomeListFilterMenuItems(
       ],
     },
   ];
+
+  const { spaceMenu } = props;
+  if (spaceMenu) {
+    const entries = spaceMenu.entries.map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      icon: entry.symbol,
+      selected: entry.selected,
+      onPress: () => spaceMenu.onSelect(entry),
+    }));
+    items.push(
+      ...(spaceMenu.hasSpaces
+        ? [{ id: "space", title: resolve(msg("Space")), items: entries }]
+        : entries),
+    );
+  }
 
   if (props.projects.length > 0) {
     items.push({

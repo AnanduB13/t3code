@@ -1,13 +1,24 @@
-import { resolveSpaceForProject, spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
+import {
+  findSpace,
+  groupsInSpace,
+  resolveSpaceForProject,
+  spaceProjectKeys,
+} from "@t3tools/client-runtime/state/spaces";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { ScopedProjectRef } from "@t3tools/contracts";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 import { GENERAL_CHATS_PROJECT_ID } from "../generalChats";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import { buildProjectRefGroups, projectRefGroupOf } from "../spaceProjects";
 import { spaceViewKey, useSpacesStore } from "../spacesStore";
+import { useProjects } from "../state/entities";
 import { threadRouteTargetKey, type ThreadRouteTarget } from "../threadRoutes";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
+import { useClientSettings } from "./useSettings";
+
+const NO_REF_GROUPS: ReturnType<typeof buildProjectRefGroups> = [];
 
 /**
  * The open Space and the projects it shows. A thread opened from history, a link, the palette or
@@ -27,16 +38,15 @@ export function useSidebarSpace(input: {
   const routeKey = threadRouteTargetKey(routeTarget);
   const hasSpaces = spaces.length > 0;
 
+  const projects = useProjects();
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const projectRefGroups = hasSpaces
+    ? buildProjectRefGroups(projects, groupingSettings)
+    : NO_REF_GROUPS;
   const routeProjectRefs =
     routeProjectRef === null || routeProjectRef.projectId === GENERAL_CHATS_PROJECT_ID
       ? null
-      : (projectGroups.find((group) =>
-          group.memberProjectRefs.some(
-            (ref) =>
-              ref.environmentId === routeProjectRef.environmentId &&
-              ref.projectId === routeProjectRef.projectId,
-          ),
-        )?.memberProjectRefs ?? [routeProjectRef]);
+      : projectRefGroupOf(projectRefGroups, routeProjectRef);
   // Search results replace the list, so the move waits until it returns.
   const followsRoute =
     hasSpaces &&
@@ -67,11 +77,7 @@ export function useSidebarSpace(input: {
     }
   }, [followsRoute, openSpaceId, routeKey, routeTarget, switchArrived]);
 
-  const openSpace = spaces.find((space) => space.id === openSpaceId) ?? null;
-  const spaceGroups =
-    openSpace === null
-      ? projectGroups
-      : projectGroups.filter((group) => spaceIncludesProject(openSpace, group.memberProjectRefs));
+  const openSpace = findSpace(spaces, openSpaceId);
   return {
     spaces,
     openSpace,
@@ -79,16 +85,15 @@ export function useSidebarSpace(input: {
     movedSpace: openSpaceId !== activeSpaceId,
     /** A switch is still navigating to the thread it restores. */
     isSwitching: hasSpaces && heldRouteKeys.length > 1 && heldRouteKeys.includes(routeKey),
-    spaceGroups,
-    spaceProjectKeys:
-      openSpace === null
-        ? null
-        : new Set([
-            ...openSpace.projectKeys,
-            ...spaceGroups.flatMap((group) =>
-              group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
-            ),
-          ]),
+    /** Every project's checkouts, on hidden machines too. Empty without Spaces. */
+    projectRefGroups,
+    spaceGroups: groupsInSpace(
+      projectGroups,
+      openSpace,
+      (group) => group.memberProjectRefs,
+      projectRefGroups,
+    ),
+    spaceProjectKeys: openSpace && spaceProjectKeys(openSpace, projectRefGroups),
   };
 }
 

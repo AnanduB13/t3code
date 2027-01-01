@@ -22,6 +22,7 @@ import { readPreferences } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, readEnvironmentScope } from "../../state/server.ts";
+import { addProjectToOpenSpace } from "../../state/spaces.ts";
 import {
   connectedEnvironmentIdsAtom,
   environmentServerConfigsAtom,
@@ -738,7 +739,12 @@ export async function turnThreadIntoProject(thread: Thread) {
     { environmentId: thread.environmentId, input: { threadId: thread.id } },
     { reportFailure: false },
   );
-  if (result._tag === "Failure" && !Cause.hasInterruptsOnly(result.cause)) {
+  if (result._tag === "Success") {
+    addProjectToOpenSpace({
+      environmentId: thread.environmentId,
+      projectId: result.value.projectId,
+    });
+  } else if (!Cause.hasInterruptsOnly(result.cause)) {
     alert(title, failureText(result.cause, m(msg("Try again."))));
   }
 }

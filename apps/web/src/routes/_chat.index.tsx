@@ -1,7 +1,9 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { findSpace, spaceProjectKeys } from "@t3tools/client-runtime/state/spaces";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -16,6 +18,9 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { pickHomeProject } from "../homeDraft";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useClientSettings } from "../hooks/useSettings";
+import { buildProjectRefGroups } from "../spaceProjects";
+import { useSpacesStore } from "../spacesStore";
 import {
   readProject,
   useAllEnvironmentShellsBootstrapped,
@@ -62,20 +67,32 @@ function IndexDraftLanding() {
   const [deadline] = useState(() => deadlineAfter(PRIMARY_STARTUP_TIMEOUT_MS));
   const phase = primary?.connection.phase ?? "available";
   const starting = phase === "available" || phase === "connecting";
-  const waitingForPrimary =
+  const openSpace = useSpacesStore((store) => findSpace(store.spaces, store.activeSpaceId));
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const spaceKeys =
+    openSpace && spaceProjectKeys(openSpace, buildProjectRefGroups(projects, groupingSettings));
+  // A draft outside the open Space would make the sidebar leave it, so its projects get the
+  // same time to arrive.
+  const waitingForSpace =
+    spaceKeys !== null &&
+    spaceKeys.size > 0 &&
+    !projects.some((project) =>
+      spaceKeys.has(scopedProjectKey(scopeProjectRef(project.environmentId, project.id))),
+    );
+  const waitingForProjects =
     !bootstrapped &&
-    !primaryHasSnapshot &&
-    (starting || phase === "connected") &&
-    expectsPrimaryEnvironment();
-  const timedOut = useDeadlinePassed(waitingForPrimary ? deadline : null);
+    (waitingForSpace ||
+      (!primaryHasSnapshot && (starting || phase === "connected") && expectsPrimaryEnvironment()));
+  const timedOut = useDeadlinePassed(waitingForProjects ? deadline : null);
 
   const homeProject = pickHomeProject({
     projects,
     threads,
     connectedEnvironmentIds: connected,
     primary,
+    spaceKeys,
   });
-  const mostRecentProject = waitingForPrimary && !timedOut ? null : homeProject;
+  const mostRecentProject = waitingForProjects && !timedOut ? null : homeProject;
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index

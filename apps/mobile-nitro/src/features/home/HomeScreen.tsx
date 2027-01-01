@@ -63,6 +63,11 @@ import {
   pickableProjectGroups,
   sameProjects,
 } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  groupsInSpace,
+  projectFilterKeyInSpace,
+  spaceMenuEntries,
+} from "@t3tools/client-runtime/state/spaces";
 import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
@@ -134,6 +139,7 @@ import {
   workspaceConnections,
   workspaceStateAtom,
 } from "../../state/threadList.ts";
+import { openSpace as showSpace, useSpaces } from "../../state/spaces.ts";
 import { launchingChatsAtom, withLaunchingThreads } from "../../state/threadOutbox.ts";
 import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
@@ -690,24 +696,43 @@ function ChatsContent() {
       ),
     [projects, environmentFilter, projectGroupingMode, m],
   );
+  const { spaces, openSpace } = useSpaces();
+  const openSpaceId = openSpace?.id ?? null;
+  const spaceScopes = useMemo(
+    () =>
+      groupsInSpace(
+        projectScopes,
+        openSpace,
+        (scope) => scope.projectRefs,
+        (openSpace === null || environmentFilter === "all"
+          ? projectScopes
+          : buildHomeProjectScopes({ projects, environmentId: null, projectGroupingMode })
+        ).map((scope) => scope.projectRefs),
+      ),
+    [projectScopes, openSpace, projects, environmentFilter, projectGroupingMode],
+  );
   const projectOptions = useMemo(
     () =>
       pickableProjectGroups(
         sortHomeProjectScopes({
-          scopes: projectScopes,
+          scopes: spaceScopes,
           threads,
           pendingTasks: [],
           projectSortOrder: "updated_at",
         }),
       ),
-    [projectScopes, threads],
+    [spaceScopes, threads],
   );
-  const projectScope = resolveHomeProjectFilterScope(projectScopes, projects, {
-    selectedProjectKey: savedFilters.projectKey,
+  const projectScope = resolveHomeProjectFilterScope(spaceScopes, projects, {
+    selectedProjectKey: projectFilterKeyInSpace(savedFilters, openSpaceId),
     projectGroupingMode,
   });
   const projectFilter = projectScope?.key ?? "all";
-  const projectRefs = projectScope?.projectRefs ?? null;
+  const spaceProjectRefs = useMemo(
+    () => (openSpace === null ? null : spaceScopes.flatMap((scope) => scope.projectRefs)),
+    [openSpace, spaceScopes],
+  );
+  const projectRefs = projectScope?.projectRefs ?? spaceProjectRefs;
   const saveFilters = useCallback(
     (patch: Partial<typeof savedFilters>) =>
       void savePreferences({
@@ -717,7 +742,36 @@ function ChatsContent() {
   );
   const machineByEnvironmentId = listEnvironments.machineByEnvironmentId;
   const { chipGroups, chipsKey } = useMemo(() => {
+    const spaceEntries = spaceMenuEntries(spaces, openSpace, m);
+    const selectSpaceEntry = (id: string) => {
+      const entry = spaceEntries.find((candidate) => candidate.id === id);
+      if (entry?.action === "open") showSpace(entry.space?.id ?? null);
+      else if (entry !== undefined) {
+        stackNavigation.push(
+          "SpaceEdit",
+          entry.action === "edit" ? { spaceId: entry.space.id } : undefined,
+        );
+      }
+      return entry !== undefined;
+    };
+    const spaceOptions = spaceEntries.map((entry) => ({
+      value: entry.id,
+      label: entry.title,
+      // Android's menus have no drawables for most of these.
+      ...(Platform.OS === "ios" ? { systemImage: entry.symbol } : {}),
+    }));
+    const hasSpaces = spaces.length > 0;
     const chipGroups = [
+      ...(hasSpaces
+        ? [
+            filterGroup(
+              m(msg("Space")),
+              spaceOptions,
+              spaceEntries.find((entry) => entry.selected)?.id ?? "",
+              selectSpaceEntry,
+            ),
+          ]
+        : []),
       filterGroup(
         m(msg({ context: "filter menu heading" })`Environment`),
         [
@@ -739,9 +793,14 @@ function ChatsContent() {
         [
           { value: "all", label: m(msg("All projects")) },
           ...projectOptions.map((scope) => ({ value: scope.key, label: scope.title })),
+          // The first Space is created from here; then they have a menu of their own.
+          ...(hasSpaces ? [] : spaceOptions),
         ],
         projectFilter,
-        (value) => saveFilters({ projectKey: value === "all" ? null : value }),
+        (value) => {
+          if (selectSpaceEntry(value)) return;
+          saveFilters({ projectKey: value === "all" ? null : value, spaceId: openSpaceId });
+        },
       ),
     ];
     return { chipGroups, chipsKey: JSON.stringify(chipGroups.map((group) => group.items)) };
@@ -750,9 +809,13 @@ function ChatsContent() {
     filterEnvironments,
     m,
     machineByEnvironmentId,
+    openSpace,
+    openSpaceId,
     projectFilter,
     projectOptions,
     saveFilters,
+    spaces,
+    stackNavigation,
   ]);
   const listChips: ReadonlyArray<FilterGroup | ChipButton> = chipGroups;
 
@@ -796,7 +859,7 @@ function ChatsContent() {
 
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
-  const settledResetKey = `${environmentFilter}:${projectFilter}:${searchQuery}`;
+  const settledResetKey = `${openSpaceId ?? "all"}:${environmentFilter}:${projectFilter}:${searchQuery}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -815,7 +878,7 @@ function ChatsContent() {
       return { projectFolders: null, folderScopeByKey: new Map<string, HomeProjectScope>() };
     }
     const scopes = buildBoringProjectFolderScopes({
-      projectScopes,
+      projectScopes: spaceScopes,
       threads,
       filterScope: projectScope,
     });
@@ -829,7 +892,7 @@ function ChatsContent() {
     };
   }, [
     boringSidebarEnabled,
-    projectScopes,
+    spaceScopes,
     threads,
     projectScope,
     preferences.threadListCollapsedProjectFolders,
@@ -1314,18 +1377,23 @@ function ChatsContent() {
                 title: m(msg`No threads in ${{ name: projectScope.title }}`),
                 detail: m(msg("Choose another project or create a new task.")),
               }
-            : environmentFilter !== "all"
+            : openSpace !== null
               ? {
-                  title:
-                    selectedEnvironmentLabel === null
-                      ? m(msg("No threads in this environment"))
-                      : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
-                  detail: m(msg("Choose another environment or create a new task.")),
+                  title: m(msg`No threads in ${{ name: openSpace.name }}`),
+                  detail: m(msg("Choose another Space or create a new task.")),
                 }
-              : {
-                  title: m(msg("No threads yet")),
-                  detail: m(msg("Create a task to start a new coding session.")),
-                };
+              : environmentFilter !== "all"
+                ? {
+                    title:
+                      selectedEnvironmentLabel === null
+                        ? m(msg("No threads in this environment"))
+                        : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
+                    detail: m(msg("Choose another environment or create a new task.")),
+                  }
+                : {
+                    title: m(msg("No threads yet")),
+                    detail: m(msg("Create a task to start a new coding session.")),
+                  };
 
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
   const [noticeClearance, setNoticeClearance] = useState(0);

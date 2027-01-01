@@ -122,6 +122,7 @@ import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import { SpaceBar, SpaceTint } from "./spaces/SpaceBar";
 import { useSidebarSpace, useSpaceScroll, useSpaceSlide } from "../hooks/useSidebarSpace";
+import { projectRefGroupOf, readProjectRefGroups } from "../spaceProjects";
 import { useSpacesStore } from "../spacesStore";
 import { switchSpace } from "../switchSpace";
 import { spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
@@ -1325,6 +1326,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openSpace,
     movedSpace,
     isSwitching: isSwitchingSpace,
+    projectRefGroups,
     spaceGroups,
     spaceProjectKeys,
   } = useSidebarSpace({
@@ -1687,11 +1689,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const headingRef = useRef<HTMLDivElement | null>(null);
   useSpaceScroll(
     sidebarContentRef,
-    hasSpaces && sidebarMode === "projects" ? openSpaceId : undefined,
+    hasSpaces && sidebarMode === "projects" && !isSearchingThreads ? openSpaceId : undefined,
   );
   useSpaceSlide(sidebarContentRef, headingRef);
   const openSpaceFromBar = useStableCallback((spaceId: string | null, direction: -1 | 0 | 1) => {
     setSidebarMode("projects");
+    // Coming back from Chats keeps the open Space's project filter.
+    if (sidebarMode === "chats" && spaceId === openSpaceId) return;
     void switchSpace(router, spaceId, direction);
   });
   const editSpace = useStableCallback((spaceId: string | null) =>
@@ -3671,12 +3675,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const wasPoppedOut = isThreadPoppedOut(threadRef);
         const menuSpaces =
           thread.projectId === GENERAL_CHATS_PROJECT_ID ? [] : useSpacesStore.getState().spaces;
-        const threadProjectRefs = projectGroupsRef.current.find((group) =>
-          group.memberProjectRefs.some(
-            (ref) =>
-              ref.environmentId === thread.environmentId && ref.projectId === thread.projectId,
-          ),
-        )?.memberProjectRefs ?? [scopeProjectRef(thread.environmentId, thread.projectId)];
+        const threadProjectRefs = projectRefGroupOf(
+          readProjectRefGroups(),
+          scopeProjectRef(thread.environmentId, thread.projectId),
+        );
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems(
@@ -4123,7 +4125,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSpaceId={openSpaceId}
               showActive={sidebarMode === "projects"}
               threads={threads}
-              projectGroups={projectGroups}
+              projectRefGroups={projectRefGroups}
               lastVisitedAtByThreadKey={threadLastVisitedAtById}
               popoverAnchor={headerRef}
               onSwitch={openSpaceFromBar}

@@ -1,4 +1,4 @@
-import { spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
+import { findSpace, groupsInSpaceFirst } from "@t3tools/client-runtime/state/spaces";
 import { projectIconColorClassName } from "../projectIconColors";
 import { useSpacesStore } from "../spacesStore";
 import { switchSpace } from "../switchSpace";
@@ -796,16 +796,12 @@ function OpenCommandPaletteDialog(props: {
     });
   const spaces = useSpacesStore((store) => store.spaces);
   const activeSpaceId = useSpacesStore((store) => store.activeSpaceId);
-  const openSpace = spaces.find((space) => space.id === activeSpaceId);
-  const inOpenSpace = (group: (typeof projectGroups)[number]) =>
-    openSpace !== undefined && spaceIncludesProject(openSpace, group.memberProjectRefs);
-  const pickableGroups = pickableProjectGroups(projectGroups);
   const projectPickerEntries = buildSidebarProjectPickerEntries({
-    // The open Space's projects come first; the rest stay reachable.
-    groups: [
-      ...pickableGroups.filter(inOpenSpace),
-      ...pickableGroups.filter((group) => !inOpenSpace(group)),
-    ],
+    groups: groupsInSpaceFirst(
+      pickableProjectGroups(projectGroups),
+      findSpace(spaces, activeSpaceId),
+      (group) => group.memberProjectRefs,
+    ),
     preferredProjectRef: contextualProjectRef,
   });
   const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({

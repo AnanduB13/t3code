@@ -1,4 +1,8 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedProjectKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
@@ -7,6 +11,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { findSpace, spaceProjectKeys } from "@t3tools/client-runtime/state/spaces";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 
@@ -15,12 +20,14 @@ import { sortScopedProjectsForSidebar } from "./components/Sidebar.logic";
 import { composerDraftHasUserContent, useComposerDraftStore } from "./composerDraftStore";
 import { getClientSettings } from "./hooks/useSettings";
 import { appAtomRegistry } from "./rpc/atomRegistry";
+import { readProjectRefGroups } from "./spaceProjects";
+import { useSpacesStore } from "./spacesStore";
 import { readProjects, readThreadShell, readVisibleThreadShells } from "./state/entities";
 import { readEnvironment, readPrimaryEnvironmentId } from "./state/environments";
 import { environmentSummaries } from "./state/presentation";
 import { resolveThreadRouteTarget } from "./threadRoutes";
 
-/** The project whose draft the home page opens. */
+/** The project whose draft the home page opens: in the open Space, unless that has none. */
 export function pickHomeProject(input: {
   projects: ReadonlyArray<EnvironmentProject>;
   threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -29,9 +36,15 @@ export function pickHomeProject(input: {
     readonly environmentId: EnvironmentId;
     readonly connection: { readonly phase: string };
   } | null;
+  /** The open Space's projects, as `scopedProjectKey`s. Null outside a Space. */
+  spaceKeys: ReadonlySet<string> | null;
 }): EnvironmentProject | null {
+  const openProjects = input.projects.filter((project) => project.archivedAt == null);
+  const spaceProjects = openProjects.filter((project) =>
+    input.spaceKeys?.has(scopedProjectKey(scopeProjectRef(project.environmentId, project.id))),
+  );
   const recentProjects = sortScopedProjectsForSidebar(
-    input.projects.filter((project) => project.archivedAt == null),
+    spaceProjects.length > 0 ? spaceProjects : openProjects,
     input.threads,
     "updated_at",
   );
@@ -47,17 +60,31 @@ export function pickHomeProject(input: {
   return availableProject ?? recentProjects[0] ?? null;
 }
 
+/** `pickHomeProject` for an event handler. */
+export function readHomeProject(
+  projects: ReadonlyArray<EnvironmentProject>,
+  spaceKeys: ReadonlySet<string> | null,
+) {
+  const primaryId = readPrimaryEnvironmentId();
+  return pickHomeProject({
+    projects,
+    threads: readVisibleThreadShells(),
+    connectedEnvironmentIds: appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom),
+    primary: primaryId === null ? null : readEnvironment(primaryId),
+    spaceKeys,
+  });
+}
+
 /** Whether the open page is the empty draft that the home page would open. */
 export function isHomeDraftOpen(router: AnyRouter): boolean {
   const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
   if (target?.kind !== "draft") return false;
-  const primaryId = readPrimaryEnvironmentId();
-  const project = pickHomeProject({
-    projects: readProjects(),
-    threads: readVisibleThreadShells(),
-    connectedEnvironmentIds: appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom),
-    primary: primaryId === null ? null : readEnvironment(primaryId),
-  });
+  const { spaces, activeSpaceId } = useSpacesStore.getState();
+  const openSpace = findSpace(spaces, activeSpaceId);
+  const project = readHomeProject(
+    readProjects(),
+    openSpace && spaceProjectKeys(openSpace, readProjectRefGroups()),
+  );
   if (project === null) return false;
   const { getComposerDraft, getDraftSessionByLogicalProjectKey } = useComposerDraftStore.getState();
   const draft = getDraftSessionByLogicalProjectKey(

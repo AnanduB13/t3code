@@ -5,6 +5,7 @@ import { BrowserPreviewScreen } from "../features/browser/BrowserPreviewScreen.t
 import { LocalPreviewScreen } from "../features/browser/LocalPreviewScreen.tsx";
 import { DevicePreviewScreen } from "../features/devices/DevicePreviewScreen.tsx";
 import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx";
+import { SpaceEditSheet } from "../features/spaces/SpaceEditSheet.tsx";
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
@@ -337,6 +338,13 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadGroupEdit"
         component={ThreadGroupEditSheet}
         options={{ title: m(msg("Edit group")) }}
+      />
+      <DetailStack.Screen
+        name="SpaceEdit"
+        component={SpaceEditSheet}
+        options={({ route }) => ({
+          title: route.params?.spaceId === undefined ? m(msg("New Space")) : m(msg("Edit Space")),
+        })}
       />
       <DetailStack.Screen
         name="ThreadArrangement"

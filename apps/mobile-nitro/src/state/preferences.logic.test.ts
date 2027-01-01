@@ -62,6 +62,16 @@ describe("decodePreferences", () => {
       projectGroupingMode: "repository_path",
       sidebarThreadGroupTint: true,
       threadListFilters: { environmentId: null, projectKey: "repo:github.com/t3/code" },
+      spaces: [
+        {
+          id: "space-1",
+          name: "Work",
+          icon: "briefcase",
+          color: "blue",
+          projectKeys: ["environment-1:project-1"],
+        },
+      ],
+      openSpaceId: "space-1",
       threadSearchHistory: ["flaky deploy", "sidebar"],
       pullRequestListFilters: {
         environmentId: null,

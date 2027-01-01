@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import { parseSpaces, type Space } from "@t3tools/client-runtime/state/spaces";
 import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
 import {
@@ -67,6 +68,8 @@ const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   projectKey: Schema.NullOr(Schema.String),
+  /** The Space the project was picked in, where alone it filters. */
+  spaceId: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type ThreadListFilters = typeof ThreadListFilters.Type;
 
@@ -218,6 +221,9 @@ export interface Preferences {
   /** Thread groups collapsed or expanded away from how their section starts. */
   readonly threadListToggledGroups?: readonly string[];
   readonly threadListFilters?: ThreadListFilters;
+  readonly spaces?: ReadonlyArray<Space>;
+  /** Null, or a Space that is gone, shows all projects. */
+  readonly openSpaceId?: string | null;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
   readonly workspaceSelections?: WorkspaceSelections;
@@ -334,6 +340,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListCollapsedProjectFolders?: readonly string[];
     threadListToggledGroups?: readonly string[];
     threadListFilters?: ThreadListFilters;
+    spaces?: ReadonlyArray<Space>;
+    openSpaceId?: string | null;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
     workspaceSelections?: WorkspaceSelections;
@@ -590,6 +598,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;
+  }
+  if (Array.isArray(parsed.spaces)) preferences.spaces = parseSpaces(parsed.spaces);
+  // Null is kept: dropping it would let the Space this session started with show through again.
+  if (parsed.openSpaceId === null || typeof parsed.openSpaceId === "string") {
+    preferences.openSpaceId = parsed.openSpaceId;
   }
   if (Array.isArray(parsed.threadSearchHistory)) {
     preferences.threadSearchHistory = readSearchQueryHistory(parsed.threadSearchHistory);

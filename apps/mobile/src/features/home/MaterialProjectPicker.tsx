@@ -8,13 +8,16 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
+import { MaterialSpacePicker } from "../spaces/MaterialSpacePicker";
+import type { SpaceMenu } from "../spaces/useSpaceMenu";
 import type { HomeListFilterMenuProject } from "./home-list-filter-menu";
 
-/** Direct project selection for both Android thread-list headers. */
+/** Direct project and Space selection for both Android thread-list headers. */
 export function MaterialProjectPicker(props: {
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedProjectKey: string | null;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly spaceMenu: SpaceMenu;
 }) {
   const gt = useGT();
   const { scale, smallIconSize } = useAndroidControlSizing();
@@ -27,6 +30,9 @@ export function MaterialProjectPicker(props: {
       ? undefined
       : projectByAction.get(`project:${props.selectedProjectKey}`);
   const label = selectedProject?.label ?? gt`All projects`;
+  const { spaceMenu } = props;
+  // The first Space is created from here; then it has a picker of its own.
+  const spaceEntries = spaceMenu.hasSpaces ? [] : spaceMenu.entries;
   const actions = useMemo<MenuAction[]>(
     () => [
       {
@@ -39,11 +45,12 @@ export function MaterialProjectPicker(props: {
         title: project.label,
         state: props.selectedProjectKey === project.key ? ("on" as const) : undefined,
       })),
+      ...spaceEntries.map((entry) => ({ id: entry.id, title: entry.title })),
     ],
-    [gt, props.projects, props.selectedProjectKey],
+    [gt, props.projects, props.selectedProjectKey, spaceEntries],
   );
 
-  return (
+  const picker = (
     <AndroidAnchoredMenu
       className="min-w-0 flex-1"
       actions={actions}
@@ -52,11 +59,19 @@ export function MaterialProjectPicker(props: {
           props.onProjectChange(null);
           return;
         }
+        const entry = spaceEntries.find((candidate) => candidate.id === nativeEvent.event);
+        if (entry) {
+          spaceMenu.onSelect(entry);
+          return;
+        }
         const project = projectByAction.get(nativeEvent.event);
         if (project) props.onProjectChange(project.key);
       }}
       renderLeadingAction={(action) => {
         const project = action.id === undefined ? undefined : projectByAction.get(action.id);
+        if (spaceEntries.some((entry) => entry.id === action.id)) {
+          return <SymbolView name="plus" size={20} tintColorClassName="accent-icon-muted" />;
+        }
         return project?.environmentId ? (
           <ProjectFavicon
             environmentId={project.environmentId}
@@ -96,5 +111,12 @@ export function MaterialProjectPicker(props: {
         </Pressable>
       )}
     </AndroidAnchoredMenu>
+  );
+  if (!spaceMenu.hasSpaces) return picker;
+  return (
+    <>
+      <MaterialSpacePicker {...spaceMenu} />
+      {picker}
+    </>
   );
 }

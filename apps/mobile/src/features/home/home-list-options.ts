@@ -4,14 +4,18 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { createContext, createElement, useContext, useState, type PropsWithChildren } from "react";
 
+import { projectFilterKeyInSpace } from "@t3tools/client-runtime/state/spaces";
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { saveMobilePreferences } from "../../state/preferences";
+import { useSpaces } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { HomeProjectSortOrder } from "./homeThreadList";
 
 export interface HomeListOptions {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
+  /** The Space the project was picked in; see `ThreadListFilters`. */
+  readonly projectSpaceId: string | null;
   readonly projectSortOrder: HomeProjectSortOrder;
 }
 
@@ -23,6 +27,7 @@ function defaultHomeListOptions(filters?: ThreadListFilters): HomeListOptions {
   return {
     selectedEnvironmentId: filters?.environmentId ?? null,
     selectedProjectKey: filters?.projectKey ?? null,
+    projectSpaceId: filters?.spaceId ?? null,
     projectSortOrder:
       DEFAULT_SIDEBAR_PROJECT_SORT_ORDER === "manual"
         ? "updated_at"
@@ -58,12 +63,14 @@ export function HomeListOptionsProvider({
     registry.set(optionsAtom, next);
     if (
       next.selectedEnvironmentId !== current.selectedEnvironmentId ||
-      next.selectedProjectKey !== current.selectedProjectKey
+      next.selectedProjectKey !== current.selectedProjectKey ||
+      next.projectSpaceId !== current.projectSpaceId
     ) {
       void savePreferences({
         threadListFilters: {
           environmentId: next.selectedEnvironmentId,
           projectKey: next.selectedProjectKey,
+          spaceId: next.projectSpaceId,
         },
       });
     }
@@ -74,6 +81,7 @@ export function HomeListOptionsProvider({
 
 export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const shared = useContext(HomeListOptionsContext);
+  const openSpaceId = useSpaces().openSpace?.id ?? null;
   const [localOptions, setLocalOptions] = useState<HomeListOptions>(defaultHomeListOptions);
   const options = shared?.options ?? localOptions;
   const updateOptions =
@@ -90,6 +98,10 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
       : { ...options, selectedEnvironmentId };
   const resolvedOptions: ResolvedHomeListOptions = {
     ...availableOptions,
+    selectedProjectKey: projectFilterKeyInSpace(
+      { projectKey: options.selectedProjectKey, spaceId: options.projectSpaceId },
+      openSpaceId,
+    ),
     projectGroupingMode: shared?.projectGroupingMode ?? "repository",
   };
 
@@ -97,7 +109,7 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
     updateOptions({ selectedEnvironmentId: value });
   };
   const setSelectedProjectKey = (value: string | null) => {
-    updateOptions({ selectedProjectKey: value });
+    updateOptions({ selectedProjectKey: value, projectSpaceId: openSpaceId });
   };
   const setProjectSortOrder = (value: HomeProjectSortOrder) => {
     updateOptions({ projectSortOrder: value });

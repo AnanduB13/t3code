@@ -1,4 +1,5 @@
 import type { AppBarMenuItem } from "../../../components/ui/AppBar.types";
+import type { SpaceMenu } from "../../spaces/useSpaceMenu";
 import type { HomeListFilterMenuProject } from "../../home/home-list-filter-menu";
 
 /** The header of the workspace thread list, on Home and in the sidebar column. */
@@ -18,11 +19,12 @@ export interface WorkspaceListHeaderProps {
     readonly customized: boolean;
     readonly items: ReadonlyArray<AppBarMenuItem>;
   };
-  /** Android: a project chip beside the brand; the filter menu then leaves projects out. */
+  /** Android: project and Space chips beside the brand; the filter menu then leaves both out. */
   readonly projectPicker?: {
     readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
     readonly selectedProjectKey: string | null;
     readonly onProjectChange: (projectKey: string | null) => void;
+    readonly spaceMenu: SpaceMenu;
   };
   /** iOS: a settings button. Android reaches Settings from the workspace navigation. */
   readonly onOpenSettings?: () => void;

@@ -15,6 +15,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
+import { addProjectToOpenSpace } from "../../state/spaces";
 
 /** A No project thread that already has its own folder, on a server that can promote it. */
 export function canTurnThreadIntoProject(thread: EnvironmentThreadShell): boolean {
@@ -44,7 +45,12 @@ export async function turnThreadIntoProject(thread: EnvironmentThreadShell): Pro
     { environmentId: thread.environmentId, input: { threadId: thread.id } },
     { reportFailure: false },
   );
-  if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+  if (result._tag === "Success") {
+    addProjectToOpenSpace({
+      environmentId: thread.environmentId,
+      projectId: result.value.projectId,
+    });
+  } else if (!isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
     Dialog.alert(title, errorDisplayMessage(error, m) ?? m(msg("Try again.")));
   }

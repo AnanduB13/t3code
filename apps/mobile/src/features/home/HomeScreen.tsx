@@ -133,6 +133,7 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import type { SpaceMenu } from "../spaces/useSpaceMenu";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -165,6 +166,10 @@ interface HomeScreenProps {
   readonly selectedProjectKey: string | null;
   readonly projectSortOrder: HomeProjectSortOrder;
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
+  /** The `projectScopes` in the open Space. */
+  readonly spaceScopes: ReadonlyArray<HomeProjectScope>;
+  /** Undefined in chats mode, which Spaces never narrow. */
+  readonly spaceMenu: SpaceMenu | undefined;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
@@ -277,6 +282,12 @@ export function HomeScreen(props: HomeScreenProps) {
         (task) => isGeneralChatsProjectId(task.projectId) === (props.mode === "chats"),
       ),
     [props.pendingTasks, props.mode],
+  );
+  const { projectScopes, spaceScopes } = props;
+  const openSpace = props.spaceMenu?.openSpace ?? null;
+  const spaceProjectRefs = useMemo(
+    () => (openSpace === null ? null : spaceScopes.flatMap((scope) => scope.projectRefs)),
+    [openSpace, spaceScopes],
   );
   // Without a project filter, the list (and its older settled shelf) covers this mode's projects.
   const modeProjectRefs = useMemo(
@@ -419,7 +430,6 @@ export function HomeScreen(props: HomeScreenProps) {
     onScrollBeginDrag: handleScrollBeginDrag,
   });
 
-  const { projectScopes } = props;
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -435,7 +445,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
   const scopedProjectGroup = findHomeProjectScope(
-    pickableProjectGroups(projectScopes),
+    pickableProjectGroups(spaceScopes),
     projectScopeKey,
   );
   const projectTitleByProjectKey = useMemo(
@@ -464,7 +474,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projects: props.projects,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: scopedProjectGroup?.projectRefs ?? null,
+    projectRefs: scopedProjectGroup?.projectRefs ?? spaceProjectRefs,
     query: props.searchQuery,
   });
   const handleSettleThread = props.onSettleThread;
@@ -480,7 +490,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleUnsettleThread = props.onUnsettleThread;
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
-  const settledResetKey = `${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${openSpace?.id ?? "all"}:${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   if (lastSettledResetKey !== settledResetKey) {
     setLastSettledResetKey(settledResetKey);
@@ -516,7 +526,7 @@ export function HomeScreen(props: HomeScreenProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: projectFoldersEnabled,
-    projectScopes,
+    projectScopes: spaceScopes,
     threads: modeThreads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
@@ -555,7 +565,7 @@ export function HomeScreen(props: HomeScreenProps) {
     observedThreads: props.threads,
     pendingTasks: modePendingTasks,
     environmentId: props.selectedEnvironmentId,
-    projectRefs: scopedProjectGroup === null ? modeProjectRefs : scopedProjectGroup.projectRefs,
+    projectRefs: scopedProjectGroup?.projectRefs ?? spaceProjectRefs ?? modeProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -670,7 +680,7 @@ export function HomeScreen(props: HomeScreenProps) {
       activeNewTask === null &&
       shelfPreferencesLoaded,
     props.selectedEnvironmentId,
-    scopedProjectGroup?.key ?? null,
+    scopedProjectGroup?.key ?? openSpace?.id ?? null,
     () => listRef.current?.getState(),
   );
   useThreadJumpShortcuts(threadListItems, selectThread, props.onSelectPendingTask);
@@ -1039,7 +1049,7 @@ export function HomeScreen(props: HomeScreenProps) {
               ? []
               : pickableProjectGroups(
                   sortHomeProjectScopes({
-                    scopes: projectScopes,
+                    scopes: spaceScopes,
                     threads: props.threads,
                     pendingTasks: [],
                     projectSortOrder: "updated_at",
@@ -1053,6 +1063,7 @@ export function HomeScreen(props: HomeScreenProps) {
           selectedProjectKey={props.selectedProjectKey}
           onEnvironmentChange={props.onEnvironmentChange}
           onProjectChange={props.onProjectChange}
+          spaceMenu={props.spaceMenu}
           selectionActive={selectionMode}
           onToggleSelectionMode={
             visibleThreads.length > 0 || selectionMode
@@ -1087,6 +1098,12 @@ export function HomeScreen(props: HomeScreenProps) {
       <EmptyState
         title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
         detail={gt`Choose another project or create a new task.`}
+        variant={Platform.OS === "android" ? "plain" : undefined}
+      />
+    ) : openSpace !== null ? (
+      <EmptyState
+        title={gt`No threads in ${{ name: openSpace.name }}`}
+        detail={gt`Choose another Space or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : selectedEnvironmentLabel ? (

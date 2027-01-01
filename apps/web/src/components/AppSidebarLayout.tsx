@@ -310,7 +310,10 @@ function registerSpaceCommands(router: AnyRouter): () => void {
     { "space.previous": step(-1), "space.next": step(1) },
     {
       when: (event) =>
-        useSpacesStore.getState().spaces.length > 0 && !isKeybindingCaptureTarget(event),
+        useSpacesStore.getState().spaces.length > 0 &&
+        // Settings and Usage cover the sidebar, and switching would close them.
+        !isAppModalPage(router.state.location.pathname) &&
+        !isKeybindingCaptureTarget(event),
     },
   );
 }

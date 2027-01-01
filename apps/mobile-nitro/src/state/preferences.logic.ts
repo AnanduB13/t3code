@@ -7,6 +7,7 @@ import {
   PullRequestListControls,
   PullRequestSavedView,
 } from "@t3tools/client-runtime/pull-request-list";
+import { parseSpaces, Space } from "@t3tools/client-runtime/state/spaces";
 import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
 import {
@@ -228,6 +229,8 @@ export type IssueSavedView = typeof IssueSavedView.Type;
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   projectKey: Schema.NullOr(Schema.String),
+  /** The Space the project was picked in, where alone it filters. */
+  spaceId: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 const ThreadProjectRef = Schema.Struct({
@@ -261,6 +264,9 @@ const Preferences = Schema.Struct({
   composerEnterBehavior: ComposerEnterBehavior,
   projectGroupingMode: SidebarProjectGroupingMode,
   threadListFilters: ThreadListFilters,
+  spaces: Schema.Array(Space),
+  /** Null, or a Space that is gone, shows all projects. */
+  openSpaceId: Schema.NullOr(Schema.String),
   /** Recent Chats searches, newest first, as apps/mobile saves them. */
   threadSearchHistory: Schema.Array(Schema.String),
   pullRequestListFilters: PullRequestListPreferences,
@@ -332,6 +338,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   composerEnterBehavior: "send",
   projectGroupingMode: "repository",
   threadListFilters: { environmentId: null, projectKey: null },
+  spaces: [],
+  openSpaceId: null,
   threadSearchHistory: [],
   pullRequestListFilters: { environmentId: null, controls: {} },
   pullRequestMergeMethod: null,
@@ -488,6 +496,8 @@ export function decodePreferences(raw: string | undefined): Preferences {
       record.threadListFilters,
       DEFAULT_PREFERENCES.threadListFilters,
     ),
+    spaces: parseSpaces(record.spaces),
+    openSpaceId: typeof record.openSpaceId === "string" ? record.openSpaceId : null,
     threadSearchHistory: readSearchQueryHistory(record.threadSearchHistory),
     pullRequestListFilters: fieldOr(
       PullRequestListPreferences,

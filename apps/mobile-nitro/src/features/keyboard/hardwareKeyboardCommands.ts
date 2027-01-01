@@ -12,6 +12,7 @@ export {
   getHardwareKeyboardCommandRegistrationVersion,
   getRegisteredHardwareKeyboardCommands,
   nextEnvironmentId,
+  registerHardwareKeyboardCommand,
   subscribeToHardwareKeyboardCommandRegistrations,
   threadJumpIndex,
   type CommandHandler,

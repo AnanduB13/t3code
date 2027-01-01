@@ -29,6 +29,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { sourceControlEnvironment } from "../../state/sourceControl.ts";
 import { workspaceConnections } from "../../state/threadList.ts";
+import { addProjectToOpenSpace } from "../../state/spaces.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { alert, showAlert } from "../../ui/uikit.ts";
 
@@ -130,6 +131,7 @@ export function openNewChatOnProject(
     readonly prompt?: string;
   },
 ): void {
+  addProjectToOpenSpace({ environmentId: ref.environmentId, projectId: ref.projectId });
   const applyPrompt = () => {
     if (!ref.prompt) return;
     const draft = appAtomRegistry.get(newChatDraftAtom);

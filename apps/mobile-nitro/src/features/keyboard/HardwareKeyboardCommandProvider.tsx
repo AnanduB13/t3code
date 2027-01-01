@@ -17,6 +17,7 @@ import {
 } from "../../navigation/rootNavigation.ts";
 import { subscribeTabSplitLayout } from "../../navigation/splitView.ts";
 import { beginNewChat } from "../../state/newChat.ts";
+import { openAdjacentSpace, useSpaces } from "../../state/spaces.ts";
 import { environmentThreadShells } from "../../state/threads.ts";
 import { copyText, hideToast, setHardwareKeyboardCommands, showToast } from "../../ui/uikit.ts";
 import {
@@ -30,6 +31,7 @@ import {
   dispatchHardwareKeyboardCommand,
   getHardwareKeyboardCommandRegistrationVersion,
   getRegisteredHardwareKeyboardCommands,
+  registerHardwareKeyboardCommand,
   subscribeToHardwareKeyboardCommandRegistrations,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands.ts";
@@ -58,6 +60,17 @@ export function HardwareKeyboardCommandProvider() {
     subscribeTabSplitLayout,
     () => `${canToggleActiveSidebar() ? 1 : 0}:${canToggleActiveInspector() ? 1 : 0}`,
     () => "0:0",
+  );
+
+  const hasSpaces = useSpaces().spaces.length > 0;
+  useEffect(
+    () =>
+      hasSpaces
+        ? registerHardwareKeyboardCommand(["spacePrevious", "spaceNext"], (command) =>
+            openAdjacentSpace(command === "spaceNext" ? 1 : -1),
+          )
+        : undefined,
+    [hasSpaces],
   );
 
   const copyTarget = useMemo(

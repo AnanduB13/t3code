@@ -70,6 +70,7 @@ import { beginNewChat, newChatDraftAtom, selectNewChatProject } from "../../stat
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { openSpace as showSpace, useSpaces } from "../../state/spaces.ts";
 import { useThreadSearch } from "../../state/threadList.ts";
 import {
   environmentProjects,
@@ -79,6 +80,7 @@ import {
 } from "../../state/threads.ts";
 import { launchingChatsAtom, withLaunchingThreads } from "../../state/threadOutbox.ts";
 import { Icon } from "../../ui/Icon.tsx";
+import { SpaceIcon } from "../spaces/SpaceEditSheet.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
@@ -120,6 +122,8 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   settings: "gearshape",
   appearance: "paintbrush",
   toggleBoringSidebar: "folder",
+  newSpace: "plus",
+  "space:all": "square.grid.2x2",
   threadRows: "text.alignleft",
   environments: "desktopcomputer",
   scheduledTasks: "clock",
@@ -142,6 +146,20 @@ const ROW_MIN_HEIGHT = 50;
 function itemIcon(item: CommandPaletteItem): string {
   if (item.kind === "thread") return "text.bubble";
   return ACTION_ICONS[item.key] ?? "ellipsis";
+}
+
+function ActionIcon({
+  item,
+  color,
+}: {
+  readonly item: CommandPaletteItem;
+  readonly color: string;
+}) {
+  return item.space ? (
+    <SpaceIcon icon={item.space.icon} color={item.space.color} size={20} />
+  ) : (
+    <Icon name={itemIcon(item)} size={20} color={color} />
+  );
 }
 
 function scopedKey(environmentId: EnvironmentId, id: string): string {
@@ -208,7 +226,7 @@ function PaletteRowView(props: PaletteListRow["item"]) {
                   workspaceRoot={item.project.workspaceRoot}
                 />
               ) : (
-                <Icon name={itemIcon(item)} size={20} color={theme.icon} />
+                <ActionIcon item={item} color={theme.icon} />
               )}
             </View>
             <Text
@@ -310,6 +328,8 @@ function OpenCommandPaletteContent() {
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) =>
     prefs.labsWarningAccepted ? prefs.boringSidebarEnabled : null,
   );
+
+  const { spaces, openSpace } = useSpaces();
 
   const selection = useAtomValue(selectionAtom);
   const inputRef = useRef<TextInputRef | null>(null);
@@ -507,6 +527,30 @@ function OpenCommandPaletteContent() {
       });
     }
 
+    actions.push({
+      key: "newSpace",
+      kind: "action",
+      title: m(msg("New Space")),
+      searchTerms: ["create", "space", "group projects"],
+      run: () => openTabDetail("Chats", "SpaceEdit", {}),
+    });
+    if (spaces.length > 0) {
+      for (const space of [null, ...spaces]) {
+        if (space?.id === openSpace?.id) continue;
+        actions.push({
+          key: `space:${space?.id ?? "all"}`,
+          kind: "action",
+          ...(space === null ? {} : { space }),
+          title:
+            space === null
+              ? m(msg("Show all projects"))
+              : m(msg`Switch to the Space ${{ space: space.name }}`),
+          searchTerms: ["space", "switch"],
+          run: () => showSpace(space?.id ?? null),
+        });
+      }
+    }
+
     if (boringSidebarEnabled !== null) {
       actions.push({
         key: "toggleBoringSidebar",
@@ -661,6 +705,8 @@ function OpenCommandPaletteContent() {
   }, [
     activeThread,
     activeThreadRef,
+    spaces,
+    openSpace,
     boringSidebarEnabled,
     canMoveWorkspace,
     shareWithGuestAllowed,

@@ -16,6 +16,7 @@ import {
   groupIconFallbacks,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { groupsInSpaceFirst } from "@t3tools/client-runtime/state/spaces";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { isGeneralChatsProjectId } from "@t3tools/client-runtime/general-chats";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -38,6 +39,8 @@ import { useRemoteConnectionStatus } from "../../state/use-remote-environment-re
 import type { WorkspaceState } from "../../state/workspaceModel";
 import type { MessageResolver } from "../../i18n/messages";
 import { useWorkspaceState } from "../../state/workspace";
+
+import { useSpaces } from "../../state/spaces";
 
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { useNewTaskFlow } from "./new-task-flow-provider";
@@ -170,6 +173,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const [searchText, setSearchText] = useState("");
   const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
   const { state: catalogState } = useWorkspaceState();
+  const { openSpace } = useSpaces();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const isFocused = useIsFocused();
@@ -211,7 +215,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           isScratchProject(project, serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot),
       ),
   );
-  const visibleScopes = filterProjectScopes(listScopes, searchText);
+  const visibleScopes = filterProjectScopes(
+    groupsInSpaceFirst(listScopes, openSpace, (scope) => scope.projectRefs),
+    searchText,
+  );
   const resumedDestinationKeyRef = useRef<string | null>(null);
   const reservedDestinationProject = incomingShare?.destination
     ? (projects.find(

@@ -1,15 +1,14 @@
 import {
-  isSpaceNameTaken,
+  findSpace,
   MAX_SPACE_NAME_LENGTH,
-  nextSpaceColor,
-  normalizeSpaceName,
+  resolveSpaceDraft,
   setSpaceMembership,
   SPACE_COLORS,
   SPACE_ICON_IDS,
+  SPACE_ICONS,
+  spaceDraft,
   spaceIncludesProject,
-  suggestSpaceIcon,
   type Space,
-  type SpaceIconId,
 } from "@t3tools/client-runtime/state/spaces";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { useRouter } from "@tanstack/react-router";
@@ -29,7 +28,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { SPACE_ICONS, SpaceIcon } from "./SpaceIcon";
+import { SpaceIcon } from "./SpaceIcon";
 
 /** A shorter list fits without scrolling, so it needs no search. */
 const PROJECT_SEARCH_MIN_COUNT = 9;
@@ -71,11 +70,8 @@ export function SpaceEditor({
   const deleteSpace = useDeleteSpace();
   // Saving changes the list while the form fades out, which must not flash the name as taken.
   const [spaces] = useState(() => useSpacesStore.getState().spaces);
-  const edited = spaces.find((space) => space.id === spaceId) ?? null;
-  const [name, setName] = useState(edited?.name ?? "");
-  const [chosenIcon, setChosenIcon] = useState<SpaceIconId | null>(edited?.icon ?? null);
-  const [color, setColor] = useState(() => edited?.color ?? nextSpaceColor(spaces));
-  const [projectKeys, setProjectKeys] = useState(edited?.projectKeys ?? []);
+  const edited = findSpace(spaces, spaceId);
+  const [draft, setDraft] = useState(() => spaceDraft(spaces, edited));
   const [iconsOpen, setIconsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const allGroups = useSidebarProjectGroups();
@@ -88,14 +84,11 @@ export function SpaceEditor({
       ? groups
       : groups.filter((group) => normalizeSearchText(group.displayName).includes(needle));
 
-  const icon = chosenIcon ?? suggestSpaceIcon(name);
-  const normalizedName = normalizeSpaceName(name);
-  const nameTaken = normalizedName !== "" && isSpaceNameTaken(spaces, name, spaceId);
-  const canSave = normalizedName !== "" && !nameTaken;
+  const { next, nameTaken, canSave } = resolveSpaceDraft(spaces, draft, spaceId);
+  const { icon, color } = next;
 
   const save = () => {
     if (!canSave) return;
-    const next = { name: normalizedName, icon, color, projectKeys };
     onClose();
     if (edited !== null) {
       useSpacesStore.getState().updateSpace(edited.id, next);
@@ -129,19 +122,19 @@ export function SpaceEditor({
           <Input
             ref={nameInputRef}
             autoFocus
-            value={name}
+            value={draft.name}
             maxLength={MAX_SPACE_NAME_LENGTH}
             placeholder={gt`Name this Space`}
             aria-label={gt`Space name`}
             aria-invalid={nameTaken || undefined}
             aria-describedby={nameTaken ? errorId : undefined}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </div>
       </div>
       {nameTaken ? (
         <p id={errorId} role="alert" className="text-xs text-destructive-foreground">
-          {gt`You already have a Space called ${{ space: normalizedName }}.`}
+          {gt`You already have a Space called ${{ space: next.name }}.`}
         </p>
       ) : null}
       {iconsOpen ? (
@@ -152,7 +145,7 @@ export function SpaceEditor({
               type="button"
               aria-label={m(SPACE_ICONS[id].label)}
               aria-pressed={id === icon}
-              onClick={() => setChosenIcon(id)}
+              onClick={() => setDraft({ ...draft, icon: id })}
               className={cn(
                 "grid aspect-square cursor-pointer place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 id === icon
@@ -174,7 +167,7 @@ export function SpaceEditor({
               type="button"
               aria-label={m(option.label)}
               aria-pressed={id === color}
-              onClick={() => setColor(id)}
+              onClick={() => setDraft({ ...draft, color: id })}
               className={cn(
                 "grid size-6 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 option.className,
@@ -225,11 +218,16 @@ export function SpaceEditor({
                 {group.displayName}
               </span>
               <Checkbox
-                checked={spaceIncludesProject({ projectKeys }, group.memberProjectRefs)}
+                checked={spaceIncludesProject(draft, group.memberProjectRefs)}
                 onCheckedChange={(checked) =>
-                  setProjectKeys((keys) =>
-                    setSpaceMembership(keys, group.memberProjectRefs, checked),
-                  )
+                  setDraft({
+                    ...draft,
+                    projectKeys: setSpaceMembership(
+                      draft.projectKeys,
+                      group.memberProjectRefs,
+                      checked,
+                    ),
+                  })
                 }
               />
             </label>

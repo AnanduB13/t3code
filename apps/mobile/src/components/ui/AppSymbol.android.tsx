@@ -13,6 +13,15 @@ import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
 import IconApps from "@tabler/icons-react-native/IconApps";
 import IconArchive from "@tabler/icons-react-native/IconArchive";
 import IconCalendarClock from "@tabler/icons-react-native/IconCalendarClock";
+import IconBook2 from "@tabler/icons-react-native/IconBook2";
+import IconBriefcase from "@tabler/icons-react-native/IconBriefcase";
+import IconDeviceGamepad2 from "@tabler/icons-react-native/IconDeviceGamepad2";
+import IconHeart from "@tabler/icons-react-native/IconHeart";
+import IconMusic from "@tabler/icons-react-native/IconMusic";
+import IconPlane from "@tabler/icons-react-native/IconPlane";
+import IconRocket from "@tabler/icons-react-native/IconRocket";
+import IconSchool from "@tabler/icons-react-native/IconSchool";
+import IconStack2 from "@tabler/icons-react-native/IconStack2";
 import IconArrowBackUp from "@tabler/icons-react-native/IconArrowBackUp";
 import IconArrowDown from "@tabler/icons-react-native/IconArrowDown";
 import IconArrowForwardUp from "@tabler/icons-react-native/IconArrowForwardUp";
@@ -131,7 +140,6 @@ import IconSearch from "@tabler/icons-react-native/IconSearch";
 import IconShare from "@tabler/icons-react-native/IconShare";
 import IconServer from "@tabler/icons-react-native/IconServer";
 import IconSettings from "@tabler/icons-react-native/IconSettings";
-import IconStack2 from "@tabler/icons-react-native/IconStack2";
 import IconStar from "@tabler/icons-react-native/IconStar";
 import IconStarFilled from "@tabler/icons-react-native/IconStarFilled";
 import IconStethoscope from "@tabler/icons-react-native/IconStethoscope";
@@ -240,6 +248,17 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   eye: IconEye,
   "eye.slash": IconEyeOff,
   flask: IconFlask,
+  book: IconBook2,
+  briefcase: IconBriefcase,
+  gamecontroller: IconDeviceGamepad2,
+  heart: IconHeart,
+  "music.note": IconMusic,
+  airplane: IconPlane,
+  // SF Symbols has no rocket; only the rocket Space uses this.
+  paperplane: IconRocket,
+  graduationcap: IconSchool,
+  "square.stack.3d.up": IconStack2,
+  paintpalette: IconPalette,
   folder: IconFolder,
   "folder.badge.plus": IconFolderPlus,
   "folder.fill": IconFolder,

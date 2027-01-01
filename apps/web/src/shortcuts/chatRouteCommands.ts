@@ -1,4 +1,4 @@
-import { spaceIncludesProject } from "@t3tools/client-runtime/state/spaces";
+import { findSpace, groupsInSpace } from "@t3tools/client-runtime/state/spaces";
 import { useSpacesStore } from "../spacesStore";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { AuthPreviewOperateScope, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
@@ -36,6 +36,7 @@ import {
   buildSidebarProjectSnapshots,
   resolveSidebarProjectScopeKeys,
 } from "../sidebarProjectGrouping";
+import { readProjectRefGroups } from "../spaceProjects";
 import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
 import { environmentPresentations } from "../state/presentation";
@@ -199,12 +200,14 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         });
         const { activeThread, activeDraftThread } = readThreadContext();
         const { spaces, activeSpaceId } = useSpacesStore.getState();
-        const openSpace = spaces.find((space) => space.id === activeSpaceId);
-        const visibleGroups = pickableProjectGroups(groups).filter(
-          (group) =>
-            openSpace === undefined || spaceIncludesProject(openSpace, group.memberProjectRefs),
+        const openSpace = findSpace(spaces, activeSpaceId);
+        const visibleGroups = groupsInSpace(
+          pickableProjectGroups(groups),
+          openSpace,
+          (group) => group.memberProjectRefs,
+          readProjectRefGroups(),
         );
-        const isNarrowed = excludedEnvironmentIds.size > 0 || openSpace !== undefined;
+        const isNarrowed = excludedEnvironmentIds.size > 0 || openSpace !== null;
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
           scopedProjectGroups:

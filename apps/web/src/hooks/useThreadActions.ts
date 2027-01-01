@@ -30,6 +30,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { useSpacesStore } from "../spacesStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../state/server";
@@ -1298,10 +1299,17 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
-    turnThreadIntoProject: (target: ScopedThreadRef) =>
-      createProjectFromThread({
+    turnThreadIntoProject: async (target: ScopedThreadRef) => {
+      const result = await createProjectFromThread({
         environmentId: target.environmentId,
         input: { threadId: target.threadId },
-      }),
+      });
+      if (result._tag === "Success") {
+        useSpacesStore
+          .getState()
+          .addProjectToActiveSpace(scopeProjectRef(target.environmentId, result.value.projectId));
+      }
+      return result;
+    },
   };
 }

@@ -1,3 +1,4 @@
+import type { Space } from "@t3tools/client-runtime/state/spaces";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   foldSearchQuery,
@@ -18,6 +19,8 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  /** Drawn in place of the action icon. */
+  readonly space?: Space;
   readonly title: string;
   readonly detail?: string;
   readonly searchTerms: ReadonlyArray<string>;

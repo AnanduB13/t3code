@@ -43,6 +43,7 @@ import {
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
 } from "./homeThreadList";
+import { useSpaceMenu, useSpaceProjectScopes } from "../spaces/useSpaceMenu";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
 import {
@@ -166,11 +167,13 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
+  const spaceMenu = useSpaceMenu();
+  const spaceScopes = useSpaceProjectScopes(projectScopes, spaceMenu.openSpace, listOptions);
   const projectFilterOptions = useMemo(
     () =>
       pickableProjectGroups(
         sortHomeProjectScopes({
-          scopes: projectScopes,
+          scopes: spaceScopes,
           threads,
           pendingTasks: [],
           projectSortOrder: "updated_at",
@@ -182,18 +185,19 @@ export function HomeRouteScreen() {
         label: scope.title,
         workspaceRoot: scope.representative.workspaceRoot,
       })),
-    [projectScopes, threads],
+    [spaceScopes, threads],
   );
   // Chats live in the Chats project, so a project filter never applies to them.
   const selectedProjectKey =
     homeMode === "chats"
       ? null
-      : (resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null);
-  // Android picks the project from the header's chip instead of the filter menu.
+      : (resolveHomeProjectFilterScope(spaceScopes, projects, listOptions)?.key ?? null);
+  // Android picks the project and the Space from the header's chips instead of the filter menu.
   const projectChip = Platform.OS === "android";
+  const menuSpaces = projectChip || homeMode === "chats" ? undefined : spaceMenu;
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const deferredSelectedProjectKey = useDeferredValue(selectedProjectKey);
-  const selectionResetKey = `${homeMode}:${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
+  const selectionResetKey = `${homeMode}:${spaceMenu.openSpace?.id ?? "all"}:${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;
   if (resetSelection) {
@@ -228,17 +232,20 @@ export function HomeRouteScreen() {
           accessibilityLabel: gt`Search threads`,
         }}
         projectPicker={
-          projectChip && homeMode !== "chats" && projectFilterOptions.length > 0
+          projectChip && homeMode !== "chats" && projectScopes.length > 0
             ? {
                 projects: projectFilterOptions,
                 selectedProjectKey,
                 onProjectChange: setSelectedProjectKey,
+                spaceMenu,
               }
             : undefined
         }
         filter={{
           customized:
-            selectedEnvironmentId !== null || (!projectChip && selectedProjectKey !== null),
+            selectedEnvironmentId !== null ||
+            (menuSpaces !== undefined &&
+              (selectedProjectKey !== null || menuSpaces.openSpace !== null)),
           items: buildHomeListFilterMenuItems(
             {
               environments,
@@ -247,6 +254,7 @@ export function HomeRouteScreen() {
               selectedProjectKey,
               onEnvironmentChange: setSelectedEnvironmentId,
               onProjectChange: setSelectedProjectKey,
+              spaceMenu: menuSpaces,
               ...(hasSelectableThreads && !effectiveSelection.active
                 ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
                 : {}),
@@ -298,6 +306,8 @@ export function HomeRouteScreen() {
         onStartNewTask={startNewTask}
         pendingTasks={pendingTasks}
         projectScopes={projectScopes}
+        spaceScopes={spaceScopes}
+        spaceMenu={homeMode === "chats" ? undefined : spaceMenu}
         projects={projects}
         projectSortOrder={listOptions.projectSortOrder}
         searchActive={searchActive}

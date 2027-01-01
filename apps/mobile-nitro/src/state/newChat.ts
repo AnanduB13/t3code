@@ -40,6 +40,7 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";
+import { newThreadProjectInOpenSpace } from "./spaces.ts";
 import { takeReviewComments, waitForReviewCommentsLoaded } from "./reviewComments.ts";
 import {
   enqueueNewChat,
@@ -212,7 +213,10 @@ export function newChatSent(threadId: ThreadId): Promise<void> {
   );
 }
 
-/** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
+/**
+ * Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled, or the
+ * open Space's last one.
+ */
 export function beginNewChat(): void {
   const preferences = readPreferences();
   if (!preferences.useLastProjectForNewThreads) {
@@ -230,9 +234,14 @@ export function beginNewChat(): void {
       : previous !== null
         ? { environmentId: previous.environmentId, projectId: previous.projectId }
         : undefined;
+  const target = newThreadProjectInOpenSpace(
+    seed?.environmentId && seed.projectId
+      ? { environmentId: seed.environmentId, projectId: seed.projectId }
+      : undefined,
+  );
   appAtomRegistry.set(newChatDraftAtom, {
     ...freshDraft(),
-    ...(seed === undefined ? {} : seed),
+    ...(target ?? seed),
   });
 }
 

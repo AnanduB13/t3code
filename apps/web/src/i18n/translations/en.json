@@ -14222,6 +14222,14 @@
   ],
   "c15d97d9655f77c7": "Edit Space",
   "05408ed28b9b8cb0": "New Space…",
+  "b13d4eab309d1053": "All Spaces",
+  "a9ee37324104fd27": [
+    "Edit ",
+    [
+      "space"
+    ],
+    "…"
+  ],
   "67869bdb794465ef": "Thread search results",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "783b07af89f80cc1": "No threads found",

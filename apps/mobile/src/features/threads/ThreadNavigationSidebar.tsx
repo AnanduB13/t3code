@@ -118,6 +118,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
+import { useSpaceMenu, useSpaceProjectScopes } from "../spaces/useSpaceMenu";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
 
@@ -252,9 +253,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ),
     [projects, options.selectedEnvironmentId, options.projectGroupingMode, messages],
   );
+  const spaceMenu = useSpaceMenu();
+  const openSpace = homeMode === "chats" ? null : spaceMenu.openSpace;
+  const spaceScopes = useSpaceProjectScopes(projectScopes, openSpace, options);
+  const spaceProjectRefs = useMemo(
+    () => (openSpace === null ? null : spaceScopes.flatMap((scope) => scope.projectRefs)),
+    [openSpace, spaceScopes],
+  );
   const projectFilterOptions = pickableProjectGroups(
     sortHomeProjectScopes({
-      scopes: projectScopes,
+      scopes: spaceScopes,
       threads,
       pendingTasks: [],
       projectSortOrder: "updated_at",
@@ -287,9 +295,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   );
   // Chats live in the Chats project, so a project filter never applies to them.
   const selectedProjectScope =
-    homeMode === "chats" ? null : resolveHomeProjectFilterScope(projectScopes, projects, options);
-  // Android picks the project from the header's chip instead of the filter menu.
+    homeMode === "chats" ? null : resolveHomeProjectFilterScope(spaceScopes, projects, options);
+  // Android picks the project and the Space from the header's chips instead of the filter menu.
   const projectChip = Platform.OS === "android";
+  const menuSpaces = projectChip || homeMode === "chats" ? undefined : spaceMenu;
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {
@@ -302,7 +311,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projects,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: selectedProjectScope?.projectRefs ?? null,
+    projectRefs: selectedProjectScope?.projectRefs ?? spaceProjectRefs,
     query: props.searchQuery,
   });
   const selectedProjectKey = selectedProjectScope?.key ?? null;
@@ -317,7 +326,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const listActive = tabActive && props.visible;
-  const settledResetKey = `${homeMode}:${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${homeMode}:${openSpace?.id ?? "all"}:${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -376,7 +385,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: projectFoldersEnabled,
-    projectScopes,
+    projectScopes: spaceScopes,
     threads: modeThreads,
     filterScope: selectedProjectScope,
     collapsedKeys: collapsedProjectFolderKeys,
@@ -414,7 +423,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     observedThreads: launchingThreads,
     pendingTasks: modePendingTasks,
     environmentId: options.selectedEnvironmentId,
-    projectRefs: selectedProjectScope === null ? modeProjectRefs : selectedProjectScope.projectRefs,
+    projectRefs: selectedProjectScope?.projectRefs ?? spaceProjectRefs ?? modeProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -498,7 +507,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       activeNewTask === null &&
       shelfPreferencesLoaded,
     options.selectedEnvironmentId,
-    selectedProjectKey,
+    selectedProjectKey ?? openSpace?.id ?? null,
     () => listRef.current?.getState(),
   );
 
@@ -811,17 +820,20 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         accessibilityLabel: gt`Search threads`,
       }}
       projectPicker={
-        projectChip && homeMode !== "chats" && projectFilterOptions.length > 0
+        projectChip && homeMode !== "chats" && projectScopes.length > 0
           ? {
               projects: projectFilterOptions,
               selectedProjectKey,
               onProjectChange: setSelectedProjectKey,
+              spaceMenu,
             }
           : undefined
       }
       filter={{
         customized:
-          options.selectedEnvironmentId !== null || (!projectChip && selectedProjectKey !== null),
+          options.selectedEnvironmentId !== null ||
+          (menuSpaces !== undefined &&
+            (selectedProjectKey !== null || menuSpaces.openSpace !== null)),
         items: buildHomeListFilterMenuItems(
           {
             environments,
@@ -830,6 +842,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             selectedProjectKey,
             onEnvironmentChange: setSelectedEnvironmentId,
             onProjectChange: setSelectedProjectKey,
+            spaceMenu: menuSpaces,
             ...(visibleThreads.length > 0 && !selectionMode
               ? { onSelectThreads: () => startSelection() }
               : {}),
@@ -869,9 +882,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                   : gt`No matching threads`
               : selectedProjectScope !== null
                 ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : homeMode === "chats"
-                  ? gt`No chats yet`
-                  : gt`No threads yet`}
+                : openSpace !== null
+                  ? gt`No threads in ${{ project: openSpace.name }}`
+                  : homeMode === "chats"
+                    ? gt`No chats yet`
+                    : gt`No threads yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>

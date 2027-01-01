@@ -4,7 +4,9 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { SPACE_ICONS } from "@t3tools/client-runtime/state/spaces";
 import type { EnvironmentId } from "@t3tools/contracts";
+import type { SpaceMenu } from "../spaces/useSpaceMenu";
 import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
@@ -17,6 +19,8 @@ export function ThreadListFilters(props: {
   readonly selectedProjectKey: string | null;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  /** Left out in chats mode, like the projects. */
+  readonly spaceMenu?: SpaceMenu | undefined;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -30,6 +34,19 @@ export function ThreadListFilters(props: {
   const selectedProject = props.projects.find(
     (project) => project.key === props.selectedProjectKey,
   );
+  const { spaceMenu } = props;
+  const spaceActions =
+    spaceMenu?.entries.map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      image: entry.symbol,
+      state: entry.selected ? ("on" as const) : ("off" as const),
+    })) ?? [];
+  const selectSpaceEntry = (id: string) => {
+    const entry = spaceMenu?.entries.find((candidate) => candidate.id === id);
+    if (entry) spaceMenu?.onSelect(entry);
+    return entry !== undefined;
+  };
   return (
     <ScrollView
       horizontal
@@ -37,6 +54,18 @@ export function ThreadListFilters(props: {
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
     >
+      {spaceMenu?.hasSpaces ? (
+        <ListFilterMenu
+          label={spaceMenu.openSpace?.name ?? gt`All Spaces`}
+          selectionIcon={
+            spaceMenu.openSpace ? SPACE_ICONS[spaceMenu.openSpace.icon].symbol : undefined
+          }
+          accessibilityLabel={gt`Switch Space`}
+          active={spaceMenu.openSpace !== null}
+          actions={spaceActions}
+          onSelect={selectSpaceEntry}
+        />
+      ) : null}
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}
         selectionIcon={selectedEnvironment?.icon}
@@ -85,9 +114,11 @@ export function ThreadListFilters(props: {
               title: project.label,
               state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
             })),
+            ...(spaceMenu?.hasSpaces ? [] : spaceActions),
           ]}
           onSelect={(id) => {
             if (id === "all") props.onProjectChange(null);
+            else if (selectSpaceEntry(id)) return;
             else {
               const project = props.projects.find(
                 (candidate) => JSON.stringify(candidate.key) === id,

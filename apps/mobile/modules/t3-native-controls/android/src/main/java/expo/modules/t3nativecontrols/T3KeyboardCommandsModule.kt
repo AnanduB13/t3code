@@ -43,6 +43,10 @@ class T3KeyboardCommandsView(
         "copyThreadReference"
       event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->
         "cycleHost"
+      event.keyCode == KeyEvent.KEYCODE_COMMA && event.isAltPressed && !event.isShiftPressed ->
+        "spacePrevious"
+      event.keyCode == KeyEvent.KEYCODE_PERIOD && event.isAltPressed && !event.isShiftPressed ->
+        "spaceNext"
       else -> null
     }
   }

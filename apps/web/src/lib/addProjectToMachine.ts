@@ -16,6 +16,7 @@ import { create } from "zustand";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
+import { useSpacesStore } from "../spacesStore";
 import { environmentProjectClonesAtom } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
@@ -189,6 +190,7 @@ export async function addProjectToMachine(
   const { projectId } = started.value;
   const earlierStart = earlierClones.find((clone) => clone.projectId === projectId)?.startedAt;
   const targetRef = { environmentId: input.target.environmentId, projectId };
+  useSpacesStore.getState().addProjectToActiveSpace(targetRef);
   const copyKey = scopedProjectKey(targetRef);
   if (projectId !== input.projectId) {
     if (reads.length > 0) {

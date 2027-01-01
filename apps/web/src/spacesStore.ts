@@ -1,5 +1,6 @@
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
+  addProjectToSpace,
+  findSpace,
   moveSpace,
   parseSpaces,
   setSpaceMembership,
@@ -14,8 +15,9 @@ import { DraftId } from "./composerDraftStore";
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import type { ThreadRouteTarget } from "./threadRoutes";
+import { useUiStateStore } from "./uiStateStore";
 
-export const SPACES_STORAGE_KEY = "t3code:spaces:v1";
+const SPACES_STORAGE_KEY = "t3code:spaces:v1";
 
 /** Where the user left one Space, or all projects. */
 export interface SpaceView {
@@ -91,7 +93,7 @@ function parseTarget(value: unknown): ThreadRouteTarget | null {
     : null;
 }
 
-export function parsePersistedSpaces(value: unknown): PersistedSpacesState {
+function parsePersistedSpaces(value: unknown): PersistedSpacesState {
   const stored = isRecord(value) ? value : {};
   const spaces = parseSpaces(stored.spaces);
   const storedViews = isRecord(stored.viewByKey) ? stored.viewByKey : {};
@@ -112,7 +114,9 @@ export function parsePersistedSpaces(value: unknown): PersistedSpacesState {
   }
   return {
     spaces,
-    activeSpaceId: spaces.find((space) => space.id === stored.activeSpaceId)?.id ?? null,
+    activeSpaceId: isNonEmptyString(stored.activeSpaceId)
+      ? (findSpace(spaces, stored.activeSpaceId)?.id ?? null)
+      : null,
     viewByKey,
   };
 }
@@ -164,20 +168,9 @@ export const useSpacesStore = create<SpacesState>()(
           })),
         })),
       addProjectToActiveSpace: (projectRef) =>
-        set((state) =>
-          state.activeSpaceId === null
-            ? state
-            : {
-                spaces: updateSpaces(state.spaces, state.activeSpaceId, (space) =>
-                  space.projectKeys.includes(scopedProjectKey(projectRef))
-                    ? space
-                    : {
-                        ...space,
-                        projectKeys: setSpaceMembership(space.projectKeys, [projectRef], true),
-                      },
-                ),
-              },
-        ),
+        set((state) => ({
+          spaces: addProjectToSpace(state.spaces, state.activeSpaceId, projectRef),
+        })),
       activateSpace: (activeSpaceId, heldRouteKeys, direction = 0) =>
         set((state) => ({
           activeSpaceId,
@@ -221,7 +214,7 @@ export const useSpacesStore = create<SpacesState>()(
  * Takes over Spaces edited in another window. Every write stores the whole state, so a window
  * holding an old list would overwrite the edit. The open Space stays this window's own.
  */
-export function applySpacesFromStorage(raw: string | null): void {
+function applySpacesFromStorage(raw: string | null): void {
   if (raw === null) return;
   let stored: unknown;
   try {
@@ -232,10 +225,12 @@ export function applySpacesFromStorage(raw: string | null): void {
   const { spaces } = parsePersistedSpaces(isRecord(stored) ? stored.state : null);
   const current = useSpacesStore.getState();
   if (JSON.stringify(spaces) === JSON.stringify(current.spaces)) return;
-  useSpacesStore.setState({
-    spaces,
-    activeSpaceId: spaces.find((space) => space.id === current.activeSpaceId)?.id ?? null,
-  });
+  const activeSpaceId = findSpace(spaces, current.activeSpaceId)?.id ?? null;
+  // The filter belongs to the Space the other window deleted, so all projects must not inherit it.
+  if (activeSpaceId !== current.activeSpaceId) {
+    useUiStateStore.getState().setSidebarProjectScopeKeys([]);
+  }
+  useSpacesStore.setState({ spaces, activeSpaceId });
 }
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {

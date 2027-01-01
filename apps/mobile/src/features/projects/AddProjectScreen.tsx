@@ -95,6 +95,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { useEnvironmentConnection } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
+import { addProjectToOpenSpace } from "../../state/spaces";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
@@ -807,6 +808,7 @@ function useOpenNewTaskDraft() {
     },
     originRoute: NavigationState<ParamListBase>["routes"][number] | undefined,
   ) => {
+    addProjectToOpenSpace({ environmentId: params.environmentId, projectId: params.projectId });
     if (!isActiveRoute(navigation, originRoute)) return;
     const chooserDraft =
       params.draftId === undefined

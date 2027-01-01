@@ -77,14 +77,16 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ### Group projects into Spaces
 
-On web and desktop, a Space is a named set of projects, such as Work or Open Source. Opening one shows only its projects and their threads, and brings back the thread, project filter, and scroll position you left there. To create the first one, choose **New Space** from the project dropdown or the command palette. After that, your Spaces stay in a row above the search field.
+A Space is a named set of projects, such as Work or Open Source. Opening one shows only its projects and their threads. On web and desktop, it also brings back the thread, project filter, and scroll position you left there. To create the first one, choose **New Space** from the project dropdown or the command palette. After that, your Spaces stay in a row above the search field.
 
 - **Switch**: Click a Space, swipe sideways over the sidebar with a trackpad, press `mod+alt+,` or `mod+alt+.`, or choose **Switch Space** in the command palette. A dot marks a Space with an unread thread.
 - **Filter or edit**: Click the Space's name above the list. Click its icon again to clear the filter.
 - **Arrange**: Drag a Space to move it, or right-click it to edit, move, or delete it. Deleting a Space keeps its projects and threads.
 - **Add projects**: A project can be in several Spaces. One you add while a Space is open joins it. To change this later, edit the Space, or open a thread's menu and choose **Organize → Show project in Spaces**.
 
-Projects in no Space appear under **All projects**. Opening a thread from a notification or a link switches to a Space that has its project. Spaces are saved in each browser or desktop app and don't sync between devices. They aren't available in the mobile app yet.
+Projects in no Space appear under **All projects**. Opening a thread from a notification or a link switches to a Space that has its project. Spaces are saved on each device and don't sync.
+
+On mobile, choose **New Space** from the project filter above the thread list. After that, the Space menu beside it switches, adds, and edits Spaces. Edit a Space to change its projects, move it, or delete it.
 
 ### Working section (beta)
 
