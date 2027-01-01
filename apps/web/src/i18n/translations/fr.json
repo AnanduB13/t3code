@@ -6955,6 +6955,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Création de l’image",
+        "other": [
+          "Création de ",
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "9ee59ea32d0005e8": "En cours",
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Image prête",
+        "other": [
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Impossible de créer l’image",
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
   "6c9e9697e0097edd": "Non connecté. Ajoutez votre jeton d’API pour lister ses tickets.",
@@ -19345,6 +19378,7 @@
   "a5e8accd9ab1ecdd": "Impossible de fusionner en retour",
   "23d9cb78e50a71b5": "Impossible de déconnecter la session de l’agent",
   "4366cec76d6e7174": "Impossible d’arrêter le sous-agent",
+  "a2abf7c762846f68": "Image",
   "82da957e7e4f0b27": "Impossible d’arrêter le workflow",
   "7816664d19416de2": [
     "Fusionner dans ",

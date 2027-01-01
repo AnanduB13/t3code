@@ -125,6 +125,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
+import { isGeneratingImage } from "@t3tools/shared/imageGeneration";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
@@ -2554,6 +2555,7 @@ export function threadShellFromProjection(
     )
       ? { handoffBlocked: true as const }
       : {}),
+    ...(isGeneratingImage(projection.turnItems) ? { generatingImage: true as const } : {}),
     activityRunStatus: activityRun?.status ?? runlessWorkStatus,
     activityRunStartedAt:
       activityRun !== null
@@ -2757,6 +2759,7 @@ type ShellThreadState = {
   readonly activeRunId: RunId | null;
   readonly blockedOnThreadWait: boolean;
   readonly handoffBlocked: boolean;
+  readonly generatingImage: boolean;
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
   readonly lastError: string | null;
@@ -2851,6 +2854,7 @@ function shellFromState(input: {
     activeRunId: input.state.activeRunId,
     blockedOnThreadWait: input.state.blockedOnThreadWait,
     ...(input.state.handoffBlocked ? { handoffBlocked: true as const } : {}),
+    ...(input.state.generatingImage ? { generatingImage: true as const } : {}),
     activityRunStatus: input.state.activityRunStatus,
     activityRunStartedAt: input.state.activityRunStartedAt,
     status: input.state.latestRunStatus,
@@ -13444,6 +13448,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
           }),
           handoffBlocked: row.handoff_blocked === 1,
+          generatingImage: isGeneratingImage(pendingTurnItems),
           ...shellActivity(row),
           ...threadErrorSummary(
             terminalFailureItem?.type === "error" ? terminalFailureItem.failure : null,

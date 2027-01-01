@@ -9,6 +9,7 @@ import {
   readHtmlRenderReference,
   type HtmlRenderReference,
 } from "./htmlRender.ts";
+import { isImageGenerationItem } from "./imageGeneration.ts";
 import {
   claudeMcpToolName,
   MCP_APP_OUTPUT_KEY,
@@ -66,6 +67,7 @@ interface CompactToolOutput {
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
   homeWidgetId?: string;
+  savedPath?: string;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -202,6 +204,13 @@ export function compactDynamicToolOutput(
       Predicate.isObject(data.widget) ? data.widget.id : data.homeWidgetId,
     );
     if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
+    if (
+      isImageGenerationItem({ type: "dynamic_tool", toolName }) &&
+      typeof data.savedPath === "string" &&
+      data.savedPath.length <= 2048
+    ) {
+      output.savedPath = data.savedPath;
+    }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);

@@ -4069,6 +4069,20 @@ describe("live subagents after their parent turn settles", () => {
     },
   );
 
+  it("keeps an agent's generated image visible after its turn folds", () => {
+    const artist = {
+      ...child("artist", 3, "completed"),
+      generatedImagePaths: ["/generated_images/market.png"],
+    } as OrchestrationV2TurnItem;
+    const rows = rowsFor([artist, child("reviewer", 4, "completed")]);
+    expect(rows.map((row) => row.id)).toEqual([
+      "user",
+      `turn-fold:${runId}`,
+      "artist",
+      "assistant",
+    ]);
+  });
+
   it("keeps a launch batch visible while any member is still running", () => {
     const rows = rowsFor([child("done", 3, "completed"), child("live", 4, "running")]);
     expect(rows.map((row) => row.id)).toEqual(["user", `turn-fold:${runId}`, "done", "assistant"]);

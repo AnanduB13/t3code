@@ -1537,6 +1537,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     (p) => p.openThreadsAtLastUserMessage,
   );
   const childThreadInputs = useAtomValue(environmentThreadShells.childThreadInputsAtom(threadRef));
+  const imageAgents = useAtomValue(environmentThreadShells.imageAgentsAtom(threadRef));
   const pendingGuestMessages = useMemo(
     () => guestShare?.messages.filter((message) => message.status === "pending") ?? [],
     [guestShare],
@@ -1688,6 +1689,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         hasSubagents,
         environmentId,
         childThreadInputs,
+        imageAgents,
       },
       m,
       locale,
@@ -1930,6 +1932,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     guestShare?.guestName,
     hasMoreHistory,
     childThreadInputs,
+    imageAgents,
     hasSubagents,
     historyError,
     historyLoading,

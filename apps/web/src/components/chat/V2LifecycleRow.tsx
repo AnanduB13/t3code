@@ -3,6 +3,7 @@ import { textDirection } from "~/textDirection";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
+import { subagentImageView } from "@t3tools/client-runtime/state/image-generation";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
 import { use, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
@@ -15,7 +16,7 @@ import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { environmentThreadDetails } from "../../state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import {
   EMPTY_SERVER_PROVIDERS,
   providersIgnoringCheckedAtAtom,
@@ -80,6 +81,7 @@ import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { ImageGenerationRow, StopImageAgentButton } from "./ImageGenerationRow";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
@@ -479,6 +481,7 @@ export function SubagentTurnItemLink({
       driver={item.driver}
       title={formatSubagentDisplayTitle(item.title || background?.fallbackTitle || gt`Subagent`)}
       result={item.result}
+      generatedImagePaths={item.generatedImagePaths}
       progress={item.progress}
       startedAt={item.startedAt}
       completedAt={item.completedAt}
@@ -507,6 +510,7 @@ function SubagentTimelineLink(props: {
   readonly driver: ProviderDriverKind;
   readonly title: string;
   readonly result: string | null;
+  readonly generatedImagePaths?: ReadonlyArray<string> | undefined;
   readonly progress: string | undefined;
   readonly status: OrchestrationV2TurnItem["status"];
   readonly startedAt: DateTime.Utc | null;
@@ -533,6 +537,10 @@ function SubagentTimelineLink(props: {
   const gt = useGT();
   const m = useMessages();
   const threadId = props.threadId ?? agent?.childThreadId ?? null;
+  const imageActivity = useAtomValue(
+    environmentThreadShells.imageAgentsAtom(props.parentRef),
+    (agents) => (threadId === null ? null : (agents.get(threadId) ?? null)),
+  );
   // A task in a linked environment opens there, or read-only through this one.
   const remoteOpener = useLinkedThreadOpener(props.parentRef, remote, props.title);
   const trigger = useSideThreadTrigger();
@@ -633,6 +641,44 @@ function SubagentTimelineLink(props: {
         </TooltipTrigger>
         <ThreadHoverCardPopup {...BACKGROUND_WORK_TOOLTIP}>{tooltip}</ThreadHoverCardPopup>
       </Tooltip>
+    );
+  }
+
+  const generatedImagePaths = agent?.generatedImagePaths ?? props.generatedImagePaths;
+  const imageView =
+    props.event || attention
+      ? null
+      : subagentImageView(
+          {
+            status: liveStatus,
+            result: agent?.result ?? props.result,
+            ...(generatedImagePaths ? { generatedImagePaths } : {}),
+          },
+          imageActivity,
+        );
+  // Files of a linked environment this client has no connection to cannot be shown from here.
+  if (imageView !== null && (remote === undefined || remoteOpener?.mode === "direct")) {
+    return (
+      <ImageGenerationRow
+        view={imageView}
+        threadRef={
+          remote
+            ? scopeThreadRef(remote.environmentId, remote.threadId)
+            : scopeThreadRef(props.parentRef.environmentId, threadId ?? props.parentRef.threadId)
+        }
+        title={props.title}
+        timing={timing}
+        open={open === null ? undefined : trigger(open, { panel })}
+        stop={
+          threadId === null ? null : (
+            <StopImageAgentButton
+              environmentId={props.parentRef.environmentId}
+              subagent={agent}
+              childThreadId={threadId}
+            />
+          )
+        }
+      />
     );
   }
 

@@ -149,6 +149,32 @@ describe("orchestration V2 wire projection", () => {
     expect(item.output).toEqual({ ok: true });
   });
 
+  it("still names a generated image once its item or its agent's reply is shortened", () => {
+    const savedPath = "/home/me/.codex/generated_images/session/market.png";
+    const item = {
+      ...base,
+      toolName: "image_gen.imagegen",
+      output: { status: "completed", savedPath, failure: null, result: "x".repeat(10_000) },
+    } satisfies OrchestrationV2TurnItem;
+    expect(projectTurnItemForWire(item)).toMatchObject({ output: { savedPath } });
+
+    const agent = projectTurnItemForWire(
+      {
+        ...base,
+        type: "subagent",
+        subagentId: NodeId.make("node:artist"),
+        origin: "app_owned",
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        childThreadId: null,
+        prompt: "Paint a market",
+        result: `${"A long report. ".repeat(60)}\n\n![](<${savedPath}>)`,
+      },
+      { compactItemBodies: true },
+    );
+    expect(agent).toMatchObject({ resultOmitted: true, generatedImagePaths: [savedPath] });
+  });
+
   it("uses encoded JSON bytes for strings near the dynamic-value limit", () => {
     const small = '"'.repeat(8_191);
     const large = '"'.repeat(8_192);

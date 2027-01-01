@@ -20,6 +20,7 @@ import {
   type SubagentThreadTarget,
   subagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
+import { withoutImageRowTasks } from "@t3tools/client-runtime/state/image-generation";
 import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import {
@@ -702,7 +703,17 @@ export function BackgroundWorkLines(props: {
 }) {
   const m = useMessages();
   const { tasks } = usePendingBackgroundWork(props.threadRef, m);
-  const { userAction, background } = splitPendingBackgroundWork(tasks, m);
+  const imageAgents = useAtomValue(
+    environmentThreadShells.stoppableImageAgentsAtom(props.threadRef),
+  );
+  const latestRunId = useAtomValue(
+    environmentThreadShells.threadShellAtom(props.threadRef),
+    (shell) => shell?.latestRun?.runId ?? null,
+  );
+  const { userAction, background } = splitPendingBackgroundWork(
+    withoutImageRowTasks({ tasks, imageAgents, latestRunId }),
+    m,
+  );
   const [stop, setStop] = useState<{
     readonly taskIds: ReadonlyArray<string>;
     readonly accepted: boolean;

@@ -31,6 +31,7 @@ import {
   formatLiveThoughtPreview,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
+  isImageActivityGroup,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
   type WorkRowCopyRequest,
@@ -66,6 +67,7 @@ import { replaceComposerContextReferences } from "@t3tools/shared/composerContex
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+import { subagentImageView } from "@t3tools/client-runtime/state/image-generation";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -120,6 +122,7 @@ import {
   ThreadModelSwitchNote,
   ThreadMovedDivider,
 } from "./ThreadHandoffRow.tsx";
+import { AgentImageGenerationRow, ThreadImageGroup } from "./ImageGenerationRow.tsx";
 import { ViewedImages } from "./ViewedImages.tsx";
 import {
   AttachmentFileCard,
@@ -1854,6 +1857,11 @@ function Subagents({
     projectedItem.item.type === "subagent" ? [projectedItem.item] : [],
   );
   const reach = useLinkedThreadReach(threadRef.environmentId, agents);
+  const imageAgents = useAtomValue(environmentThreadShells.imageAgentsAtom(threadRef));
+  const subagents = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread?.projection.subagents,
+  );
   return (
     <View layout={ACTIVITY_GROUP_END}>
       {agents.map((agent) => {
@@ -1864,6 +1872,30 @@ function Subagents({
           reach.isLinked,
         );
         const presentation = resolveSubagentRowPresentation(agent, target !== null, m);
+        const imageView = subagentImageView(
+          agent,
+          agent.childThreadId === null ? null : (imageAgents.get(agent.childThreadId) ?? null),
+        );
+        // Files of a linked environment this app has no connection to cannot be shown from here.
+        const filesReachable =
+          target === null ? agent.remoteChild === undefined : target.linked === undefined;
+        if (imageView !== null && filesReachable) {
+          return (
+            <AgentImageGenerationRow
+              key={agent.id}
+              view={imageView}
+              threadRef={target ?? threadRef}
+              title={presentation.title}
+              timing={agent}
+              onOpen={
+                target === null ? undefined : () => openAgentThread(target, presentation.title)
+              }
+              environmentId={threadRef.environmentId}
+              subagent={subagents?.find(({ id }) => id === agent.subagentId) ?? null}
+              childThreadId={agent.childThreadId}
+            />
+          );
+        }
         return (
           <Pressable
             key={agent.id}
@@ -1947,7 +1979,7 @@ const ActivityGroup = memo(function ActivityGroup(props: {
 }) {
   const { entry } = props;
   const m = useMessages();
-  const { threadRef } = useActions();
+  const { threadRef, workspaceRoot } = useActions();
   const first = entry.activities[0];
   if (first === undefined) return null;
   const expanded = new Set(props.row.expandedRowIds);
@@ -1972,6 +2004,13 @@ const ActivityGroup = memo(function ActivityGroup(props: {
     return <ProposedPlan planId={item.id} markdown={item.markdown} />;
   if (item.type === "subagent") {
     return <Subagents entry={entry} />;
+  }
+  if (isImageActivityGroup(entry)) {
+    return (
+      <View layout={entry.continuesWorkLog ? ACTIVITY_GROUP_CONT : ACTIVITY_GROUP_END}>
+        <ThreadImageGroup entry={entry} threadRef={threadRef} workspaceRoot={workspaceRoot} />
+      </View>
+    );
   }
   if (isContextCompactionActivityGroup(entry)) {
     const failure =

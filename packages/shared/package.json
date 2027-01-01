@@ -694,6 +694,10 @@
       "types": "./src/markdownWindowsPaths.ts",
       "import": "./src/markdownWindowsPaths.ts"
     },
+    "./imageGeneration": {
+      "types": "./src/imageGeneration.ts",
+      "import": "./src/imageGeneration.ts"
+    },
     "./generatedImageMarkdown": {
       "types": "./src/generatedImageMarkdown.ts",
       "import": "./src/generatedImageMarkdown.ts"

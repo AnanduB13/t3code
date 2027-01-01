@@ -8,6 +8,10 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import type { EnvironmentId, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { AppText as Text } from "../../components/ui/AppText";
+import { subagentImageView } from "@t3tools/client-runtime/state/image-generation";
+import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import { AgentImageGenerationRow } from "./ImageGenerationRow";
+import { useImageAgents } from "../../state/entities";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
@@ -43,6 +47,7 @@ export function ThreadSubagentGroup(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
   readonly onToggle: (groupId: string, anchorKey: string) => void;
   readonly environmentId: EnvironmentId;
+  readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -57,8 +62,10 @@ export function ThreadSubagentGroup(props: {
     environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, members[0]!.threadId)),
     (thread) => thread?.projection.subagents,
   );
+  const imageAgents = useImageAgents(scopeThreadRef(props.environmentId, members[0]!.threadId));
   const agents = members.map((item) => {
     const live = liveAgents?.find((agent) => agent.id === item.subagentId);
+    const imagePaths = live?.generatedImagePaths ?? item.generatedImagePaths;
     return {
       ...item,
       status: live?.status ?? item.status,
@@ -66,6 +73,7 @@ export function ThreadSubagentGroup(props: {
       completedAt: live?.completedAt ?? item.completedAt,
       result: live?.result ?? item.result,
       progress: live?.progress ?? item.progress,
+      ...(imagePaths ? { generatedImagePaths: imagePaths } : {}),
     };
   });
   const reach = useLinkedThreadReach(props.environmentId, agents);
@@ -80,48 +88,72 @@ export function ThreadSubagentGroup(props: {
           reach.ownConnection,
           reach.isLinked,
         );
+        const hint =
+          target === null
+            ? gt`Provider-managed agent`
+            : target.linked === undefined
+              ? gt`Opens this agent's thread`
+              : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`;
+        const open = () => {
+          if (target === null) return;
+          if (target.linked !== undefined) {
+            openLinkedRead(target, target.linked, agent.title, {
+              source: {
+                environmentId: props.environmentId,
+                threadId: members[0]!.threadId,
+              },
+            });
+            return;
+          }
+          if (
+            openInspector(
+              { environmentId: props.environmentId, threadId: members[0]!.threadId },
+              {
+                type: "thread",
+                environmentId: target.environmentId,
+                threadId: target.threadId,
+              },
+            )
+          )
+            return;
+          navigation.dispatch(
+            StackActions.push("Thread", {
+              environmentId: String(target.environmentId),
+              threadId: String(target.threadId),
+            }),
+          );
+        };
+        const imageView = subagentImageView(
+          agent,
+          agent.childThreadId === null ? null : (imageAgents.get(agent.childThreadId) ?? null),
+        );
+        // Files of a linked environment this app has no connection to cannot be shown from here.
+        const filesReachable =
+          target === null ? agent.remoteChild === undefined : target.linked === undefined;
+        if (imageView !== null && filesReachable) {
+          return (
+            <AgentImageGenerationRow
+              key={agent.id}
+              view={imageView}
+              threadRef={target ?? { environmentId: props.environmentId, threadId: agent.threadId }}
+              title={presentation.title}
+              timing={agent}
+              open={target === null ? undefined : { hint, onPress: open }}
+              environmentId={props.environmentId}
+              subagent={liveAgents?.find(({ id }) => id === agent.subagentId) ?? null}
+              childThreadId={agent.childThreadId}
+              onPressPreview={props.onPressPreview}
+            />
+          );
+        }
         return (
           <WorkLogPressable
             key={agent.id}
             accessible
             accessibilityRole={target === null ? undefined : "link"}
-            accessibilityHint={
-              target === null
-                ? gt`Provider-managed agent`
-                : target.linked === undefined
-                  ? gt`Opens this agent's thread`
-                  : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
-            }
+            accessibilityHint={hint}
             disabled={target === null}
-            onPress={() => {
-              if (target === null) return;
-              if (target.linked !== undefined) {
-                openLinkedRead(target, target.linked, agent.title, {
-                  source: {
-                    environmentId: props.environmentId,
-                    threadId: members[0]!.threadId,
-                  },
-                });
-                return;
-              }
-              if (
-                openInspector(
-                  { environmentId: props.environmentId, threadId: members[0]!.threadId },
-                  {
-                    type: "thread",
-                    environmentId: target.environmentId,
-                    threadId: target.threadId,
-                  },
-                )
-              )
-                return;
-              navigation.dispatch(
-                StackActions.push("Thread", {
-                  environmentId: String(target.environmentId),
-                  threadId: String(target.threadId),
-                }),
-              );
-            }}
+            onPress={open}
           >
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />

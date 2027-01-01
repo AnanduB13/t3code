@@ -1,5 +1,9 @@
 import { type M, msg, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import {
+  withoutImageRowTasks,
+  type ImageAgentActivities,
+} from "@t3tools/client-runtime/state/image-generation";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -130,6 +134,7 @@ interface ThreadLifecycleInput {
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
   readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
+  readonly stoppableImageAgents: ImageAgentActivities;
   readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
@@ -183,6 +188,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     isWorking,
     runIsLive,
     pendingBackgroundTasks,
+    stoppableImageAgents,
     turnItems,
     activePendingApproval,
     activePendingUserInput,
@@ -664,7 +670,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         {
           environmentId,
           threadId: activeThread.id,
-          tasks: activeBackgroundTasks,
+          tasks: withoutImageRowTasks({
+            tasks: activeBackgroundTasks,
+            imageAgents: stoppableImageAgents,
+            latestRunId: activeLatestRun?.runId ?? null,
+          }),
           turnItems,
           locale,
           // Interrupt stops the active run first, not this work; the composer owns that Stop.

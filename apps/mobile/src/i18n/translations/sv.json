@@ -14554,6 +14554,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Skapar bild",
+        "other": [
+          "Skapar ",
+          [
+            "count"
+          ],
+          " bilder"
+        ]
+      }
+    ]
+  ],
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Bilden är klar",
+        "other": [
+          [
+            "count"
+          ],
+          " bilder"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Kunde inte skapa bilden",
+  "360765e3facc6595": "Stoppad",
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
   "6c9e9697e0097edd": "Inte ansluten. Lägg till din API-token för att lista dess ärenden.",

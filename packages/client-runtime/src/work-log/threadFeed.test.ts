@@ -1694,6 +1694,69 @@ describe("buildThreadFeed", () => {
     }
   });
 
+  it("shows image agents and generated images in place of agent and waiting rows", () => {
+    const image = (id: string, second: number, done: boolean): OrchestrationV2TurnItem => ({
+      ...base(id, `2026-06-20T00:00:0${second}.000Z`, second),
+      type: "dynamic_tool",
+      status: done ? "completed" : "running",
+      completedAt: done ? DateTime.makeUnsafe(`2026-06-20T00:00:0${second}.500Z`) : null,
+      toolName: "image_gen.imagegen",
+      input: { prompt: "A market" },
+      ...(done ? { output: { savedPath: "/generated_images/a.png" } } : {}),
+    });
+    const agent = (id: string, second: number, result: string | null): OrchestrationV2TurnItem => ({
+      ...base(id, `2026-06-20T00:00:0${second}.000Z`, second),
+      providerTurnId: ProviderTurnId.make("provider-turn-1"),
+      status: result === null ? "running" : "completed",
+      type: "subagent",
+      subagentId: NodeId.make(id),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      childThreadId: ThreadId.make(`${id}-thread`),
+      prompt: "Paint",
+      result,
+    });
+    const present = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed([userMessage(), ...items].map((item, index) => projected(item, index))),
+        { runId, status: "running", startedAt: "2026-06-20T00:00:01.000Z", completedAt: null },
+        new Set(),
+        new Set(),
+        "2026-06-20T00:00:01.000Z",
+        false,
+        undefined,
+        {
+          hasSubagents: items.some((item) => item.type === "subagent"),
+          imageAgents: new Map([[ThreadId.make("artist-thread"), "generating"]]),
+          toolCallVisibility: "showAll",
+          revealedMessageId: null,
+        },
+      ).map((entry) =>
+        entry.type === "activity-group"
+          ? entry.activities.map(({ projectedItem }) => projectedItem.item.id).join("+")
+          : entry.type === "run-fold"
+            ? `fold:${entry.agents?.active ?? 0}`
+            : entry.type,
+      );
+
+    expect(present([agent("artist", 2, null), agent("reviewer", 3, null)])).toEqual([
+      "message",
+      "fold:1",
+      "artist",
+      "thinking",
+    ]);
+    expect(present([agent("artist", 2, null)])).toEqual(["message", "fold:0", "artist"]);
+    expect(
+      present([agent("done", 2, "![](/generated_images/a.png)"), agent("reviewer", 3, "Fine")]),
+    ).toEqual(["message", "fold:0", "done", "thinking"]);
+    expect(present([image("first", 2, true), image("second", 3, false)])).toEqual([
+      "message",
+      "fold:0",
+      "first+second",
+    ]);
+  });
+
   it("folds each run of a provider-native subagent thread like a normal turn", () => {
     const runless = <T extends OrchestrationV2TurnItem>(item: T, id: string, ordinal: number) => ({
       ...item,

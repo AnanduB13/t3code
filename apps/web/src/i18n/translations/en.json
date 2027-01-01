@@ -7046,6 +7046,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Creating image",
+        "other": [
+          "Creating ",
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "9ee59ea32d0005e8": "Working",
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Image ready",
+        "other": [
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Could not create image",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",
@@ -19479,6 +19512,7 @@
   "a5e8accd9ab1ecdd": "Could not merge back",
   "23d9cb78e50a71b5": "Could not disconnect agent session",
   "4366cec76d6e7174": "Could not stop subagent",
+  "a2abf7c762846f68": "Image",
   "82da957e7e4f0b27": "Could not stop workflow",
   "7816664d19416de2": [
     "Merge back to ",

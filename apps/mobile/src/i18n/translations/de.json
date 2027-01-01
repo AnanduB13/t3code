@@ -14443,6 +14443,38 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Bild wird erstellt",
+        "other": [
+          [
+            "count"
+          ],
+          " Bilder werden erstellt"
+        ]
+      }
+    ]
+  ],
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Bild fertig",
+        "other": [
+          [
+            "count"
+          ],
+          " Bilder"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Bild konnte nicht erstellt werden",
+  "360765e3facc6595": "Gestoppt",
   "12ebc88b678d7a97": "Issues dieses Hosts können noch nicht angezeigt werden.",
   "bee6095ec0820dd2": "Nicht verbunden. Füge deinen persönlichen API-Schlüssel hinzu, um die Issues aufzulisten.",
   "6c9e9697e0097edd": "Nicht verbunden. Füge dein API-Token hinzu, um die Issues aufzulisten.",

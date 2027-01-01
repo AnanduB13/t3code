@@ -7051,6 +7051,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Criando imagem",
+        "other": [
+          "Criando ",
+          [
+            "count"
+          ],
+          " imagens"
+        ]
+      }
+    ]
+  ],
+  "9ee59ea32d0005e8": "Trabalhando",
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Imagem pronta",
+        "other": [
+          [
+            "count"
+          ],
+          " imagens"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Não foi possível criar a imagem",
   "12ebc88b678d7a97": "Ainda não é possível navegar pelas issues deste host.",
   "bee6095ec0820dd2": "Não conectado. Adicione sua chave de API pessoal para listar as issues.",
   "6c9e9697e0097edd": "Não conectado. Adicione seu token de API para listar as issues.",
@@ -19479,6 +19512,7 @@
   "a5e8accd9ab1ecdd": "Não foi possível mesclar de volta",
   "23d9cb78e50a71b5": "Não foi possível desconectar a sessão do agente",
   "4366cec76d6e7174": "Não foi possível parar o subagente",
+  "a2abf7c762846f68": "Imagem",
   "82da957e7e4f0b27": "Não foi possível parar o workflow",
   "7816664d19416de2": [
     "Mesclar de volta em ",

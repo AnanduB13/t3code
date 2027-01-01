@@ -20,6 +20,8 @@ import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entitie
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
 import {
   useChildThreadInputs,
+  useImageAgents,
+  useStoppableImageAgents,
   useEnvironmentServerConfig,
   useThreadReportedModelSelection,
 } from "../../state/entities";
@@ -88,6 +90,7 @@ import {
   presentProviderGoal,
   providerGoalControls,
 } from "@t3tools/client-runtime/state/thread-execution";
+import { withoutImageRowTasks } from "@t3tools/client-runtime/state/image-generation";
 import { resolveSubagentPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   formatModelSelectionEffort,
@@ -650,6 +653,14 @@ function ThreadDetailBody(
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
   });
+  const imageAgents = useImageAgents({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+  });
+  const stoppableImageAgents = useStoppableImageAgents({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+  });
   const composerError = messages(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
@@ -875,7 +886,14 @@ function ThreadDetailBody(
     setGoalCommandPending(false);
   };
   const tasks = props.selectedThread.pendingBackgroundTasks;
-  const { userAction, background } = splitPendingBackgroundWork(tasks, messages);
+  const { userAction, background } = splitPendingBackgroundWork(
+    withoutImageRowTasks({
+      tasks: tasks ?? [],
+      imageAgents: stoppableImageAgents,
+      latestRunId: props.selectedThread.latestRun?.runId ?? null,
+    }),
+    messages,
+  );
   const extensionStatus = props.extensionStatuses?.length
     ? {
         label: `Pi · ${props.extensionStatuses.map((status) => status.text).join(" · ")}`,
@@ -1812,6 +1830,7 @@ function ThreadDetailBody(
     detailRef: props.selectedThreadDetailRef,
     workspaceRoot: props.threadCwd,
     childThreadInputs,
+    imageAgents,
     onOpenAgents: hasSubagents
       ? () => {
           Keyboard.dismiss();

@@ -7055,6 +7055,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Creando imagen",
+        "other": [
+          "Creando ",
+          [
+            "count"
+          ],
+          " imágenes"
+        ]
+      }
+    ]
+  ],
+  "9ee59ea32d0005e8": "Trabajando",
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Imagen lista",
+        "other": [
+          [
+            "count"
+          ],
+          " imágenes"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "No se pudo crear la imagen",
   "12ebc88b678d7a97": "Todavía no se pueden explorar las issues de este host.",
   "bee6095ec0820dd2": "Sin conexión. Añade tu clave de API personal para listar sus issues.",
   "6c9e9697e0097edd": "Sin conexión. Añade tu token de API para listar sus issues.",
@@ -19509,6 +19542,7 @@
   "a5e8accd9ab1ecdd": "No se pudo fusionar de vuelta",
   "23d9cb78e50a71b5": "No se pudo desconectar la sesión del agente",
   "4366cec76d6e7174": "No se pudo detener el subagente",
+  "a2abf7c762846f68": "Imagen",
   "82da957e7e4f0b27": "No se pudo detener el flujo de trabajo",
   "7816664d19416de2": [
     "Fusionar de vuelta en ",

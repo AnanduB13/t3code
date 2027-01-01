@@ -29,6 +29,11 @@ import {
   threadFollowsConnection,
   threadRuntimeIsActive,
 } from "./models.ts";
+import {
+  NO_IMAGE_AGENTS,
+  nextImageAgentActivities,
+  stoppableImageAgents,
+} from "./imageGeneration.ts";
 import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
@@ -1398,6 +1403,24 @@ export function createEnvironmentThreadShellAtoms(input: {
     );
   });
 
+  // Remembers what each subagent was doing, so an image row holds between two images.
+  const imageAgentsAtomFamily = Atom.family((key: string) => {
+    let previous = NO_IMAGE_AGENTS;
+    return Atom.make((get) => {
+      previous = nextImageAgentActivities(previous, get(descendantSubagentsAtomFamily(key)));
+      return previous;
+    }).pipe(Atom.withLabel(`environment-image-agents:${key}`));
+  });
+
+  const stoppableImageAgentsAtomFamily = Atom.family((key: string) =>
+    Atom.make((get) =>
+      stoppableImageAgents(
+        get(imageAgentsAtomFamily(key)),
+        get(descendantSubagentsAtomFamily(key)),
+      ),
+    ).pipe(Atom.withLabel(`environment-stoppable-image-agents:${key}`)),
+  );
+
   return {
     environmentThreadsAtom,
     environmentThreadIndexAtom,
@@ -1420,6 +1443,9 @@ export function createEnvironmentThreadShellAtoms(input: {
     quietThreadShellAtom: (ref: ScopedThreadRef) => quietThreadShellAtomFamily(threadKey(ref)),
     threadWorkspaceAtom: (ref: ScopedThreadRef) => threadWorkspaceAtomFamily(threadKey(ref)),
     childThreadInputsAtom: (ref: ScopedThreadRef) => childThreadInputsAtomFamily(threadKey(ref)),
+    imageAgentsAtom: (ref: ScopedThreadRef) => imageAgentsAtomFamily(threadKey(ref)),
+    stoppableImageAgentsAtom: (ref: ScopedThreadRef) =>
+      stoppableImageAgentsAtomFamily(threadKey(ref)),
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),

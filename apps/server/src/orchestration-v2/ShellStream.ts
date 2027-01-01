@@ -20,6 +20,7 @@ import {
   OrchestrationProjectShell as ProjectShellSchema,
 } from "@t3tools/contracts";
 import { turnItemCanChangeUserWait } from "@t3tools/shared/agentAwareness";
+import { isImageGenerationItem } from "@t3tools/shared/imageGeneration";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest of a few project rows.
 import * as NodeCrypto from "node:crypto";
@@ -602,8 +603,9 @@ const ACKNOWLEDGED_THREAD_EVENTS: ReadonlySet<string> = new Set<
  */
 export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["event"]): boolean {
   switch (event.type) {
+    // A parent's row shows when a subagent is generating an image.
     case "turn-item.updated":
-      return !turnItemCanChangeUserWait(event.payload);
+      return !turnItemCanChangeUserWait(event.payload) && !isImageGenerationItem(event.payload);
     // A provider-native subagent's runless root turn is its shell activity.
     case "node.updated":
       return event.payload.kind !== "root_turn" || event.payload.runId !== null;

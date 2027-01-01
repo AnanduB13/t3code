@@ -23,6 +23,10 @@ import {
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
+import {
+  NO_IMAGE_AGENTS,
+  type ImageAgentActivities,
+} from "@t3tools/client-runtime/state/image-generation";
 import type { ScopedProjectRef, ScopedThreadRef, ThreadIssueLink } from "@t3tools/contracts";
 import type {
   EnvironmentId,
@@ -655,6 +659,22 @@ export function useDescendantSubagentShells(
     ref === null
       ? EMPTY_SUBAGENT_SHELLS_ATOM
       : environmentThreadShells.descendantSubagentsAtom(ref),
+  );
+}
+
+const NO_IMAGE_AGENTS_ATOM = Atom.make(NO_IMAGE_AGENTS);
+
+/** The thread's subagents that generate images; see `imageAgentsAtom`. */
+export function useImageAgents(ref: ScopedThreadRef | null): ImageAgentActivities {
+  return useAtomValue(
+    ref === null ? NO_IMAGE_AGENTS_ATOM : environmentThreadShells.imageAgentsAtom(ref),
+  );
+}
+
+/** Those of `useImageAgents` whose rows can stop them. */
+export function useStoppableImageAgents(ref: ScopedThreadRef | null): ImageAgentActivities {
+  return useAtomValue(
+    ref === null ? NO_IMAGE_AGENTS_ATOM : environmentThreadShells.stoppableImageAgentsAtom(ref),
   );
 }
 

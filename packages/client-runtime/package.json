@@ -564,6 +564,10 @@
       "types": "./src/state/threadActivityAnnouncement.ts",
       "default": "./src/state/threadActivityAnnouncement.ts"
     },
+    "./state/image-generation": {
+      "types": "./src/state/imageGeneration.ts",
+      "default": "./src/state/imageGeneration.ts"
+    },
     "./state/subagent-display": {
       "types": "./src/state/subagentDisplay.ts",
       "default": "./src/state/subagentDisplay.ts"

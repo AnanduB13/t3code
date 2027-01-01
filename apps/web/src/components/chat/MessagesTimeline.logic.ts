@@ -16,6 +16,11 @@ import {
   createSubagentWakeMatcher,
   waitingOnSubagentsLabel,
 } from "@t3tools/client-runtime/state/subagentRuntime";
+import {
+  subagentImagePaths,
+  type ImageAgentActivities,
+} from "@t3tools/client-runtime/state/image-generation";
+import { isImageGenerationItem } from "@t3tools/shared/imageGeneration";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
@@ -70,6 +75,7 @@ import {
   type MessageId,
   type OrchestrationV2IdleCompaction,
   type WorktreeSetupSnapshot,
+  type OrchestrationV2TurnItem,
   type OrchestrationV2ProjectedTurnItem,
   type RunAttemptId,
   type RuntimeRequestId,
@@ -656,6 +662,14 @@ type MessagesTimelineRowContent =
       hasFailure: boolean;
     }
   | {
+      /** Images the agent generated one after another, on one row from the first moment on. */
+      kind: "image-generation";
+      id: string;
+      createdAt: string;
+      runId: RunId | null;
+      items: ReadonlyArray<OrchestrationV2TurnItem>;
+    }
+  | {
       /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
       kind: "viewed-images";
       id: string;
@@ -998,7 +1012,12 @@ function deriveUnsettledRunId(
   return isSettled ? null : latestRun.runId;
 }
 
-// Keep small live batches visible when their launching turn settles.
+function workEntryImageItem(entry: WorkLogEntry): OrchestrationV2TurnItem | null {
+  const item = entry.projectedItem?.item;
+  return item !== undefined && isImageGenerationItem(item) ? item : null;
+}
+
+// Keep small live batches, and agents with images to show, visible when their launching turn settles.
 function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
   const visible = new Set<string>();
   let batch: Array<Extract<TimelineEntry, { kind: "event" }>> = [];
@@ -1026,6 +1045,7 @@ function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): Readon
       flush();
     }
     batch.push(entry);
+    if (subagentImagePaths(item).length > 0) visible.add(entry.id);
   }
   flush();
   return visible;
@@ -1832,7 +1852,10 @@ export function liveAnswerPreview(entries: ReadonlyArray<TimelineEntry>): string
 }
 
 /** Reads entries before tool visibility filters them, so hidden newer parent work still counts. */
-function runningSubagentsAtRunTail(entries: ReadonlyArray<TimelineEntry>, runId: RunId): number {
+function runningSubagentsAtRunTail(
+  entries: ReadonlyArray<TimelineEntry>,
+  runId: RunId,
+): ReadonlyArray<OrchestrationV2TurnItem> {
   const items: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index]!;
@@ -1848,9 +1871,9 @@ function runningSubagentsAtRunTail(entries: ReadonlyArray<TimelineEntry>, runId:
     if (entry.kind !== "event") break;
     const { item } = entry.projectedItem;
     if (item.type !== "subagent" || item.runId !== runId) break;
-    items.push(item);
+    if (isLiveSubagentTurnItem(item)) items.push(item);
   }
-  return countLiveSubagentTurnItems(items);
+  return items;
 }
 
 function timelineRowEntries(
@@ -1953,6 +1976,7 @@ export function deriveMessagesTimelineRows(
     runningRunId?: RunId | null;
     expandedRunIds?: ReadonlySet<RunId>;
     subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
+    imageAgents?: ImageAgentActivities | undefined;
     expandedAttemptIds?: ReadonlySet<RunAttemptId>;
     expandedWorkGroupIds?: ReadonlySet<string>;
     isWorking: boolean;
@@ -2123,7 +2147,8 @@ export function deriveMessagesTimelineRows(
       if (entry.kind !== "event" || entry.projectedItem.item.type !== "subagent") continue;
       const item = entry.projectedItem.item;
       agentIds.push(entry.id);
-      items.push(item);
+      // An image row shows that its agent works, so the count beside the turn leaves it out.
+      if (!item.childThreadId || !input.imageAgents?.has(item.childThreadId)) items.push(item);
       const isLive = isLiveSubagentTurnItem(item);
       if (
         item.status === "failed" ||
@@ -2201,6 +2226,7 @@ export function deriveMessagesTimelineRows(
         entry.entry.itemType === "system_notice" ||
         isStandaloneNotification(entry.entry) ||
         entry.entry.itemType === "todo_list" ||
+        workEntryImageItem(entry.entry) !== null ||
         entry.entry.questionAnswer !== undefined ||
         isPendingApproval(entry.entry) ||
         !runIdIsActiveResponse(entry.entry.runId) ||
@@ -2545,6 +2571,28 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "work") {
+      const imageItem = workEntryImageItem(timelineEntry.entry);
+      if (imageItem !== null && !isPendingApproval(timelineEntry.entry)) {
+        const runId = timelineEntry.entry.runId ?? null;
+        const previous = nextRows.at(-1);
+        const items =
+          previous?.kind === "image-generation" && previous.runId === runId
+            ? [...previous.items, imageItem]
+            : [imageItem];
+        const row: MessagesTimelineRow = {
+          kind: "image-generation",
+          id: items.length > 1 && previous ? previous.id : timelineEntry.id,
+          historyEndOrdinal: timelineEntryHistoryOrdinal(timelineEntry),
+          createdAt:
+            items.length > 1 && previous?.createdAt ? previous.createdAt : timelineEntry.createdAt,
+          runId,
+          items,
+        };
+        if (items.length > 1) nextRows[nextRows.length - 1] = row;
+        else nextRows.push(row);
+        if (workEntryIsInActiveRun(timelineEntry.entry)) hasActivityRow = true;
+        continue;
+      }
       if (
         isPendingApproval(timelineEntry.entry) ||
         (timelineEntry.entry.itemType === "error" &&
@@ -2583,6 +2631,7 @@ export function deriveMessagesTimelineRows(
             nextEntry.entry.itemType === "system_notice" ||
             isStandaloneNotification(nextEntry.entry) ||
             nextEntry.entry.itemType === "todo_list" ||
+            workEntryImageItem(nextEntry.entry) !== null ||
             nextEntry.entry.questionAnswer !== undefined ||
             isPendingApproval(nextEntry.entry) ||
             activeWorkEntryIds.has(nextEntry.id) ||
@@ -2955,17 +3004,30 @@ export function deriveMessagesTimelineRows(
     } else {
       const waitingOn =
         unsettledRunId === null
-          ? 0
+          ? []
           : runningSubagentsAtRunTail(
               withoutSubagentDelegationRows(input.timelineEntries),
               unsettledRunId,
             );
-      nextRows.push({
-        kind: "thinking",
-        id: LIVE_ACTIVITY_ROW_ID,
-        createdAt: input.activeTurnStartedAt ?? null,
-        ...(waitingOn > 0 ? { label: waitingOnSubagentsLabel(waitingOn, resolve) } : {}),
-      });
+      const imageRowsShowWait =
+        waitingOn.length > 0 &&
+        nextRows.at(-1)?.kind === "event" &&
+        waitingOn.every(
+          (item) =>
+            item.type === "subagent" &&
+            item.childThreadId !== null &&
+            input.imageAgents?.has(item.childThreadId),
+        );
+      if (!imageRowsShowWait) {
+        nextRows.push({
+          kind: "thinking",
+          id: LIVE_ACTIVITY_ROW_ID,
+          createdAt: input.activeTurnStartedAt ?? null,
+          ...(waitingOn.length > 0
+            ? { label: waitingOnSubagentsLabel(countLiveSubagentTurnItems(waitingOn), resolve) }
+            : {}),
+        });
+      }
     }
   }
 
@@ -3400,6 +3462,14 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "proposed-plan":
       return a.proposedPlan === (b as typeof a).proposedPlan;
+
+    case "image-generation": {
+      const bi = b as typeof a;
+      return (
+        a.items.length === bi.items.length &&
+        a.items.every((item, index) => item === bi.items[index])
+      );
+    }
 
     case "viewed-images": {
       const bv = b as typeof a;

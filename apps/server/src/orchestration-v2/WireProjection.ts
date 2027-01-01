@@ -15,6 +15,7 @@ import type {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemStatus,
 } from "@t3tools/contracts";
+import { generatedImagePaths } from "@t3tools/shared/generatedImageMarkdown";
 import {
   dedupeSubagentBodies,
   dedupeTurnItemBodies,
@@ -111,6 +112,7 @@ type CompactableSubagent = {
   readonly prompt: string;
   readonly progress?: string | undefined;
   readonly result: string | null;
+  readonly generatedImagePaths?: ReadonlyArray<string> | undefined;
   readonly promptOmitted?: true;
   readonly resultOmitted?: true;
 };
@@ -131,6 +133,7 @@ function compactSettledSubagentBodies<T extends CompactableSubagent>(value: T): 
     nextPromptOmitted = true;
   }
 
+  const images = value.generatedImagePaths ?? generatedImagePaths(value.result ?? "");
   let nextResult = value.result;
   let nextResultOmitted = value.resultOmitted;
   // Failed subagents carry error diagnostics in `result`, and `projection.subagents` has no fetch RPC.
@@ -153,7 +156,8 @@ function compactSettledSubagentBodies<T extends CompactableSubagent>(value: T): 
     nextPrompt === value.prompt &&
     nextPromptOmitted === value.promptOmitted &&
     nextResult === value.result &&
-    nextResultOmitted === value.resultOmitted
+    nextResultOmitted === value.resultOmitted &&
+    (images.length === 0 || images === value.generatedImagePaths)
   ) {
     return value;
   }
@@ -161,6 +165,7 @@ function compactSettledSubagentBodies<T extends CompactableSubagent>(value: T): 
     ...value,
     prompt: nextPrompt,
     result: nextResult,
+    ...(images.length > 0 ? { generatedImagePaths: images } : {}),
     ...(nextPromptOmitted === true ? { promptOmitted: true as const } : {}),
     ...(nextResultOmitted === true ? { resultOmitted: true as const } : {}),
   };

@@ -198,6 +198,16 @@ export function useChildThreadInputs(ref: ScopedThreadRef) {
   return useAtomValue(environmentThreadShells.childThreadInputsAtom(ref));
 }
 
+/** The thread's subagents that generate images. */
+export function useImageAgents(ref: ScopedThreadRef) {
+  return useAtomValue(environmentThreadShells.imageAgentsAtom(ref));
+}
+
+/** Those of `useImageAgents` whose rows can stop them. */
+export function useStoppableImageAgents(ref: ScopedThreadRef) {
+  return useAtomValue(environmentThreadShells.stoppableImageAgentsAtom(ref));
+}
+
 const EMPTY_SIDE_CHATS = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 
 export function useSideChats(ref: ScopedThreadRef | null) {

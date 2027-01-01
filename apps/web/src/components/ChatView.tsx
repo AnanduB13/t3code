@@ -373,6 +373,8 @@ import {
   useThreadStatus,
   useThreadHistory,
   useDescendantSubagentShells,
+  useImageAgents,
+  useStoppableImageAgents,
   useSubagentChildShellsComplete,
   useQuietThreadShell,
   useQuietThreadShellSelector,
@@ -2752,6 +2754,8 @@ export default function ChatView(props: ChatViewProps) {
   );
   const subagentsOwnerRef = isServerThread && !embedded ? activeThreadRef : null;
   const rawChildSubagentShells = useDescendantSubagentShells(subagentsOwnerRef);
+  const imageAgents = useImageAgents(subagentsOwnerRef);
+  const stoppableImageAgents = useStoppableImageAgents(subagentsOwnerRef);
   const subagentChildShellsComplete = useSubagentChildShellsComplete(subagentsOwnerRef);
   const childSubagentShells = filterNonRolledBackSubagentShells(
     rawChildSubagentShells,
@@ -3337,6 +3341,7 @@ export default function ChatView(props: ChatViewProps) {
     // A waiting run is checkpoint drain; Stop there reaches its background work.
     runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
     pendingBackgroundTasks,
+    stoppableImageAgents,
     turnItems: serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
     activePendingApproval,
     activePendingUserInput,
@@ -4807,6 +4812,7 @@ export default function ChatView(props: ChatViewProps) {
                     {...(canForkInView ? { onForkFromRun: onForkFromRunStable } : {})}
                     onOpenThread={onOpenRelatedThreadStable}
                     subagentRequests={subagentRequests}
+                    imageAgents={imageAgents}
                     parentThreadLink={parentThreadLink}
                     workflowOpening={workflowOpening}
                     supportsConversationRollback={supportsConversationRollback}

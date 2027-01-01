@@ -18,6 +18,7 @@ import {
   createSubagentWakeMatcher,
   waitingOnSubagentsLabel,
 } from "../state/subagentRuntime.ts";
+import { subagentImagePaths, type ImageAgentActivities } from "../state/imageGeneration.ts";
 import { extractToolActivityPresentation } from "./toolPresentation.ts";
 import { getQuestionAnswerHistory, getQuestionTextPreview } from "./userInput.ts";
 import {
@@ -90,6 +91,7 @@ import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { isGeneratingImage, isImageGenerationItem } from "@t3tools/shared/imageGeneration";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   compactDynamicToolOutput,
@@ -539,6 +541,19 @@ export function isLinkRequestActivityGroup(entry: ThreadFeedActivityGroup): bool
 
 function isUserInputActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return entry.activities.some((activity) => activity.workEntry.questionAnswer !== undefined);
+}
+
+/** Images the agent generated one after another, which clients draw as one image row. */
+export function isImageActivityGroup(entry: ThreadFeedActivityGroup): boolean {
+  const item = entry.activities[0]?.projectedItem.item;
+  return item !== undefined && isImageGenerationItem(item);
+}
+
+function isLiveImageActivityGroup(entry: ThreadFeedActivityGroup): boolean {
+  return (
+    isImageActivityGroup(entry) &&
+    isGeneratingImage(entry.activities.map(({ projectedItem }) => projectedItem.item))
+  );
 }
 
 function capitalizePhrase(value: string): string {
@@ -1335,6 +1350,9 @@ function groupAdjacentActivities(
       entry.activity.prominent ||
       (entry.activity.projectedItem.item.type === "subagent") !==
         (firstActivityEntry?.activity.projectedItem.item.type === "subagent") ||
+      (firstActivityEntry !== null &&
+        isImageGenerationItem(entry.activity.projectedItem.item) !==
+          isImageGenerationItem(firstActivityEntry.activity.projectedItem.item)) ||
       firstActivityEntry?.runId !== entry.runId ||
       firstActivityEntry?.activity.projectedItem.workAnchorId !==
         entry.activity.projectedItem.workAnchorId ||
@@ -1996,6 +2014,7 @@ function staysOutOfFold(entry: ThreadFeedEntry): boolean {
     entry.type === "home-widget" ||
     entry.type === "sent-message" ||
     entry.type === "mcp-app" ||
+    (entry.type === "activity-group" && isLiveImageActivityGroup(entry)) ||
     (entry.type === "activity-group" &&
       entry.activities.some(
         (activity) =>
@@ -2047,6 +2066,7 @@ function presentationRestart(
     previous.display.hasSubagents !== display.hasSubagents ||
     previous.display.environmentId !== display.environmentId ||
     previous.display.childThreadInputs !== display.childThreadInputs ||
+    previous.display.imageAgents !== display.imageAgents ||
     !setsEqual(previous.expandedRunIds, expandedRunIds) ||
     !setsEqual(previous.expandedWorkGroupIds, expandedWorkGroupIds)
   ) {
@@ -2301,6 +2321,7 @@ export interface ThreadFeedDisplay {
   readonly childThreadInputs?:
     | ReadonlyArray<{ readonly id: ThreadId; readonly environmentId: EnvironmentId }>
     | undefined;
+  readonly imageAgents?: ImageAgentActivities | undefined;
   readonly toolCallVisibility: ToolCallVisibility;
   readonly revealedMessageId: MessageId | null;
   /** Bare commands run in cmd or PowerShell, where `\` separates paths. */
@@ -2318,6 +2339,8 @@ function isAgentGroup(entry: ThreadFeedEntry): entry is ThreadFeedActivityGroup 
   );
 }
 
+const MAX_FOLDED_IMAGE_AGENTS = 3;
+
 function mobileAgentRows(
   agents: ThreadFeedActivity[],
   expanded: boolean,
@@ -2329,7 +2352,22 @@ function mobileAgentRows(
   const visible = new Set<ThreadFeedActivity>();
   const running: ThreadFeedActivity[] = [];
   const settled: ThreadFeedActivity[] = [];
-  const active = countLiveSubagentTurnItems(agents.map(({ projectedItem }) => projectedItem.item));
+  // An image row shows that its agent works, so the count beside the turn leaves it out.
+  const active = countLiveSubagentTurnItems(
+    agents.flatMap(({ projectedItem: { item } }) =>
+      item.type === "subagent" && item.childThreadId && display.imageAgents?.has(item.childThreadId)
+        ? []
+        : [item],
+    ),
+  );
+  const withImages = new Set(
+    agents
+      .filter(
+        ({ projectedItem: { item } }) =>
+          item.type === "subagent" && subagentImagePaths(item).length > 0,
+      )
+      .slice(-MAX_FOLDED_IMAGE_AGENTS),
+  );
   for (const activity of agents) {
     const { item } = activity.projectedItem;
     if (item.type !== "subagent") continue;
@@ -2337,6 +2375,8 @@ function mobileAgentRows(
     if (
       item.status === "failed" ||
       item.status === "waiting" ||
+      withImages.has(activity) ||
+      (live && item.childThreadId && display.imageAgents?.has(item.childThreadId)) ||
       display.childThreadInputs?.some(
         (child) =>
           child.id === (item.remoteChild?.threadId ?? item.childThreadId) &&
@@ -2618,7 +2658,9 @@ export function deriveThreadFeedPresentation(
         liveFoldReady = activeRunId !== null || entry === runlessPrompt;
       } else if (
         liveFoldReady &&
-        (!staysOutOfFold(entry) || (liveAgents && isAgentGroup(entry))) &&
+        (!staysOutOfFold(entry) ||
+          (liveAgents && isAgentGroup(entry)) ||
+          (entry.type === "activity-group" && isLiveImageActivityGroup(entry))) &&
         !(entry.type === "activity-group" && isContextCompactionActivityGroup(entry))
       ) {
         result.push(liveFold);
@@ -2765,9 +2807,10 @@ export function deriveThreadFeedPresentation(
       (row) =>
         row.id === LIVE_ACTIVITY_ROW_ID ||
         (row.type === "activity-group" &&
-          isContextCompactionActivityGroup(row) &&
           row.runId === activeRunId &&
-          row.activities[0]?.projectedItem.item.status === "running"),
+          (isLiveImageActivityGroup(row) ||
+            (isContextCompactionActivityGroup(row) &&
+              row.activities[0]?.projectedItem.item.status === "running"))),
     )
   ) {
     const waitingOn = activeRunId === null ? 0 : runningSubagentsAtRunTail(feed, activeRunId);
@@ -3000,6 +3043,7 @@ function appendPresentedFeedEntry(
   if (
     isContextHandoffActivityGroup(entry) ||
     isUserInputActivityGroup(entry) ||
+    isImageActivityGroup(entry) ||
     entry.activities[0]?.projectedItem.item.type === "subagent" ||
     (singleActivity !== undefined &&
       (singleActivity.prominent ||

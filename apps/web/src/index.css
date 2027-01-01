@@ -796,6 +796,45 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* The light that runs round an image while it is generated. Only the layer's transform changes, in
+   steps, and it pauses offscreen through observeVisibleAnimation. */
+@keyframes image-edge-light {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@utility image-edge-light {
+  background: conic-gradient(transparent 0 45%, var(--foreground) 88% 94%, transparent);
+  animation: image-edge-light 2.8s steps(84) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility image-edge-fill {
+  border-radius: calc(var(--card-radius) - 1.5px);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+}
+
+@keyframes image-reveal {
+  from {
+    clip-path: circle(0 at 50% 50%);
+  }
+  to {
+    clip-path: circle(75% at 50% 50%);
+  }
+}
+
+@utility animate-image-reveal {
+  animation: image-reveal 620ms cubic-bezier(0.77, 0, 0.175, 1) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @keyframes live-activity-focus {
   from {
     transform: translateX(0);

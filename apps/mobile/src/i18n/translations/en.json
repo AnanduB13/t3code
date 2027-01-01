@@ -14537,6 +14537,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Creating image",
+        "other": [
+          "Creating ",
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Image ready",
+        "other": [
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Could not create image",
+  "360765e3facc6595": "Stopped",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",

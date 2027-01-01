@@ -14463,6 +14463,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Création de l’image",
+        "other": [
+          "Création de ",
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Image prête",
+        "other": [
+          [
+            "count"
+          ],
+          " images"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Impossible de créer l’image",
+  "360765e3facc6595": "Arrêté",
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
   "6c9e9697e0097edd": "Non connecté. Ajoutez votre jeton d’API pour lister ses tickets.",

@@ -46,6 +46,16 @@ function unclosedBlockEnd(text: string): string | undefined {
   return closed ? undefined : fence;
 }
 
+/** Files Codex generated that a reply embeds, in order. Codex saves each under `generated_images`. */
+export function generatedImagePaths(text: string): ReadonlyArray<string> {
+  if (!text.includes("generated_images")) return [];
+  const paths = chatMarkdownImageSources(text).flatMap((source) => {
+    const path = markdownDestinationHostPath(source);
+    return path !== null && /[\\/]generated_images[\\/]/.test(path) ? [path] : [];
+  });
+  return [...new Set(paths)];
+}
+
 /** Appends an embed for each saved image the reply does not already show. */
 export function appendGeneratedImageEmbeds(text: string, savedPaths: Iterable<string>): string {
   const shown = new Set(

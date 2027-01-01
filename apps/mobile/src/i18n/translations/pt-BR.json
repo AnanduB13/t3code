@@ -14570,6 +14570,39 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Criando imagem",
+        "other": [
+          "Criando ",
+          [
+            "count"
+          ],
+          " imagens"
+        ]
+      }
+    ]
+  ],
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Imagem pronta",
+        "other": [
+          [
+            "count"
+          ],
+          " imagens"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Não foi possível criar a imagem",
+  "360765e3facc6595": "Parado",
   "12ebc88b678d7a97": "Ainda não é possível navegar pelas issues deste host.",
   "bee6095ec0820dd2": "Não conectado. Adicione sua chave de API pessoal para listar as issues.",
   "6c9e9697e0097edd": "Não conectado. Adicione seu token de API para listar as issues.",

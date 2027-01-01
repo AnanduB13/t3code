@@ -6965,6 +6965,38 @@
       }
     ]
   ],
+  "352c672136eb6104": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Bild wird erstellt",
+        "other": [
+          [
+            "count"
+          ],
+          " Bilder werden erstellt"
+        ]
+      }
+    ]
+  ],
+  "9ee59ea32d0005e8": "Arbeitet",
+  "2488c1e8fc3f6837": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Bild fertig",
+        "other": [
+          [
+            "count"
+          ],
+          " Bilder"
+        ]
+      }
+    ]
+  ],
+  "8689892e30b34fb5": "Bild konnte nicht erstellt werden",
   "12ebc88b678d7a97": "Issues dieses Hosts können noch nicht angezeigt werden.",
   "bee6095ec0820dd2": "Nicht verbunden. Füge deinen persönlichen API-Schlüssel hinzu, um die Issues aufzulisten.",
   "6c9e9697e0097edd": "Nicht verbunden. Füge dein API-Token hinzu, um die Issues aufzulisten.",
@@ -19497,6 +19529,7 @@
   "a5e8accd9ab1ecdd": "Zurückführen fehlgeschlagen",
   "23d9cb78e50a71b5": "Agentensitzung konnte nicht getrennt werden",
   "4366cec76d6e7174": "Subagent konnte nicht gestoppt werden",
+  "a2abf7c762846f68": "Bild",
   "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
   "7816664d19416de2": [
     "In ",

@@ -294,6 +294,7 @@ import {
   isContextHandoffActivityGroup,
   isLinkRequestActivityGroup,
   isFeedbackRequestActivityGroup,
+  isImageActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
   type ThreadFeedDisplay,
@@ -330,6 +331,7 @@ import {
   type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
+import { ThreadImageGroup } from "./ImageGenerationRow";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import {
   appendGuestPendingMessages,
@@ -480,6 +482,7 @@ export interface ThreadFeedHistoryControls {
 
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
+  readonly imageAgents?: ThreadFeedDisplay["imageAgents"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
@@ -3167,6 +3170,17 @@ function renderFeedEntry(
         entry={entry}
         environmentId={props.environmentId}
         onToggle={props.onToggleWorkGroup}
+        onPressPreview={props.onPressPreview}
+      />
+    );
+  }
+  if (isImageActivityGroup(entry)) {
+    return (
+      <ThreadImageGroup
+        entry={entry}
+        threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
+        workspaceRoot={props.workspaceRoot}
+        onPressPreview={props.onPressPreview}
       />
     );
   }
@@ -3532,6 +3546,7 @@ function useThreadFeedPresentation(
         hasSubagents: props.onOpenAgents !== undefined,
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
+        imageAgents: props.imageAgents,
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
@@ -5271,7 +5286,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
-        if (entry.activities[0]?.projectedItem.item.type === "subagent") {
+        if (
+          entry.activities[0]?.projectedItem.item.type === "subagent" ||
+          isImageActivityGroup(entry)
+        ) {
           return undefined;
         }
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {
