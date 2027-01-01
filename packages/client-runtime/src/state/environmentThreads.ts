@@ -339,11 +339,12 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
   const config = yield* Effect.option(session.value.initialConfig);
   // A server that does not page snapshots would answer with the whole thread.
   if (!Option.exists(config, (value) => value.threadSnapshotPagination === true)) return;
-  const result = yield* services.snapshotLoader.load(
-    prepared.value,
-    threadId,
-    services.historyGap ? { historyGap: true } : undefined,
-  );
+  const result = yield* services.snapshotLoader.load(prepared.value, threadId, {
+    ...(services.historyGap ? { historyGap: true } : {}),
+    ...(Option.exists(config, (value) => value.threadHistoryPrefetch === true)
+      ? { recent: true }
+      : {}),
+  });
   if (result._tag !== "present" || result.history === undefined) return;
   const { projection, snapshotSequence } = result.snapshot;
   const history = historyMetaFromSnapshot({ ...result.snapshot, ...result.history });
@@ -617,6 +618,16 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   // replacement even when both snapshots share a cursor (including null), without
   // invalidating loads on incremental reconciliations that keep history.loading.
   let snapshotGeneration = 0;
+  let fastHistory = false;
+  const historyScope = yield* Scope.Scope;
+  let ahead:
+    | {
+        cursor: string;
+        generation: number;
+        sequence: number;
+        page: Fiber.Fiber<Option.Option<OrchestrationV2ThreadHistoryPage>>;
+      }
+    | undefined;
   // Set once a server ignores deferred-turn expansion (e.g. downgrade) so subsequent
   // snapshots and history pages stop requesting `deferTurns` / `acceptDeferredTurns`.
   const deferTurnsDisabled = yield* Ref.make(false);
@@ -1287,6 +1298,50 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       (workAnchorId !== undefined || fromGap || current.history.hasMoreHistory);
     if (!hasOlderHistory && deferredTurnAnchors.length === 0) return { _tag: "noop" };
     if (workAnchorId === undefined && current.history.loading) return { _tag: "busy" };
+
+    const scrolling =
+      fastHistory &&
+      !jumping &&
+      !throughStart &&
+      !fromGap &&
+      workAnchorId === undefined &&
+      !(yield* Ref.get(deferTurnsDisabled));
+    // Keep one page outside the projection. Only the ordinary load path may publish it.
+    if (range?.prefetch) {
+      if (
+        !scrolling ||
+        initialCursor === null ||
+        current.status !== "live" ||
+        Option.isNone(httpClient)
+      )
+        return { _tag: "noop" };
+      const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+      if (Option.isNone(prepared)) return { _tag: "noop" };
+      const sequence = yield* SubscriptionRef.get(lastSequence);
+      if (
+        ahead?.cursor === initialCursor &&
+        ahead.generation === startGeneration &&
+        ahead.sequence === sequence
+      )
+        return { _tag: "noop" };
+      if (ahead) yield* Fiber.interrupt(ahead.page);
+      const page = yield* fetchEnvironmentThreadHistoryPage({
+        prepared: prepared.value,
+        threadId,
+        cursor: initialCursor,
+        pageHint: "ahead",
+        continued: current.history.expanded,
+        signer: dpopSigner,
+        remoteAuthorization,
+        timeoutMs: 8000,
+      }).pipe(
+        Effect.provideService(HttpClient.HttpClient, httpClient.value),
+        Effect.option,
+        Effect.forkIn(historyScope),
+      );
+      ahead = { cursor: initialCursor, generation: startGeneration, sequence, page };
+      return { _tag: "noop" };
+    }
     let requestCursor: string | null = initialCursor;
     const holdsPosition = (history: ThreadHistoryMeta, cursor: string | null) =>
       snapshotGeneration === startGeneration &&
@@ -1403,18 +1458,37 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         if (Option.isNone(preparedOption) || Option.isNone(httpClient))
           return yield* failLoad("Environment is not connected.");
         const deferTurns = !(yield* Ref.get(deferTurnsDisabled));
-        const pageResult = yield* fetchEnvironmentThreadHistoryPage({
-          prepared: preparedOption.value,
-          threadId,
-          cursor: fetchCursor,
-          throughEntryId: workAnchorId ?? throughEntryId,
-          view: workAnchorId === undefined ? undefined : "work",
-          detach: detach || throughStart,
-          throughStart: throughStart && fetchCursor === initialCursor,
-          deferTurns,
-          signer: dpopSigner,
-          remoteAuthorization,
-        }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient.value), Effect.result);
+        const pending =
+          scrolling && deferTurns && fetchCursor === initialCursor ? ahead : undefined;
+        if (pending) ahead = undefined;
+        const prefetched =
+          pending &&
+          pending.cursor === fetchCursor &&
+          pending.generation === snapshotGeneration &&
+          pending.sequence === (yield* SubscriptionRef.get(lastSequence))
+            ? Option.getOrUndefined(yield* Fiber.join(pending.page))
+            : undefined;
+        const pageResult =
+          prefetched &&
+          pending?.sequence === (yield* SubscriptionRef.get(lastSequence)) &&
+          prefetched.snapshotSequence <= pending.sequence
+            ? Result.succeed(prefetched)
+            : yield* fetchEnvironmentThreadHistoryPage({
+                pageHint: scrolling && deferTurns ? "scroll" : undefined,
+                prepared: preparedOption.value,
+                threadId,
+                cursor: fetchCursor,
+                throughEntryId: workAnchorId ?? throughEntryId,
+                view: workAnchorId === undefined ? undefined : "work",
+                detach: detach || throughStart,
+                throughStart: throughStart && fetchCursor === initialCursor,
+                deferTurns,
+                signer: dpopSigner,
+                remoteAuthorization,
+              }).pipe(
+                Effect.provideService(HttpClient.HttpClient, httpClient.value),
+                Effect.result,
+              );
         // Transport errors carry the request URL and cursor; the fetch span keeps them.
         if (Result.isFailure(pageResult)) return yield* failLoad(HISTORY_LOAD_ERROR);
         const page = pageResult.success;
@@ -1589,7 +1663,14 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           }),
         );
         if (result._tag !== "loaded") return result;
-        if (!keepPaging || page.nextCursor === null) return { _tag: "loaded" } as const;
+        if (!keepPaging || page.nextCursor === null) {
+          // Once the reader scrolls, overlap the next fetch with reading the page just
+          // published. The prefetch branch never commits or starts another page.
+          if (prefetched && page.hasMoreHistory && page.nextCursor !== null) {
+            yield* loadEarlier(undefined, undefined, { prefetch: true });
+          }
+          return { _tag: "loaded" } as const;
+        }
         if (nextBudget !== null) continuationBudget = nextBudget;
         requestCursor = activeCursor = fetchCursor = page.nextCursor;
       }
@@ -1782,6 +1863,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         const recheckDeletion = current.status === "deleted" && httpMisses === 0;
 
         const config = yield* Effect.option(session.initialConfig);
+        fastHistory = Option.exists(config, (value) => value.threadHistoryPrefetch === true);
         yield* Ref.set(awaitingCompletion, true);
         yield* markSynchronizing;
         yield* Ref.set(resumingLive, false);
@@ -1816,11 +1898,12 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
             yield* snapshotLoader.load(
               prepared,
               threadId,
-              allowDeferredTurns && !historyGap
+              allowDeferredTurns && !historyGap && !fastHistory
                 ? undefined
                 : {
                     ...(historyGap ? { historyGap } : {}),
                     ...(allowDeferredTurns ? {} : { deferTurns: false }),
+                    ...(fastHistory ? { recent: true } : {}),
                   },
             );
           switch (httpResult._tag) {
@@ -1880,6 +1963,9 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
               ...(acceptBoundedSnapshot
                 ? {
                     acceptBoundedSnapshot: true as const,
+                    ...(fastHistory && !latest.history.expanded
+                      ? { preferRecentWindow: true as const }
+                      : {}),
                     acceptDeferredWork: true as const,
                     ...(acceptDeferredTurns ? { acceptDeferredTurns: true as const } : {}),
                     acceptCompactTurnItems: true as const,
@@ -1978,6 +2064,7 @@ export class EnvironmentThreads extends Context.Service<
         readonly gapSeamItemId?: string | undefined;
         readonly runId?: RunId | null | undefined;
         readonly throughStart?: boolean | undefined;
+        readonly prefetch?: boolean | undefined;
       },
     ) => Effect.Effect<ThreadHistoryController.ThreadHistoryLoadEarlierResult>;
     /** Asks the server about the open thread's pending background items and settles them. */
@@ -2092,6 +2179,7 @@ const make = Effect.gen(function* () {
         options?.detach === undefined &&
           options?.gapSeamItemId === undefined &&
           options?.runId === undefined &&
+          options?.prefetch === undefined &&
           options?.throughStart === undefined
           ? undefined
           : {
@@ -2101,6 +2189,7 @@ const make = Effect.gen(function* () {
                 : { gapSeamItemId: options.gapSeamItemId }),
               ...(options.runId === undefined ? {} : { runId: options.runId }),
               ...(options.throughStart === undefined ? {} : { throughStart: options.throughStart }),
+              ...(options.prefetch === undefined ? {} : { prefetch: options.prefetch }),
             },
       );
     }),

@@ -759,6 +759,38 @@ describe("V2 history materialization", () => {
         });
         const ordinary = yield* projection.getThreadHistoryPage(threadId, cursor);
         assert.equal(ordinary.items[0]?.sourceItemId, "user:25");
+        const ahead = yield* projection.getThreadHistoryPage(
+          threadId,
+          cursor,
+          undefined,
+          false,
+          "ahead",
+        );
+        assert.equal(ahead.items[0]?.sourceItemId, "user:63");
+        const scroll = yield* projection.getThreadHistoryPage(
+          threadId,
+          ahead.nextCursor!,
+          undefined,
+          false,
+          "scroll",
+        );
+        assert.equal(scroll.items[0]?.sourceItemId, "user:57");
+        const continued = yield* projection.getThreadHistoryPage(
+          threadId,
+          ahead.nextCursor!,
+          undefined,
+          false,
+          "continued",
+        );
+        assert.equal(continued.items[0]?.sourceItemId, "user:58");
+        assert.deepEqual(
+          continued.items,
+          scroll.items.slice(3).map((row, position) => ({ ...row, position })),
+        );
+        assert.deepEqual(
+          [...scroll.items, ...ahead.items].map((row) => row.sourceItemId),
+          items.slice(57 * 3).map((item) => item.id),
+        );
         const targeted = yield* projection.getThreadHistoryPage(threadId, cursor, "message:10");
         assert.equal(targeted.items[0]?.sourceItemId, "user:10");
         assert.deepEqual(

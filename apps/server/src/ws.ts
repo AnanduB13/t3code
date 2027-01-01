@@ -233,6 +233,7 @@ import {
 import {
   buildBoundedThreadProjection,
   THREAD_HISTORY_PAGE_POLICY,
+  RECENT_THREAD_HISTORY_PAGE_POLICY,
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
 } from "./orchestration-v2/threadHistoryPaging.ts";
 import {
@@ -1656,6 +1657,7 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
       readonly acceptBoundedSnapshot?: boolean;
       readonly acceptDeferredWork?: boolean;
       readonly acceptDeferredTurns?: boolean;
+      readonly preferRecentWindow?: boolean;
       readonly acceptCompactTurnItems?: boolean;
       readonly acceptDedupedBodies?: boolean;
       readonly acceptCompactIds?: boolean;
@@ -1757,7 +1759,7 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
           : items,
       ).pipe(Stream.concat(eventStreamFrom(liveAfterSequence)), withLiveDedupe);
 
-    const snapshotThenLive = Effect.fn("ws.orchestrationV2.threadSnapshotThenLive")(function* () {
+    const loadSnapshot = Effect.fn("ws.orchestrationV2.loadThreadSnapshot")(function* () {
       const useBoundedSnapshot = shouldUseBoundedThreadSnapshot(input);
       const snapshot = yield* (
         useBoundedSnapshot
@@ -1771,7 +1773,9 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
                   : false,
               pruneOffWindowMessages,
               detachPrompt: input.acceptHistoryGap === true,
-              userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
+              userTurnLimit: input.preferRecentWindow
+                ? RECENT_THREAD_HISTORY_PAGE_POLICY.maxUserTurns
+                : THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
             })
           : threadManagement.getThreadSnapshot(input.threadId)
       ).pipe(
@@ -1784,11 +1788,10 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
             }),
         ),
       );
-      if (preloadAdapter)
-        yield* preloadAdapter(snapshot.projection.thread.modelSelection.instanceId);
       const { snapshotSequence } = snapshot;
       const snapshotItem = useBoundedSnapshot
         ? buildBoundedThreadStreamSnapshot({
+            preferRecentWindow: input.preferRecentWindow === true,
             ...snapshot,
             compactTurnItems: input.acceptCompactTurnItems === true,
             dedupeBodies,
@@ -1806,7 +1809,14 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
               projection: dedupeBodies ? dedupeSnapshotBodies(projection) : projection,
             };
           })();
-      return initialThenLive([snapshotItem], snapshotSequence);
+      return snapshotItem;
+    });
+    const snapshotThenLive = Effect.fn("ws.orchestrationV2.threadSnapshotThenLive")(function* (
+      candidate?: Extract<OrchestrationV2ThreadStreamItem, { kind: "snapshot" }>,
+    ) {
+      const item = candidate ?? (yield* loadSnapshot());
+      if (preloadAdapter) yield* preloadAdapter(item.projection.thread.modelSelection.instanceId);
+      return initialThenLive([item], item.snapshotSequence);
     });
 
     // Subscribe before reading persisted events to retain concurrent publishes; clients dedupe overlap by sequence.
@@ -1895,14 +1905,33 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
       const replay = coalesceLiveUpdatedEvents(
         deletion === -1 ? replayed : replayed.slice(deletion),
       );
+      const replayEncodedBytes = threadReplayEncodedBytes(replay);
       const plan = decideThreadResume({
         afterSequence: input.afterSequence,
         highWater,
         replayEventCount: replay.length,
-        replayEncodedBytes: threadReplayEncodedBytes(replay),
+        replayEncodedBytes,
       });
       if (plan.mode === "snapshot") {
         return yield* snapshotThenLive();
+      }
+      // Short resumes need no projection read. For a large backlog, compare the recent
+      // window only when the reader hasn't expanded history. Leave headroom for delta
+      // encoding and deduplication, which can shrink the replay substantially.
+      if (
+        deletion === -1 &&
+        input.preferRecentWindow &&
+        shouldUseBoundedThreadSnapshot(input) &&
+        replayEncodedBytes >= 64 * 1024
+      ) {
+        const candidate = yield* Effect.option(loadSnapshot());
+        if (
+          Option.isSome(candidate) &&
+          candidate.value.snapshotSequence >= highWater &&
+          threadReplayEncodedBytes([candidate.value]) * 3 < replayEncodedBytes
+        ) {
+          return yield* snapshotThenLive(candidate.value);
+        }
       }
       return initialThenLive(replay, highWater);
     }
@@ -2568,6 +2597,7 @@ export const layerServerConfigWsRpc = (options: {
           shellOlderSettled: true,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,
+          threadHistoryPrefetch: true,
           threadFind: true,
           threadFindProgressive: true,
           threadFindServerSkills: true,

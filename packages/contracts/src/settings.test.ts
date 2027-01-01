@@ -187,13 +187,18 @@ describe("ClientSettings quit confirmation", () => {
 
 describe("ClientSettings cite selected text", () => {
   it("keeps citations enabled for existing settings", () => {
-    expect(decodeClientSettings({}).citeSelectedText).toBe(true);
+    const settings = decodeClientSettings({});
+    expect(settings.citeSelectedText).toBe(true);
+    expect(settings.autoShowSelectionToolbar).toBe(false);
   });
 
   it.each([false, true])("persists the preference when set to %s", (enabled) => {
-    const patch: ClientSettingsPatch = { citeSelectedText: enabled };
+    const patch: ClientSettingsPatch = {
+      citeSelectedText: enabled,
+      autoShowSelectionToolbar: !enabled,
+    };
     const settings = decodeClientSettings({ ...decodeClientSettings({}), ...patch });
-    expect(decodeClientSettings(encodeClientSettings(settings)).citeSelectedText).toBe(enabled);
+    expect(decodeClientSettings(encodeClientSettings(settings))).toMatchObject(patch);
   });
 });
 

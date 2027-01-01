@@ -797,6 +797,7 @@ export const EnvironmentOrchestrationThreadBoundedSnapshotQuery = Schema.Struct(
   pruneOffWindowMessages: Schema.optionalKey(Schema.String),
   /** "1" when the client draws history gaps; see `historyGapCursor`. */
   historyGap: Schema.optionalKey(Schema.String),
+  recent: Schema.optionalKey(Schema.Literal("1")),
 });
 
 export const EnvironmentOrchestrationThreadHistoryQuery = Schema.Struct({
@@ -804,6 +805,9 @@ export const EnvironmentOrchestrationThreadHistoryQuery = Schema.Struct({
   throughEntryId: Schema.optional(TrimmedNonEmptyString),
   /** "1" targets the first entry in the thread. */
   throughStart: Schema.optionalKey(Schema.Literal("1")),
+  /** A reader has already paged back. Older servers ignore this and keep the small preview. */
+  continued: Schema.optionalKey(Schema.Literal("1")),
+  pageHint: Schema.optionalKey(Schema.Literals(["ahead", "scroll"])),
   view: Schema.optional(Schema.Literals(["conversation", "activity", "work"])),
   /** "1" defers completed work items behind Worked-for anchors. */
   deferWork: Schema.optionalKey(Schema.String),

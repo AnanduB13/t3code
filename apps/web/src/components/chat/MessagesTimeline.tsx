@@ -267,6 +267,7 @@ export interface MessagesTimelineHistoryControls {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onLoadEarlier: (throughEntryId?: string, runId?: RunId | null) => void;
+  readonly onPrefetch?: (() => void) | undefined;
   readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
   readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
 }
@@ -1295,6 +1296,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const historyHasMore = historyControls?.hasMoreHistory ?? false;
   const historyLoading = historyControls?.loading ?? false;
   const historyError = historyControls?.error ?? null;
+  const canPrefetch =
+    historyControls?.onPrefetch !== undefined &&
+    historyHasMore &&
+    !historyLoading &&
+    historyError === null &&
+    !historyAutoLoadSuppressed;
+  const prefetchEarlier = useStableCallback(() => historyControls?.onPrefetch?.());
   const firstHistoryRow = rows[0];
   const historyLeadingItemId =
     firstHistoryRow === undefined
@@ -1302,6 +1310,30 @@ const ConversationTimeline = memo(function ConversationTimeline({
       : firstHistoryRow.kind === "work" || firstHistoryRow.kind === "work-live"
         ? (firstHistoryRow.groupedEntries[0]?.id ?? firstHistoryRow.id)
         : firstHistoryRow.id;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Listens to the list's own scroll element, which lives outside React.
+  useEffect(() => {
+    const node = listRef.current?.getScrollableNode();
+    if (!node || !canPrefetch) return;
+    let previous = node.scrollTop;
+    let requested = false;
+    const prepare = () => {
+      if (requested || !node.clientHeight || node.scrollTop > Math.max(2400, node.clientHeight * 4))
+        return;
+      requested = true;
+      prefetchEarlier();
+    };
+    const onScroll = () => {
+      if (node.scrollTop < previous) prepare();
+      previous = node.scrollTop;
+    };
+    const timer = setTimeout(prepare, 150);
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      node.removeEventListener("scroll", onScroll);
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another thread or a newly landed page needs its own one-time prefetch.
+  }, [canPrefetch, listRef, listIdentityKey, historyLeadingItemId, prefetchEarlier]);
   const historyGapsSignature =
     historyControls?.gaps?.map((gap) => `${gap.seamItemId}:${gap.ordinal}`).join(",") ?? "";
   const syncHistoryAutoLoadStable = useStableCallback(

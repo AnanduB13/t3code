@@ -152,6 +152,7 @@ import {
   isThreadHistoryUserTurn,
   isConversationHistoryItem,
   OLDER_THREAD_HISTORY_PAGE_POLICY,
+  SCROLL_HISTORY_POLICIES,
   normalizeDeferredWorkMode,
   planDeferredWorkGroups,
   type DeferredWorkGroup,
@@ -822,7 +823,15 @@ export interface ProjectionStoreV2Shape {
     cursor: string,
     throughEntryId?: string,
     conversationOnly?: boolean,
-    workMode?: "deferred" | "deferred-turns" | "work" | "detached" | "detached-turns",
+    workMode?:
+      | "deferred"
+      | "deferred-turns"
+      | "work"
+      | "detached"
+      | "detached-turns"
+      | "continued"
+      | "ahead"
+      | "scroll",
   ) => Effect.Effect<OrchestrationV2ThreadHistoryPage, ProjectionStoreV2Error>;
   readonly getTimelinePage: (
     threadId: ThreadId,
@@ -11849,7 +11858,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ))
             );
           })
-        : readThreadHistoryPage(threadId, cursor, throughEntryId, conversationOnly, mode);
+        : mode === "ahead" || mode === "continued" || mode === "scroll"
+          ? readThreadHistoryPage(
+              threadId,
+              cursor,
+              throughEntryId,
+              conversationOnly,
+              "deferred-turns",
+              SCROLL_HISTORY_POLICIES[mode],
+            )
+          : readThreadHistoryPage(threadId, cursor, throughEntryId, conversationOnly, mode);
 
     /** Page from the requested end. Positions count all visible items, even in the messages view. */
     const readLocalTimelinePage = Effect.fn("ProjectionStore.readLocalTimelinePage")(function* (

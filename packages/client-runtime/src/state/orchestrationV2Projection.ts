@@ -58,13 +58,56 @@ export function recordProjectionArrayReplacement(
   replacements.set(next, index);
 }
 
+// Large timelines expose readonly arrays to selectors. Keep a bounded set of
+// replacements over a single dense base. Each view owns its changes, so a
+// retained snapshot never changes and a long stream never chains proxies.
+type ArrayView<T> = { base: ReadonlyArray<T>; changes: ReadonlyMap<string, T> };
+const arrayViews = new WeakMap<ReadonlyArray<unknown>, ArrayView<unknown>>();
+
+function replaceSlot<T>(items: ReadonlyArray<T>, index: number, item: T): ReadonlyArray<T> {
+  const view = arrayViews.get(items) as ArrayView<T> | undefined;
+  const base = view?.base ?? items;
+  const key = String(index);
+  if (
+    base.length < 1024 ||
+    !Object.getOwnPropertyDescriptor(base, key)?.writable ||
+    (view && view.changes.size >= 16 && !view.changes.has(key))
+  ) {
+    const next = base.slice();
+    if (view) for (const [slot, value] of view.changes) next[Number(slot)] = value;
+    next[index] = item;
+    return next;
+  }
+  const changes = new Map(view?.changes);
+  changes.set(key, item);
+  const next = new Proxy(base, {
+    get(target, prop, receiver) {
+      return typeof prop === "string" && changes.has(prop)
+        ? changes.get(prop)
+        : Reflect.get(target, prop, receiver);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, prop);
+      return typeof prop === "string" && changes.has(prop)
+        ? { ...descriptor, value: changes.get(prop) }
+        : descriptor;
+    },
+    set: () => false,
+    deleteProperty: () => false,
+    defineProperty: () => false,
+    preventExtensions: () => false,
+    setPrototypeOf: () => false,
+  });
+  arrayViews.set(next, { base, changes });
+  return next;
+}
+
 export function replaceProjectionArrayItem<T>(
   items: ReadonlyArray<T>,
   index: number,
   item: T,
 ): ReadonlyArray<T> {
-  const next = items.slice();
-  next[index] = item;
+  const next = replaceSlot(items, index, item);
   recordProjectionArrayReplacement(items, next, index);
   return next;
 }
@@ -615,6 +658,13 @@ export function applyOrchestrationV2ProjectionEvent(
   }
 }
 
+// Tools may have appeared after the streaming row. Reuse its verified
+// position on the next chunk, including when that row is far from the end.
+const streamingRowIndex = new WeakMap<
+  OrchestrationV2ThreadProjection["visibleTurnItems"],
+  number
+>();
+
 function applyTurnItemTextDelta(
   projection: OrchestrationV2ThreadProjection,
   input: {
@@ -629,10 +679,7 @@ function applyTurnItemTextDelta(
   },
   options?: ApplyOrchestrationV2ProjectionEventOptions,
 ): OrchestrationV2ThreadProjection | null {
-  let itemIndex = projection.turnItems.length - 1;
-  while (itemIndex >= 0 && projection.turnItems[itemIndex]!.id !== input.id) {
-    itemIndex -= 1;
-  }
+  const itemIndex = findLastIdIndex(projection.turnItems, input.id);
   if (itemIndex === -1) return null;
   const existing = projection.turnItems[itemIndex]!;
   if (
@@ -692,7 +739,10 @@ function applyTurnItemTextDelta(
   const turnItems = replaceById(projection.turnItems, itemIndex, nextItem);
   const next = { ...projection, updatedAt: input.occurredAt, turnItems };
   const rows = projection.visibleTurnItems;
-  for (let visibleIndex = rows.length - 1; visibleIndex >= 0; visibleIndex -= 1) {
+  const cached = streamingRowIndex.get(rows);
+  const start =
+    cached !== undefined && rows[cached]?.sourceItemId === nextItem.id ? cached : rows.length - 1;
+  for (let visibleIndex = start; visibleIndex >= 0; visibleIndex -= 1) {
     const row = rows[visibleIndex]!;
     if (row.sourceItemId === nextItem.id) {
       if (
@@ -700,13 +750,12 @@ function applyTurnItemTextDelta(
         row.sourceThreadId === nextItem.threadId &&
         row.item.ordinal === nextItem.ordinal
       ) {
-        return {
-          ...next,
-          visibleTurnItems: replaceProjectionArrayItem(rows, visibleIndex, {
-            ...row,
-            item: nextItem,
-          }),
-        };
+        const visibleTurnItems = replaceProjectionArrayItem(rows, visibleIndex, {
+          ...row,
+          item: nextItem,
+        });
+        streamingRowIndex.set(visibleTurnItems, visibleIndex);
+        return { ...next, visibleTurnItems };
       }
       break;
     }
@@ -728,10 +777,7 @@ export function applyOrchestrationV2ThreadTextDelta(
   if (projection === null) return null;
   switch (delta.target) {
     case "message": {
-      let messageIndex = projection.messages.length - 1;
-      while (messageIndex >= 0 && projection.messages[messageIndex]!.id !== delta.id) {
-        messageIndex -= 1;
-      }
+      const messageIndex = findLastIdIndex(projection.messages, delta.id);
       if (messageIndex === -1) return null;
       const existing = projection.messages[messageIndex]!;
       if (!existing.streaming || existing.text.length !== delta.offset) return null;
@@ -779,10 +825,7 @@ export function applyOrchestrationV2ThreadTextDelta(
         options,
       );
     case "plan": {
-      let planIndex = projection.plans.length - 1;
-      while (planIndex >= 0 && projection.plans[planIndex]!.id !== delta.id) {
-        planIndex -= 1;
-      }
+      const planIndex = findLastIdIndex(projection.plans, delta.id);
       if (planIndex === -1) return null;
       const existing = projection.plans[planIndex]!;
       if (

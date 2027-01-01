@@ -90,7 +90,72 @@ export function createMarkdownRenderer({
     return { key, tree };
   };
 
+  // Restrict reuse to literal prose and tight, single-line bullets. Any
+  // syntax, link, change in direction or other extension goes through Words.
+  let tail: { source: string; offset: number; block: Element } | undefined;
+  const parseStreaming = (text: string, offset = 0): Rendered => {
+    const previous = tail;
+    tail = undefined;
+    if (text.length > 65536 || Object.keys(markdown.extensions).length || markdown.insights) {
+      return parse(text, offset);
+    }
+    if (previous && previous.offset === offset && text.startsWith(previous.source)) {
+      const { block, source } = previous;
+      const suffix = text.slice(source.length);
+      if (block.tagName === "p" && /^[a-zA-Z0-9 ,;!?']+$/.test(suffix)) {
+        const next: Element = { ...block, children: [{ type: "text", value: text.trimEnd() }] };
+        tail = { source: text, offset, block: next };
+        return {
+          key: keyPrefix + offset + "\u0000" + text,
+          tree: { type: "root", children: [next] },
+        };
+      }
+      if (
+        block.tagName === "ul" &&
+        /^\n- [a-zA-Z][a-zA-Z0-9 ,;!?']*$/.test(suffix) &&
+        !source.endsWith(" ")
+      ) {
+        const start = source.length + 1;
+        const end = text.length;
+        const row: Element = {
+          type: "element",
+          tagName: "li",
+          properties: markdown.speechOffsets
+            ? { dataSpeechStart: offset + start, dataSpeechEnd: offset + end }
+            : {},
+          position: {
+            start: { line: 1, column: start + 1, offset: start },
+            end: { line: 1, column: end + 1, offset: end },
+          },
+          children: [{ type: "text", value: suffix.slice(3).trimEnd() }],
+        };
+        const next: Element = {
+          ...block,
+          children: [...block.children, row, { type: "text", value: "\n" }],
+        };
+        tail = { source: text, offset, block: next };
+        return {
+          key: keyPrefix + offset + "\u0000" + text,
+          tree: { type: "root", children: [next] },
+        };
+      }
+    }
+    const entry = parse(text, offset);
+    const block = entry.tree.children[0];
+    if (
+      entry.tree.children.length === 1 &&
+      block?.type === "element" &&
+      ((block.tagName === "p" && /^[a-zA-Z][a-zA-Z0-9 ,;!?']*$/.test(text)) ||
+        (block.tagName === "ul" &&
+          /^- [a-zA-Z][a-zA-Z0-9 ,;!?']*(?:\n- [a-zA-Z][a-zA-Z0-9 ,;!?']*)*$/.test(text)))
+    ) {
+      tail = { source: text, offset, block };
+    }
+    return entry;
+  };
+
   return {
+    parseStreaming,
     /** A cached entry, or a fresh one that `remember` can keep. Cached trees are shared, so callers must not change them. */
     parse,
     element: (entry: Rendered): ReactElement =>

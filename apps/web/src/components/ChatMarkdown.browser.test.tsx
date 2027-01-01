@@ -812,6 +812,29 @@ describe("ChatMarkdown details", () => {
 });
 
 describe("ChatMarkdown streaming", () => {
+  it("keeps a backward selection during an append and the final update", async () => {
+    setup();
+    const message = (text: string, isStreaming = true) => (
+      <ChatMarkdown
+        cwd={undefined}
+        streamingId="stream-select"
+        text={text}
+        isStreaming={isStreaming}
+      />
+    );
+    await using screen = await render(message("Hello world"));
+    const node = screen.container.querySelector("p")!.firstChild!;
+    const selection = window.getSelection()!;
+    onTestFinished(() => selection.removeAllRanges());
+    selection.setBaseAndExtent(node, 5, node, 1);
+    await screen.rerender(message("Hello world again"));
+    expect(selection.toString()).toBe("ello");
+    await screen.rerender(message("Hello world again!", false));
+    expect(selection.toString()).toBe("ello");
+    expect(selection.anchorOffset).toBe(5);
+    expect(selection.focusOffset).toBe(1);
+  });
+
   it("runs only a complete single-line shell block after a click", async () => {
     setup();
     const onRunShellCommand = vi.fn();

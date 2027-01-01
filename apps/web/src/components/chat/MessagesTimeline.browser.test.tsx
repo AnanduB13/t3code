@@ -2173,6 +2173,7 @@ describe("MessagesTimeline thread find", () => {
         `auto-top-${index}`,
       ),
     );
+    const onPrefetch = vi.fn();
     const onLoadEarlier = vi.fn();
     await using screen = await renderElement(
       <div style={{ height: 480, width: 720 }}>
@@ -2181,6 +2182,7 @@ describe("MessagesTimeline thread find", () => {
           routeThreadKey="environment-local:thread-auto-top"
           timelineEntries={replies}
           historyControls={{
+            onPrefetch,
             hasMoreHistory: true,
             loading: false,
             error: null,
@@ -2197,6 +2199,12 @@ describe("MessagesTimeline thread find", () => {
       return node!;
     });
     expect(onLoadEarlier).not.toHaveBeenCalled();
+
+    await act(() => {
+      scroller.scrollTop = Math.min(scroller.scrollTop - 1, 2000);
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await vi.waitFor(() => expect(onPrefetch).toHaveBeenCalledTimes(1));
 
     // Scroll upward into the prefetch zone while staying well below the top wall.
     const nextTop = Math.max(120, Math.min(scroller.scrollTop - 300, 500));

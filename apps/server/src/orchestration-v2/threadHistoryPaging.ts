@@ -35,6 +35,11 @@ export const THREAD_HISTORY_PAGE_POLICY = {
 
 export const THREAD_HISTORY_INLINE_WORK_ITEM_LIMIT = 150;
 
+export const RECENT_THREAD_HISTORY_PAGE_POLICY = {
+  ...THREAD_HISTORY_PAGE_POLICY,
+  maxUserTurns: 2,
+} as const;
+
 /** A long turn's prompt joins the opening window only when it fits in this share of its budget. */
 export const THREAD_HISTORY_DETACHED_PROMPT_MAX_BYTES =
   THREAD_HISTORY_PAGE_POLICY.maxEncodedBytes / 4;
@@ -49,6 +54,19 @@ export const OLDER_THREAD_HISTORY_PAGE_POLICY = {
   maxTurnItems: 1_000,
   maxRawTurns: 300,
   maxEncodedBytes: 2 * 1_048_576,
+} as const;
+
+const PREFETCH_HISTORY_POLICY = {
+  ...OLDER_THREAD_HISTORY_PAGE_POLICY,
+  maxItems: 40,
+  maxTurnItems: 120,
+  maxEncodedBytes: 64 * 1024,
+} as const;
+
+export const SCROLL_HISTORY_POLICIES = {
+  ahead: { ...PREFETCH_HISTORY_POLICY, maxUserTurns: 2 },
+  continued: { ...PREFETCH_HISTORY_POLICY, maxUserTurns: 5 },
+  scroll: { ...OLDER_THREAD_HISTORY_PAGE_POLICY, maxUserTurns: 6, maxEncodedBytes: 256 * 1024 },
 } as const;
 
 export function isConversationHistoryItem(item: Pick<OrchestrationV2TurnItem, "type">): boolean {

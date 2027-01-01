@@ -885,6 +885,107 @@ describe("EnvironmentThreads", () => {
           ...(hasEarlierUserMessage ? { hasEarlierUserMessage: true } : {}),
         }),
       );
+    it.effect.each([false, true])(
+      "keeps a prefetched page private and retries a failed read on scroll (fail=%s)",
+      (fail) =>
+        Effect.gen(function* () {
+          const hints: Array<string | null> = [];
+          const harness = yield* makeHarness({
+            initialConfig: Effect.succeed({
+              threadSnapshotPagination: true,
+              threadHistoryPrefetch: true,
+            }),
+            cached: cachedItem(command("tail", "completed", 0, 2)),
+            cachedHistory: { historyCursor: "first", hasMoreHistory: true },
+            historyHttpClient: HttpClient.make((request, url) => {
+              const hint = url.searchParams.get("pageHint");
+              hints.push(hint);
+              return Effect.succeed(
+                fail && hint === "ahead"
+                  ? HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))
+                  : historyPage(
+                      request,
+                      [localRow(command("older-command", "completed", 0, 1), 0)],
+                      null,
+                    ),
+              );
+            }),
+          });
+          yield* awaitThreadState(harness.observed, (value) => value.status === "live");
+          yield* harness.loadEarlier(undefined, { prefetch: true });
+          yield* harness.loadEarlier(undefined, { prefetch: true });
+          const state = yield* SubscriptionRef.get(harness.threadState);
+          expect(state.history.loading).toBe(false);
+          expect(Option.getOrThrow(state.data).visibleTurnItems).toHaveLength(1);
+          expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
+          expect(hints).toEqual(fail ? ["ahead", "scroll"] : ["ahead"]);
+          expect(
+            Option.getOrThrow((yield* SubscriptionRef.get(harness.threadState)).data)
+              .visibleTurnItems,
+          ).toHaveLength(2);
+        }),
+    );
+    it.effect("prepares only one more page after scrolling and shares it with the next read", () =>
+      Effect.gen(function* () {
+        const requests: Array<[string | null, string | null, string | null]> = [];
+        const fetching = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const prompt = (id: string, ordinal: number) =>
+          localRow(
+            {
+              ...command(id, "completed", 0, ordinal),
+              type: "user_message",
+              messageId: MessageId.make(id),
+              inputIntent: "turn_start",
+              createdBy: "user",
+              creationSource: "web",
+              text: id,
+              attachments: [],
+            },
+            0,
+          );
+        const harness = yield* makeHarness({
+          initialConfig: Effect.succeed({
+            threadSnapshotPagination: true,
+            threadHistoryPrefetch: true,
+          }),
+          cached: cachedItem(command("tail", "completed", 0, 3)),
+          cachedHistory: { historyCursor: "first", hasMoreHistory: true },
+          historyHttpClient: HttpClient.make((request, url) =>
+            Effect.gen(function* () {
+              const query = url.searchParams;
+              const cursor = query.get("cursor");
+              requests.push([cursor, query.get("pageHint"), query.get("continued")]);
+              if (cursor === "first") return historyPage(request, [prompt("middle", 2)], "second");
+              yield* Deferred.succeed(fetching, undefined);
+              yield* Deferred.await(release);
+              return historyPage(request, [prompt("oldest", 1)], null);
+            }),
+          ),
+        });
+        yield* awaitThreadState(harness.observed, (value) => value.status === "live");
+        yield* harness.loadEarlier(undefined, { prefetch: true });
+        expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
+        yield* Deferred.await(fetching);
+        yield* harness.loadEarlier(undefined, { prefetch: true });
+        const current = yield* SubscriptionRef.get(harness.threadState);
+        expect(current.history.loading).toBe(false);
+        expect(Option.getOrThrow(current.data).visibleTurnItems).toHaveLength(2);
+        yield* Deferred.succeed(release, undefined);
+        expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
+        expect(yield* harness.loadEarlier()).toEqual({ _tag: "noop" });
+        expect(requests).toEqual([
+          ["first", "ahead", null],
+          ["second", "ahead", "1"],
+        ]);
+        const last = yield* SubscriptionRef.get(harness.threadState);
+        expect(Option.getOrThrow(last.data).visibleTurnItems.map((row) => row.item.id)).toEqual([
+          "oldest",
+          "middle",
+          "tail",
+        ]);
+      }),
+    );
     it.effect("loads a long unwrapped turn through its user message and resumes failed pages", () =>
       Effect.gen(function* () {
         const prompt = {

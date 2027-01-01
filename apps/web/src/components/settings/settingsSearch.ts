@@ -979,6 +979,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("diff ignore spaces edits default")],
   },
   {
+    id: "auto-show-selection-toolbar",
+    title: msg("Show selection toolbar automatically"),
+    to: "/settings/chat",
+    searchTerms: [msg("highlight right click context menu cite quote side chat")],
+  },
+  {
     id: "cite-selected-text",
     title: msg("Cite selected text"),
     to: "/settings/chat",

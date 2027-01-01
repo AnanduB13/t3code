@@ -28,12 +28,14 @@ export const fetchEnvironmentBoundedThreadSnapshot = Effect.fn(
   >;
   readonly deferTurns?: boolean;
   readonly historyGap?: boolean;
+  readonly recent?: boolean;
   readonly timeoutMs?: number;
 }) {
   const endpoint = {
     params: { threadId: input.threadId },
     query: {
       compactTurnItems: "1",
+      ...(input.recent ? { recent: "1" as const } : {}),
       dedupeBodies: "1",
       compactIds: "1",
       compactItemBodies: "1",
@@ -91,6 +93,7 @@ export const layer: Layer.Layer<
           remoteAuthorization,
           ...(options?.deferTurns === undefined ? {} : { deferTurns: options.deferTurns }),
           ...(options?.historyGap === undefined ? {} : { historyGap: options.historyGap }),
+          ...(options?.recent ? { recent: true } : {}),
         }).pipe(
           Effect.map((bounded): ThreadSnapshotLoader.ThreadSnapshotLoadResult => ({
             _tag: "present",

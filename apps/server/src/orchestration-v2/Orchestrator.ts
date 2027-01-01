@@ -562,7 +562,15 @@ export interface OrchestratorV2Shape {
     cursor: string,
     throughEntryId?: string,
     conversationOnly?: boolean,
-    workMode?: "deferred" | "deferred-turns" | "work" | "detached" | "detached-turns",
+    workMode?:
+      | "deferred"
+      | "deferred-turns"
+      | "work"
+      | "detached"
+      | "detached-turns"
+      | "continued"
+      | "ahead"
+      | "scroll",
   ) => Effect.Effect<OrchestrationV2ThreadHistoryPage, OrchestratorV2Error>;
   readonly getTimelinePage: (
     threadId: ThreadId,

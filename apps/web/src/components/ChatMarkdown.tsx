@@ -81,7 +81,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import React, {
-  Suspense,
   type ComponentProps,
   type ClipboardEvent as ReactClipboardEvent,
   use,
@@ -219,6 +218,8 @@ import { resolveLinkTarget } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
+import { StreamingSelection } from "./chat/StreamingSelection";
+import { CodeHighlight } from "./chat/CodeHighlight";
 import { createMarkdownRenderer, type MarkdownParseOptions } from "./chat/markdownRenderer";
 import type { MarkdownExtensions } from "../markdown/wordsHast";
 import {
@@ -2210,20 +2211,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
         resetKeys={[codeBlock.code, language, diffThemeName, isStreaming]}
         fallback={<pre {...props}>{children}</pre>}
       >
-        <Suspense
-          fallback={
-            <pre {...props} className="invisible" aria-hidden>
-              {children}
-            </pre>
-          }
-        >
+        <CodeHighlight code={codeBlock.code} language={language ?? "text"}>
           <SuspenseShikiCodeBlock
             className={codeBlock.className}
             code={codeBlock.code}
             themeName={diffThemeName}
             isStreaming={isStreaming}
           />
-        </Suspense>
+        </CodeHighlight>
       </RenderErrorBoundary>
     );
     if (language === "mermaid") {
@@ -2490,7 +2485,15 @@ const MarkdownSource = memo(function MarkdownSource({
   cache: boolean;
 }) {
   const render = markdownRenderer(markdown);
-  const entry = render.parse(text, offset);
+  // Preserve the text nodes of a growing block when it settles. Replacing its
+  // innerHTML would detach both ends of any selection inside the block.
+  const [streamed, setStreamed] = useState(!cache);
+  if (!cache && !streamed) setStreamed(true);
+  // oxlint-disable-next-line t3code/no-manual-memo -- The compiler re-parses unchanged text on the final cache flip, covered by the remount test.
+  const entry = React.useMemo(
+    () => (streamed ? render.parseStreaming(text, offset) : render.parse(text, offset)),
+    [render, streamed, text, offset],
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Caching during render would make React Compiler rebuild the element when `cache` flips.
   useEffect(() => {
     if (cache) render.remember(entry);
@@ -2498,7 +2501,7 @@ const MarkdownSource = memo(function MarkdownSource({
   const islandState = use(ChatMarkdownRendererContext);
   return (
     <ChatMarkdownTextContext value={text}>
-      {islandState
+      {islandState && !streamed
         ? renderHastWithIslands(entry.tree, markdownIslandOptions(islandState))
         : render.element(entry)}
     </ChatMarkdownTextContext>
@@ -2631,7 +2634,9 @@ function ChatMarkdown({
       }
       onCopy={handleCopy}
     >
-      <ChatMarkdownRendererContext value={componentState}>{sources}</ChatMarkdownRendererContext>
+      <StreamingSelection root={markdownRef} streaming={isStreaming === true}>
+        <ChatMarkdownRendererContext value={componentState}>{sources}</ChatMarkdownRendererContext>
+      </StreamingSelection>
       {localMediaPreview ? (
         <ExpandedImageDialog preview={localMediaPreview} onClose={closeLocalMediaPreview} />
       ) : null}

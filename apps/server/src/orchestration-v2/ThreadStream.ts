@@ -21,6 +21,7 @@ import { extendsPrefix } from "./assistantStreaming.ts";
 import { estimateSerializedBytes } from "./LiveStreamBudget.ts";
 import {
   buildBoundedThreadProjection,
+  RECENT_THREAD_HISTORY_PAGE_POLICY,
   type BoundedProjectionResult,
   type DetachedPrompt,
 } from "./threadHistoryPaging.ts";
@@ -91,6 +92,7 @@ export function boundedSnapshotResponseFields(input: {
 }
 
 export function buildBoundedThreadStreamSnapshot(input: {
+  readonly preferRecentWindow?: boolean;
   readonly snapshotSequence: number;
   readonly projection: OrchestrationV2ThreadProjection;
   readonly compactTurnItems?: boolean;
@@ -101,6 +103,7 @@ export function buildBoundedThreadStreamSnapshot(input: {
   readonly detachedPrompt?: DetachedPrompt | undefined;
 }): ThreadSnapshotStreamItem {
   const bounded = buildBoundedThreadProjection({
+    policy: input.preferRecentWindow ? RECENT_THREAD_HISTORY_PAGE_POLICY : undefined,
     snapshotSequence: input.snapshotSequence,
     projection: projectThreadProjectionForWire(input.projection),
     pruneOffWindowMessages: input.pruneOffWindowMessages === true,

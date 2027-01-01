@@ -1458,8 +1458,32 @@ export function ChatSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="composer" title={gt`Composer`}>
         <SettingsRow
+          {...setting("auto-show-selection-toolbar")}
+          description={gt`Show actions as soon as you select text in a reply. When off, right-click the selection instead.`}
+          resetAction={
+            settings.autoShowSelectionToolbar !==
+            DEFAULT_UNIFIED_SETTINGS.autoShowSelectionToolbar ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset to default`}
+                onClick={() =>
+                  updateSettings({
+                    autoShowSelectionToolbar: DEFAULT_UNIFIED_SETTINGS.autoShowSelectionToolbar,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.autoShowSelectionToolbar}
+              onCheckedChange={(checked) => updateSettings({ autoShowSelectionToolbar: checked })}
+              aria-label={gt`Show selection toolbar automatically`}
+            />
+          }
+        />
+        <SettingsRow
           {...setting("cite-selected-text")}
-          description={gt`Show the Cite button when you select text in an assistant response.`}
+          description={gt`Include Cite in the actions for selected text in a reply.`}
           resetAction={
             settings.citeSelectedText !== DEFAULT_UNIFIED_SETTINGS.citeSelectedText ? (
               <SettingResetButton

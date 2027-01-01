@@ -33,6 +33,8 @@ import {
   InvalidThreadHistoryCursorError,
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
   THREAD_HISTORY_PAGE_POLICY,
+  RECENT_THREAD_HISTORY_PAGE_POLICY,
+  SCROLL_HISTORY_POLICIES,
   OLDER_THREAD_USER_TURN_LIMIT,
   type DeferredWorkMode,
 } from "./threadHistoryPaging.ts";
@@ -179,6 +181,7 @@ export const layer = HttpApiBuilder.group(
         deferWork: boolean | DeferredWorkMode = false,
         pruneOffWindowMessages = false,
         detachPrompt = false,
+        recent = false,
       ) {
         return yield* threadManagement
           .getThreadSnapshotWindow(threadId, {
@@ -188,7 +191,8 @@ export const layer = HttpApiBuilder.group(
             detachPrompt,
             userTurnLimit:
               anchorItemId === undefined
-                ? THREAD_HISTORY_PAGE_POLICY.maxUserTurns
+                ? (recent ? RECENT_THREAD_HISTORY_PAGE_POLICY : THREAD_HISTORY_PAGE_POLICY)
+                    .maxUserTurns
                 : OLDER_THREAD_USER_TURN_LIMIT,
             ...(anchorItemId === undefined ? {} : { anchorItemId }),
             ...(anchorThreadId === undefined ? {} : { anchorThreadId }),
@@ -292,8 +296,10 @@ export const layer = HttpApiBuilder.group(
             deferWork ? (args.query.deferTurns === "1" ? "turn" : true) : false,
             pruneOffWindowMessages,
             args.query.historyGap === "1",
+            args.query.recent === "1",
           ).pipe(traceLocalHandlerWork);
           const bounded = buildBoundedThreadProjection({
+            policy: args.query.recent === "1" ? RECENT_THREAD_HISTORY_PAGE_POLICY : undefined,
             projection: snapshot.projection,
             snapshotSequence: snapshot.snapshotSequence,
             pruneOffWindowMessages,
@@ -348,6 +354,14 @@ export const layer = HttpApiBuilder.group(
           const conversationOnly = args.query.view === "conversation";
           const deferTurns =
             !conversationOnly && args.query.deferWork === "1" && args.query.deferTurns === "1";
+          const pageHint =
+            args.query.throughEntryId === undefined &&
+            args.query.throughStart !== "1" &&
+            deferTurns &&
+            args.query.view === undefined &&
+            args.query.detach !== "1"
+              ? args.query.pageHint
+              : undefined;
           return yield* threadManagement
             .getThreadHistoryPage(
               args.params.threadId,
@@ -361,7 +375,9 @@ export const layer = HttpApiBuilder.group(
                     ? "detached-turns"
                     : "detached"
                   : deferTurns
-                    ? "deferred-turns"
+                    ? pageHint === "ahead" && args.query.continued === "1"
+                      ? "continued"
+                      : (pageHint ?? "deferred-turns")
                     : args.query.deferWork === "1"
                       ? "deferred"
                       : undefined,
@@ -373,6 +389,13 @@ export const layer = HttpApiBuilder.group(
                   args.query.compactItemBodies === "1" ? compactHistoryPageForWire(page) : page;
                 const deduped =
                   args.query.dedupeBodies === "1" ? dedupeHistoryPageBodies(compacted) : compacted;
+                // A single oversized row can exceed the paging budget. Leave it for an explicit scroll.
+                if (
+                  pageHint === "ahead" &&
+                  Buffer.byteLength(JSON.stringify(deduped)) >
+                    SCROLL_HISTORY_POLICIES.ahead.maxEncodedBytes
+                )
+                  return HttpServerResponse.empty({ status: 204 });
                 return args.query.compactIds === "1"
                   ? { ...deduped, idTable: true as const }
                   : deduped;

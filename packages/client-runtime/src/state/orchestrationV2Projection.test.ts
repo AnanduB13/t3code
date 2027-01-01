@@ -27,6 +27,7 @@ import {
   applyOrchestrationV2ProjectionEvent,
   applyOrchestrationV2ThreadTextDelta,
   getProjectionArrayReplacementIndex,
+  replaceProjectionArrayItem,
 } from "./orchestrationV2Projection.ts";
 
 const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
@@ -1092,6 +1093,60 @@ describe("applyOrchestrationV2ThreadTextDelta", () => {
       }),
     ),
   };
+
+  it("keeps streamed replacements independent without reading the loaded history", () => {
+    let reads = 0;
+    const watch = <T>(items: T[]) =>
+      new Proxy(items, {
+        get(target, key, receiver) {
+          if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    const size = 30001;
+    const initial = {
+      ...baseProjection,
+      messages: watch(Array.from({ length: size }, () => streamingMessage)),
+      turnItems: watch(Array.from({ length: size }, () => streamingReply)),
+      visibleTurnItems: watch(
+        Array.from({ length: size }, () => baseProjection.visibleTurnItems[0]!),
+      ),
+    };
+    let current: OrchestrationV2ThreadProjection = initial;
+    for (let i = 0; i < 100; i++) {
+      current = applyOrchestrationV2ThreadTextDelta(current, {
+        kind: "text-delta",
+        sequence: 10 + i,
+        target: "message",
+        id: messageId,
+        mirrorItemId: replyId,
+        offset: 3 + i,
+        chunk: "!",
+        occurredAt: later,
+      })!;
+    }
+    expect(reads).toBeLessThan(1000);
+    expect(initial.messages.at(-1)?.text).toBe("Hel");
+    expect(current.messages.at(-1)?.text).toBe("Hel" + "!".repeat(100));
+    expect(current.visibleTurnItems.at(-1)?.item).toBe(current.turnItems.at(-1));
+    expect(current.messages[0]).toBe(initial.messages[0]);
+  });
+
+  it("preserves independent large snapshots through interleaving, copying and serialization", () => {
+    const original = Array.from({ length: 2048 }, (_, i) => i);
+    const first = replaceProjectionArrayItem(original, 1, -1);
+    let next = first;
+    for (let i = 1; i < 50; i++) next = replaceProjectionArrayItem(next, i, 100 + i);
+    const expected = original.map((n) => (n > 0 && n < 50 ? n + 100 : n));
+    expect(Object.getOwnPropertyDescriptor(next, "49")?.value).toBe(149);
+    expect(Array.isArray(next)).toBe(true);
+    expect(next.slice()).toEqual(expected);
+    expect([...next]).toEqual(expected);
+    expect(JSON.stringify(next)).toEqual(JSON.stringify(expected));
+    expect(original[1]).toBe(1);
+    expect(first[1]).toBe(-1);
+    expect(first[2]).toBe(2);
+  });
 
   it("applies fused message+reply deltas, preserves O(1) array replacement hints, and completes on done", () => {
     const mid = applyOrchestrationV2ThreadTextDelta(baseProjection, {

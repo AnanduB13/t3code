@@ -23,6 +23,8 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   readonly cursor: string;
   readonly throughEntryId?: string | undefined;
   readonly throughStart?: boolean | undefined;
+  readonly continued?: boolean | undefined;
+  readonly pageHint?: "ahead" | "scroll" | undefined;
   readonly view?: "work" | undefined;
   readonly detach?: boolean | undefined;
   readonly deferTurns?: boolean | undefined;
@@ -34,6 +36,8 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
     params: { threadId: input.threadId },
     query: {
       cursor: input.cursor,
+      ...(input.continued ? { continued: "1" as const } : {}),
+      ...(input.pageHint === undefined ? {} : { pageHint: input.pageHint }),
       dedupeBodies: "1",
       compactIds: "1",
       compactItemBodies: "1",

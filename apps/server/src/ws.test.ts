@@ -650,6 +650,73 @@ it.live("shell resume skips unknown types, synchronizes, and receives the live t
   resumeSkipsUnknownTypes("shell"),
 );
 
+it.effect("only replaces a large replay with a smaller current window for recent readers", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = ThreadId.make("thread:recent-replay");
+    const now = TEST_DEFAULT_ISO;
+    const [event] = yield* sql<{ sequence: number }>`
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type,
+        occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+      ) VALUES (
+        'recent-replay', 'thread', ${threadId}, 0, 'message.updated',
+        ${now}, 'server', ${JSON.stringify({
+          createdBy: "agent",
+          creationSource: "web",
+          id: "message:recent-replay",
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "assistant",
+          text: "x".repeat(80 * 1024),
+          attachments: [],
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+        })}, '{}', 2
+      ) RETURNING sequence
+    `;
+    const highWater = event!.sequence;
+    const resume = (recent: boolean, sequence: number, title: string) =>
+      subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        requestCompletionMarker: true,
+        acceptBoundedSnapshot: true,
+        ...(recent ? { preferRecentWindow: true } : {}),
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => items.map((item) => item.kind)),
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
+          ensureLegacyTranscript: () => Effect.void,
+          getThreadSnapshotWindow: () => {
+            assert.isTrue(recent);
+            return Effect.succeed({
+              schemaVersion: 1,
+              snapshotSequence: sequence,
+              projection: makeEmptyThreadProjection(makeTestAppThread({ id: threadId, title })),
+              historyCursor: null,
+              hasMoreHistory: false,
+              latestLocalTurnOrdinal: null,
+            });
+          },
+          streamStoredEventsFrom: (input) => {
+            assert.equal(input?.afterSequence, Math.max(highWater, sequence));
+            return Stream.empty;
+          },
+        }),
+      );
+    assert.deepEqual(yield* resume(false, highWater, "Expanded"), ["event", "synchronized"]);
+    assert.deepEqual(yield* resume(true, highWater - 1, "Stale"), ["event", "synchronized"]);
+    assert.deepEqual(yield* resume(true, highWater, "y".repeat(80 * 1024)), [
+      "event",
+      "synchronized",
+    ]);
+    assert.deepEqual(yield* resume(true, highWater + 1, "Done"), ["snapshot", "synchronized"]);
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 it.effect("coalesces streaming replay before synchronization and the live tail", () =>
   Effect.gen(function* () {
     const store = yield* OrchestrationEventStore.OrchestrationEventStore;

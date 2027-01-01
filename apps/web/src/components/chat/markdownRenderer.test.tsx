@@ -20,6 +20,33 @@ describe("createMarkdownRenderer", () => {
     return renderer.element(entry);
   };
 
+  it("matches a fresh parse through streamed text, lists, edits and syntax changes", () => {
+    for (const speechOffsets of [false, true]) {
+      const parser = createMarkdownRenderer({
+        ...options,
+        markdown: { ...options.markdown, speechOffsets },
+      });
+      for (const text of [
+        "Hello",
+        "Hello there ",
+        "Hello there world!",
+        "Hello [link](https://example.com)",
+        "- x",
+        "- x\n- y",
+        "- x\n- y\n- three",
+        "- x\n- y\n- three\n- **bold**",
+        "- edited",
+        "- edited\n- שלום",
+        "www",
+        "www.example.com",
+        "A",
+        "A<b>bold</b>",
+      ]) {
+        expect(parser.parseStreaming(text, 14).tree).toEqual(parser.parse(text, 14).tree);
+      }
+    }
+  });
+
   it("passes every URL attribute through the transform", () => {
     const html = renderToStaticMarkup(
       render('![shot](./shot.png) and [a link](https://example.com "t") and <img src="b.png">'),
